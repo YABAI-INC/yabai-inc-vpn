@@ -24,7 +24,7 @@ Français, Deutsch, Português (Brasil), 日本語, 한국어, 简体中文 and 
 
 ## Get it
 
-Download a file from the [latest release](https://github.com/SevenStop/immersion-vpn/releases/latest):
+Download a file from the [latest release](https://github.com/YABAI-INC/yabainet-vpn/releases/latest):
 
 | File | For |
 | --- | --- |
@@ -82,8 +82,8 @@ view explains the risks before you start, and [the guide](docs/GUIDE.md#host-a-s
 - [For developers](docs/DEVELOPMENT.md): run, test and build it
 - [The public server list](cloudflare/README.md): how to set up your own
 
-**About the name:** up to version 0.10 the app was called Immersion VPN. This GitHub repository still has that old name,
-`immersion-vpn`, and so do some files and folders of the app, so that updates keep your settings.
+**About the name:** up to version 0.10 the app was called Immersion VPN, and this repository `immersion-vpn`. Some files and
+folders of the app keep the old name, so that updates keep your settings.
 
 ## License
 

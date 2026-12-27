@@ -534,8 +534,8 @@ def test_hosting_needs_agreement(hosting_win):
     page.boxes["host_guests"].setValue(2)
     press(page.button)
     until(lambda: win.host_status().state == host.LISTED)
-    until(lambda: page.button.text() == "Stop hosting")
-    assert "198.51.100.7" in page.detail.text() and not page.choices.isVisible()
+    until(lambda: "198.51.100.7" in page.detail.text())  # The host's thread is ahead of the window.
+    assert page.button.text() == "Stop hosting" and not page.choices.isVisible()
     assert win.host._plan.most == 2 and win.view_switch._marked == {2}
     saved = win.storage.load_host()
     assert saved["key"] == win.host._plan.identity.key
@@ -555,10 +555,10 @@ def test_the_host_chooses_the_port(hosting_win):
     box, settings = page.boxes["host_port"], win.storage.settings
     assert box.text() == "Automatic"
     press(page.agree)
+    used = host.choose_port()
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as other:
-        other.bind((host.EVERYWHERE, 0))
+        other.bind((host.EVERYWHERE, used))
         other.listen()
-        used = other.getsockname()[1]
         box.lineEdit().selectAll()
         QTest.keyClicks(box, str(used))
         assert not settings.host_port  # Not while it is being typed.

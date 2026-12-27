@@ -25,6 +25,7 @@ from ..core import system
 from ..core.background import Background
 from ..core.storage import Settings
 from ..finding import services
+from ..finding import sources
 from ..finding.servers import Server
 from . import terminal
 from .words import Ask, Refused, Say, Work, country_of
@@ -97,11 +98,11 @@ class Line(QObject):
     def stop(self) -> None:
         """Let no more commands in. Those that are being worked on may still end."""
         if self._line:
-            self._line = None
+            line, self._line = self._line, None
             try:
                 self._place.unlink(missing_ok=True)
                 if self._made:
-                    (self._made / "line").unlink(missing_ok=True)
+                    line.close()  # This also removes its file.
                     self._made.rmdir()
             except OSError:
                 log.exception("The line to the terminal could not be removed")
@@ -232,9 +233,9 @@ class Line(QObject):
         return result
 
     def _loaded(self, enough=lambda: True) -> Work:
-        """Wait until some servers are known, and ``enough`` of them. Not for all: mirror sites
-        can take long to answer."""
-        while self.window.loading and not (self.window.servers and enough()):
+        """Wait until VPN Gate's servers are known, and ``enough`` of them. Not for all: mirror
+        sites can take long to answer. The small sources often answer first."""
+        while self.window.loading and not (self.window.lists.get(sources.GATE) and enough()):
             yield
         if not self.window.servers:
             raise Refused("The server list could not be loaded. Check your internet connection.")

@@ -15,11 +15,11 @@ import traceback
 from collections.abc import Callable
 from urllib.parse import urlencode
 
-from .. import __version__
+from .. import REPOSITORY, __version__
 
 log = logging.getLogger(__name__)
 
-REPORTS = "https://github.com/SevenStop/immersion-vpn/issues/new"
+REPORTS = REPOSITORY + "/issues/new"
 _LONGEST = 5000  # GitHub refuses addresses of more than about 8,000 characters.
 
 _HIDDEN = (

@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from immersionvpn import release_file
 
-NAME, REPO, SCHEMA = "SevenStop.YabaiIncVPN", "SevenStop/immersion-vpn", "1.9.0"
+NAME, REPO, SCHEMA = "SevenStop.YabaiIncVPN", "YABAI-INC/yabainet-vpn", "1.9.0"
 HEAD = "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.{schema}.schema.json\n\n" \
        "PackageIdentifier: {name}\nPackageVersion: {version}\n"
 FILES = {
@@ -40,7 +40,7 @@ Installers:
     ".locale.en-US": ("defaultLocale", """\
 PackageLocale: en-US
 Publisher: SevenStop
-PublisherUrl: https://github.com/SevenStop
+PublisherUrl: https://github.com/YABAI-INC
 PublisherSupportUrl: https://github.com/{repo}/issues
 PackageName: YABAI INC. VPN
 PackageUrl: https://github.com/{repo}

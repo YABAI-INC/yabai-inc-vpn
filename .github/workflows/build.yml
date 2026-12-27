@@ -141,14 +141,8 @@ jobs:
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "The tag $GITHUB_REF_NAME does not match the version $version"; exit 1
           fi
-          # Versions 0.9 and 0.10 look for an update under the app's former name. Can go once
-          # nobody uses them any more.
-          cd dist
-          cp "YABAI-INC-VPN-$version-windows-setup.exe" "ImmersionVPN-Setup-$version.exe"
-          cp "YABAI-INC-VPN-$version-windows-portable.exe" "ImmersionVPN-Portable-$version.exe"
-          tar xzf "YABAI-INC-VPN-$version-linux-amd64-portable.tar.gz"
-          mv YABAI-INC-VPN-Portable ImmersionVPN-Portable
-          tar czf "ImmersionVPN-Portable-$version-linux-amd64.tar.gz" ImmersionVPN-Portable
-          cd ..
+          (cd dist && ls "YABAI-INC-VPN-$version-windows-setup.exe" \
+            "YABAI-INC-VPN-$version-windows-portable.exe" \
+            "YABAI-INC-VPN-$version-linux-amd64-portable.tar.gz")  # Updates need these names.
           gh release create "$GITHUB_REF_NAME" --title "YABAI INC. VPN $version" --generate-notes \
-            dist/*VPN-*"$version"* dist/yabaivpn.exe
+            dist/YABAI-INC-VPN-* dist/yabaivpn.exe

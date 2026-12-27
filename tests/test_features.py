@@ -1,4 +1,5 @@
 """Watching, favourites, the icon beside the clock, chosen apps, and settings on two computers."""
+import dataclasses
 import json
 import os
 import sys
@@ -7,14 +8,14 @@ import time
 
 import pytest
 from conftest import row
-from desk import FakeProcess, app, connect, fake, firewall, until, win  # noqa: F401
+from desk import FakeProcess, app, connect, fake, firewall, seen_in, until, win  # noqa: F401
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from immersionvpn.core import backup, problems, storage, system, web
-from immersionvpn.core.storage import Profile, Storage
-from immersionvpn.finding import filters, services, sources
+from immersionvpn.core.storage import OK, Profile, Storage, TestResult
+from immersionvpn.finding import filters, services, sources, tester
 from immersionvpn.finding.servers import parse_feed
 from immersionvpn.ui import tray
 from immersionvpn.ui.connecting import size
@@ -93,6 +94,36 @@ def test_a_lost_connection_comes_back_by_itself(win):
     until(lambda: len(FakeProcess.made) == 2)
     assert win.connected_server.hostname == "vpn1"
     assert win._fallbacks[-1].hostname == "vpn3"  # The lost one, if no other works.
+
+
+@pytest.mark.parametrize("gate_answers", [True, False])
+def test_connecting_at_the_start_waits_for_the_main_list(win, servers, monkeypatch, gate_answers):
+    """The small sources answer first, and have nothing in the chosen country."""
+    settings, gate = win.storage.settings, threading.Event()
+    settings.connect_at_start, settings.country = True, "JP" if gate_answers else ""
+    paris = dataclasses.replace(servers[0], hostname="paris", ip="198.51.100.77", country="France",
+                                country_code="FR", source="riseup")
+
+    def collect(storage, report):
+        report(("riseup", [paris]))
+        gate.wait(5)
+        if gate_answers:
+            report(("vpngate", servers))
+
+    win.lists.clear()
+    win.servers = []
+    monkeypatch.setattr(sources, "collect", collect)
+    monkeypatch.setattr(win, "_check_at_start", lambda: None)
+    monkeypatch.setattr(tester, "run", lambda some, options, report, cancel: [
+        report(s, TestResult(time=time.time(), status=OK, ping=9, speed=9, country=s.country_code,
+                             services=seen_in(s.country_code))) for s in some])
+    win.start()
+    until(lambda: [s.hostname for s in win.servers] == ["paris"])
+    QTest.qWait(50)
+    assert win._at_start and not win.process and not win.problem
+    gate.set()
+    until(lambda: win.process)
+    assert (win.connected_server.hostname == "paris") != gate_answers
 
 
 def test_connecting_when_the_app_starts(win, servers, monkeypatch):

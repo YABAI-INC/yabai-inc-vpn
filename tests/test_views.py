@@ -293,7 +293,9 @@ def test_columns_and_the_side_panel_keep_the_width_they_were_given(win):
     assert saved.column_widths == {"country": 190, "ping": 130}
     page.set_servers(page.servers)  # New servers do not undo it.
     assert page.table.columnWidth(country) == 190 and page.table.columnWidth(ping) == 130
-    page.split.handle(1).moveSplitter(page.split.width() - 420)
+    left = page.split.width() - 420
+    page.split.setSizes([left, 420])
+    page.split.splitterMoved.emit(left, 1)  # As when the user does it.
     assert 380 < saved.side_width < 440
     wide = page.split.sizes()[1]
     win._build()  # As after choosing another language.
@@ -319,6 +321,7 @@ def styled(app):
 def test_choosing_a_country_moves_smoothly_and_leaves_nothing_behind(
         win, styled, fake, monkeypatch):
     fake.gate.clear()
+    monkeypatch.setattr(globe, "_still", lambda: False)  # GitHub's computers ask for no animations.
     win.show()
     layer = win.simple.transition
     until(lambda: not layer.isVisible())

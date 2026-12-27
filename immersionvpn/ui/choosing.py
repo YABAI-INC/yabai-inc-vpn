@@ -92,9 +92,12 @@ class Choosing:
         Background(lambda _: netcheck.current_address(8, 1), home, lambda error: None)
         self._check_at_start()
 
-    def _connect_at_start(self) -> None:
-        """As soon as servers are known: the first time, none are remembered yet."""
-        if self._at_start and self.servers:
+    def _connect_at_start(self, all_asked: bool = False) -> None:
+        """As soon as servers are known: the first time, none are remembered yet. The small
+        sources often answer first, and may have none in the chosen country."""
+        if self._at_start and self.servers and (
+                all_asked or self.lists.get(sources.GATE)
+                or self.find_server(self.storage.settings.last_server)):
             self._at_start = False
             self.connect_again()
 
@@ -106,6 +109,7 @@ class Choosing:
 
         def ended(_) -> None:
             self.loading = False
+            self._connect_at_start(all_asked=True)
             self.refresh()
 
         Background(lambda report: sources.collect(self.storage, report), ended, ended, self._listed)

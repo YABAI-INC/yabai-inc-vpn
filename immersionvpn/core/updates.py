@@ -26,10 +26,10 @@ from .i18n import N_
 
 log = logging.getLogger(__name__)
 
-# The newest release that is not a draft or a pre-release.
-URL = "https://api.github.com/repos/SevenStop/immersion-vpn/releases/latest"
-PAGES = "https://github.com/SevenStop/immersion-vpn/releases/"
-DOWNLOADS = "https://github.com/SevenStop/immersion-vpn/releases/download/"
+# The newest release that is not a draft or a pre-release. By the project's number, which stays
+# the same when it is renamed. Its former name could one day belong to somebody else.
+URL = "https://api.github.com/repositories/1052338252/releases/latest"
+_PAGE = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/releases/")
 LIMIT = 300_000_000
 
 NOT_DOWNLOADED = N_("The update could not be downloaded. Try again later.")
@@ -68,14 +68,14 @@ def parse_version(text: str) -> tuple[int, ...] | None:
     return tuple(int(part or 0) for part in found.groups()) if found else None
 
 
-def _assets(found: dict) -> tuple[Asset, ...]:
+def _assets(found: dict, releases: str) -> tuple[Asset, ...]:
     assets = []
     for item in found.get("assets") or []:
         try:
             url, digest = str(item["browser_download_url"]), str(item.get("digest") or "")
             sha256 = digest.removeprefix("sha256:").lower()
             # Only this project's own downloads, and only with a checksum to compare.
-            if url.startswith(DOWNLOADS) and re.fullmatch(r"[0-9a-f]{64}", sha256):
+            if url.startswith(releases + "download/") and re.fullmatch(r"[0-9a-f]{64}", sha256):
                 assets.append(Asset(str(item["name"]), url, sha256, int(item.get("size") or 0)))
         except (KeyError, TypeError, ValueError):
             continue
@@ -90,11 +90,11 @@ def newer(body: bytes, current: str = __version__) -> Release | None:
     except (ValueError, KeyError, TypeError):
         return None
     version, mine = parse_version(tag), parse_version(current)
-    # Only ever offer a page of this project's own releases.
-    if not version or not mine or version <= mine or not page.startswith(PAGES):
+    releases = _PAGE.match(page)
+    if not version or not mine or version <= mine or not releases:
         return None
     notes = str(found.get("body") or "")[:4000]
-    return Release(".".join(map(str, version)), page, notes, _assets(found))
+    return Release(".".join(map(str, version)), page, notes, _assets(found, releases[0]))
 
 
 def check() -> Release | None:

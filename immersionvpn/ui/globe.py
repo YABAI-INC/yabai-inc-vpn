@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import sys
 import time
 from functools import lru_cache
 from math import cos, radians, sin
@@ -40,7 +41,7 @@ def _world() -> tuple[list[tuple[float, float, float, float, bool]], dict[str, l
 
 def _still() -> bool:
     """Whether the user has asked Windows for no animations."""
-    if not system.WINDOWS:
+    if sys.platform != "win32":
         return False
     wanted = ctypes.c_int(1)
     ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(wanted), 0)

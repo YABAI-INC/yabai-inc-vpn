@@ -9,11 +9,11 @@ import pytest
 
 from immersionvpn.core import updates
 
-OWN = "https://github.com/SevenStop/immersion-vpn/releases/download/v9.0.0/"
+OWN = "https://github.com/YABAI-INC/yabainet-vpn/releases/download/v9.0.0/"
 DATA = b"the new version"
 
 
-def release(tag, page="https://github.com/SevenStop/immersion-vpn/releases/tag/v9.0.0",
+def release(tag, page="https://github.com/YABAI-INC/yabainet-vpn/releases/tag/v9.0.0",
             assets=()):
     return json.dumps({"tag_name": tag, "html_url": page, "body": "Notes", "assets": list(assets)
                        }).encode()
@@ -27,7 +27,7 @@ def asset(name, url=None, data=DATA, digest=True):
 def test_only_a_newer_version_is_offered():
     found = updates.newer(release("v0.9.0"), "0.8.0")
     assert (found.version, found.page, found.notes) == (
-        "0.9.0", "https://github.com/SevenStop/immersion-vpn/releases/tag/v9.0.0", "Notes")
+        "0.9.0", "https://github.com/YABAI-INC/yabainet-vpn/releases/tag/v9.0.0", "Notes")
     assert updates.newer(release("v0.10"), "0.9.3").version == "0.10.0"
     assert updates.newer(release("v0.8.0"), "0.8.0") is None
     assert updates.newer(release("0.7.9"), "0.8.0") is None
@@ -36,7 +36,7 @@ def test_only_a_newer_version_is_offered():
 def test_odd_answers_are_ignored():
     assert updates.newer(release("v1.0.0-beta"), "0.8.0") is None
     assert updates.newer(release("v9.0.0", "https://evil.example/download.exe"), "0.8.0") is None
-    assert updates.newer(release("v9.0.0", "https://github.com/someone-else/x/releases/"),
+    assert updates.newer(release("v9.0.0", "https://github.com.evil.example/a/b/releases/"),
                          "0.8.0") is None
     assert updates.newer(b"not json", "0.8.0") is None
     assert updates.newer(b'{"message": "Not Found"}', "0.8.0") is None
@@ -48,6 +48,7 @@ def test_only_own_files_with_a_checksum_can_be_installed(monkeypatch):
     found = updates.newer(release("v9.0.0", assets=[
         asset("YABAI-INC-VPN-9.0.0-windows-setup.exe"), asset("YABAI-INC-VPN-9.0.0-windows-portable.exe"),
         asset("Other.exe", url="https://evil.example/Other.exe"),
+        asset("Another.exe", url="https://github.com/someone-else/x/releases/download/v9/Another.exe"),
         asset("NoSum.exe", digest=False)]), "0.9.0")
     assert [a.name for a in found.assets] == ["YABAI-INC-VPN-9.0.0-windows-setup.exe",
                                               "YABAI-INC-VPN-9.0.0-windows-portable.exe"]

@@ -14,6 +14,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 
+from .. import REPOSITORY
 from ..core import web
 from ..core.i18n import N_
 from ..core.storage import Profile, Storage
@@ -49,7 +50,7 @@ OPTIONAL = (
 COMMUNITY = Source(directory.SOURCE, "YABAI INC. community", N_(
     "Other users of this app who share their own internet connection. They can see which sites you "
     "visit, and note your address and when you were connected. Needs WireGuard."),
-    "https://github.com/SevenStop/immersion-vpn#host-a-server")
+    REPOSITORY + "#host-a-server")
 TOR = Source("tor", "Tor", N_(
     "Opens a separate browser window that goes through Tor. Slow, and most streaming services "
     "refuse it. For strong anonymity, use Tor Browser from its website."), tor.WEBSITE)
