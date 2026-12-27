@@ -162,8 +162,9 @@ def cloud_folders() -> list[tuple[str, str]]:
     ):
         for place in places:
             if place and Path(place).is_dir():
-                before = Path(place) / "Immersion VPN"  # Its name up to version 0.10.
-                found.append((name, str(before if before.is_dir() else Path(place) / APP_NAME)))
+                # A folder with one of the app's former names is still the one the others use.
+                named = [Path(place) / n for n in ("Immersion VPN", "YABAI INC. VPN", APP_NAME)]
+                found.append((name, str(next((f for f in named if f.is_dir()), named[-1]))))
                 break
     return found
 

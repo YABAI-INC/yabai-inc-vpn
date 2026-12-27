@@ -14,6 +14,7 @@ from .killswitch import _netsh
 
 log = logging.getLogger(__name__)
 
+# The app's name in version 1.0.0. It stays, so that a rule which that version left is found.
 RULE = "YABAI INC. VPN - guests of the hosted server"
 NOT_OPENED = N_("Windows' firewall could not be opened for guests.")
 

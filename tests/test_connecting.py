@@ -270,7 +270,7 @@ def test_an_old_block_is_cleared_at_start(win, firewall, monkeypatch):
 
 # -- updates ------------------------------------------------------------------
 
-PAGE = "https://github.com/YABAI-INC/yabainet-vpn/releases/tag/v9.0.0"
+PAGE = "https://github.com/YABAI-INC/yabai-inc-vpn/releases/tag/v9.0.0"
 
 
 def test_a_new_version_is_offered_and_survives_a_new_language(win, monkeypatch):

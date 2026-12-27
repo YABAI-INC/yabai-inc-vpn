@@ -1,4 +1,4 @@
-// The public list of servers that users of YABAI INC. VPN host. See README.md for how to set it up.
+// The public list of servers that users of YABAI-INC VPN host. See README.md for how to set it up.
 //
 // It holds addresses only. No VPN traffic comes here: guests connect to the hosts themselves.
 //

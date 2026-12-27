@@ -97,11 +97,11 @@ jobs:
       - run: packaging/mac.sh app
       - name: The built app starts
         run: |
-          "dist/YABAI INC. VPN.app/Contents/MacOS/ImmersionVPN" --version
-          open "dist/YABAI INC. VPN.app" && sleep 15
+          "dist/YABAI-INC VPN.app/Contents/MacOS/ImmersionVPN" --version
+          open "dist/YABAI-INC VPN.app" && sleep 15
           screencapture -x dist/screen.png || true
-          pgrep -lf "YABAI INC. VPN.app"
-          pkill -f "YABAI INC. VPN.app"
+          pgrep -lf "YABAI-INC VPN.app"
+          pkill -f "YABAI-INC VPN.app"
       - uses: actions/upload-artifact@v7
         with:
           name: mac-${{ matrix.kind }}
@@ -144,5 +144,5 @@ jobs:
           (cd dist && ls "YABAI-INC-VPN-$version-windows-setup.exe" \
             "YABAI-INC-VPN-$version-windows-portable.exe" \
             "YABAI-INC-VPN-$version-linux-amd64-portable.tar.gz")  # Updates need these names.
-          gh release create "$GITHUB_REF_NAME" --title "YABAI INC. VPN $version" --generate-notes \
+          gh release create "$GITHUB_REF_NAME" --title "YABAI-INC VPN $version" --generate-notes \
             dist/YABAI-INC-VPN-* dist/yabaivpn.exe

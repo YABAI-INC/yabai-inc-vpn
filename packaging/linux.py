@@ -26,7 +26,7 @@ Architecture: {KIND}
 Maintainer: {APP_NAME} <noreply@github.com>
 Section: net
 Priority: optional
-Homepage: https://github.com/YABAI-INC/yabainet-vpn
+Homepage: https://github.com/YABAI-INC/yabai-inc-vpn
 Depends: openvpn, nftables, iproute2, pkexec | policykit-1, libegl1, libgl1, libfontconfig1, \
 libdbus-1-3, libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0
 Recommends: wireguard-tools

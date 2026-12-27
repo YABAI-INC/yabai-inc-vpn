@@ -1,4 +1,4 @@
-# YABAI INC. VPN
+# YABAI-INC VPN
 
 See the internet as it looks in another country. A free and simple app for Windows, Linux and Mac that finds
 working servers for you, mostly from the volunteers of [VPN Gate](https://www.vpngate.net/). No account, nothing to pay, no
@@ -24,7 +24,7 @@ Français, Deutsch, Português (Brasil), 日本語, 한국어, 简体中文 and 
 
 ## Get it
 
-Download a file from the [latest release](https://github.com/YABAI-INC/yabainet-vpn/releases/latest):
+Download a file from the [latest release](https://github.com/YABAI-INC/yabai-inc-vpn/releases/latest):
 
 | File | For |
 | --- | --- |
@@ -87,7 +87,7 @@ folders of the app keep the old name, so that updates keep your settings.
 
 ## License
 
-[MIT](LICENSE). YABAI INC. VPN is not affiliated with VPN Gate, OpenVPN, WireGuard, the Tor
+[MIT](LICENSE). YABAI-INC VPN is not affiliated with VPN Gate, OpenVPN, WireGuard, the Tor
 Project, Mullvad or any streaming service. OpenVPN, WireGuard, Tor and Mullvad's driver are downloaded
 from their makers and keep their own licenses. The Mac app contains an unchanged OpenVPN (GPL version 2) and
 OpenSSL (Apache License 2.0), with their licenses and where to get the source. The font is

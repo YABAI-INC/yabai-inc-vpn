@@ -4,7 +4,7 @@
   #define AppVersion "1.0.0"
 #endif
 
-#define AppName "YABAI INC. VPN"
+#define AppName "YABAI-INC VPN"
 #define FileName "YABAI-INC-VPN"
 
 ; Where PyInstaller has put the app.
@@ -44,10 +44,12 @@ Name: appchoice; Description: "Let me choose which apps use the VPN (advanced; i
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
-; The app's name up to version 0.10. Its files, service and data still use that name, so that
-; updates find them.
+; The app's names up to version 0.10 and in 1.0.0. Its files, service and data still use the
+; first, so that updates find them.
 Type: files; Name: "{autoprograms}\Immersion VPN.lnk"
 Type: files; Name: "{autodesktop}\Immersion VPN.lnk"
+Type: files; Name: "{autoprograms}\YABAI INC. VPN.lnk"
+Type: files; Name: "{autodesktop}\YABAI INC. VPN.lnk"
 
 [Files]
 Source: "{#Dist}\ImmersionVPN\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

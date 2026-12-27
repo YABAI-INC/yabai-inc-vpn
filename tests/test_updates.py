@@ -9,11 +9,11 @@ import pytest
 
 from immersionvpn.core import updates
 
-OWN = "https://github.com/YABAI-INC/yabainet-vpn/releases/download/v9.0.0/"
+OWN = "https://github.com/YABAI-INC/yabai-inc-vpn/releases/download/v9.0.0/"
 DATA = b"the new version"
 
 
-def release(tag, page="https://github.com/YABAI-INC/yabainet-vpn/releases/tag/v9.0.0",
+def release(tag, page="https://github.com/YABAI-INC/yabai-inc-vpn/releases/tag/v9.0.0",
             assets=()):
     return json.dumps({"tag_name": tag, "html_url": page, "body": "Notes", "assets": list(assets)
                        }).encode()
@@ -27,7 +27,7 @@ def asset(name, url=None, data=DATA, digest=True):
 def test_only_a_newer_version_is_offered():
     found = updates.newer(release("v0.9.0"), "0.8.0")
     assert (found.version, found.page, found.notes) == (
-        "0.9.0", "https://github.com/YABAI-INC/yabainet-vpn/releases/tag/v9.0.0", "Notes")
+        "0.9.0", "https://github.com/YABAI-INC/yabai-inc-vpn/releases/tag/v9.0.0", "Notes")
     assert updates.newer(release("v0.10"), "0.9.3").version == "0.10.0"
     assert updates.newer(release("v0.8.0"), "0.8.0") is None
     assert updates.newer(release("0.7.9"), "0.8.0") is None
