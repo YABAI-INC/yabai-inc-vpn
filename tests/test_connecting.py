@@ -4,9 +4,10 @@ import pytest
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from immersionvpn import (
-    connecting, engine, killswitch, netcheck, services, system, updates, window,
-)
+from immersionvpn.core import system, updates
+from immersionvpn.finding import netcheck, services
+from immersionvpn.ui import connecting, globe, window
+from immersionvpn.vpn import engine, killswitch
 
 
 from desk import (  # noqa: F401
@@ -23,13 +24,13 @@ def test_connect_check_and_disconnect(win):
     assert win.simple.disconnect_button.text() == "Cancel"
     process.on_state(engine.CONNECTED, "")
     until(lambda: win.services)
-    assert win.simple.status.text() == "You are in Japan"
+    assert win.simple.status.text() == "Connected to Japan"
     assert "192.0.2.9" in win.simple.where.text()
     shown = [text.text() for text in win.simple.services.labels]
     assert shown[:2] == ["Netflix", "✓  Likely works"] and len(shown) == 6
     assert not win.advanced.test_button.isEnabled()  # It would test the VPN.
     win.simple.disconnect_button.click()
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     assert offered(win)
 
 
@@ -44,29 +45,30 @@ def test_warns_when_address_did_not_change(win, monkeypatch):
     assert not win.checking_services and not win.simple.services_button.isVisible()
 
 
-def test_something_moves_until_the_connection_is_ready(win, monkeypatch):
+def test_the_globe_shows_how_the_connection_is_going(win, monkeypatch):
+    monkeypatch.setattr(globe, "_still", lambda: False)
     gate = threading.Event()
     monkeypatch.setattr(services, "ask_all", lambda wanted: gate.wait(5) and {})
     process = connect(win)
-    spinner = win.simple.spinner
+    shown = win.simple.connected_globe
     for state in (engine.CONNECTING, engine.CONNECTED):
         process.on_state(state, "")
         until(lambda: win.state == state)
-        angle = spinner.angle
-        until(lambda: spinner.angle != angle)
-        assert spinner.isVisible()
-    until(lambda: win.checking_services)  # Still turning while the services are asked.
-    assert spinner.isVisible()
+        assert shown.isVisible() and (shown.place, shown.state) == ("JP", globe.BUSY)
+    east = shown.east
+    until(lambda: shown.east != east)  # It turns to the country.
+    until(lambda: win.checking_services)  # Still busy while the services are asked.
+    assert shown.state == globe.BUSY
     gate.set()
-    until(lambda: not win._is_busy())
-    angle = spinner.angle
-    QTest.qWait(60)
-    assert not spinner.isVisible() and spinner.angle == angle  # And it costs nothing then.
+    until(lambda: shown.state == globe.DONE)
+    win.simple.disconnect_button.click()
+    until(lambda: win.process is None)
+    assert not shown.isVisible() and not shown._timer.isActive()  # It costs nothing then.
 
 
 def test_a_chosen_server_is_never_swapped_for_another(win):
     connect(win).on_state(engine.FAILED, "It broke.")
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     assert len(FakeProcess.made) == 1 and win.simple.message.text() == "It broke."
 
 
@@ -74,7 +76,7 @@ def test_connecting_abandons_a_running_test(win, fake, servers):
     fake.gate.clear()
     choose(win, "JP")
     win.connect_to(servers[1])
-    assert win._cancel is None and win.connected_server is servers[1]
+    assert win.cancel is None and win.connected_server is servers[1]
     fake.gate.set()
     QTest.qWait(80)
     assert win.storage.results == {}  # Late answers could be about the VPN.
@@ -83,10 +85,10 @@ def test_connecting_abandons_a_running_test(win, fake, servers):
 def test_late_messages_from_an_old_attempt_are_ignored(win, servers):
     win.connect_to(servers[0])
     win.disconnect_vpn()  # Before OpenVPN was even started.
-    assert win._process is None and not FakeProcess.made
+    assert win.process is None and not FakeProcess.made
     process = connect(win)
     win.disconnect_vpn()
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     win.connect_to(servers[0])
     until(lambda: len(FakeProcess.made) == 2)
     process.on_state(engine.FAILED, "old")
@@ -100,7 +102,7 @@ def test_lost_connection(win):
     process.on_state(engine.CONNECTED, "")
     until(lambda: win.verified)
     process.on_state(engine.FAILED, engine.LOST)
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     win.storage.settings.reconnect = True
     win.simple.cards[0].button.click()
     until(lambda: len(FakeProcess.made) == 2)
@@ -121,10 +123,10 @@ def test_a_hidden_window_says_when_connecting_again_fails(win, monkeypatch):
     process.on_state(engine.FAILED, engine.LOST)
     until(lambda: len(FakeProcess.made) == 2)
     assert "Reconnecting" in said[-1]
-    while win._process:
+    while win.process:
         made = len(FakeProcess.made)
         FakeProcess.made[-1].on_state(engine.FAILED, "It did not answer.")
-        until(lambda: win._process is None or len(FakeProcess.made) > made)
+        until(lambda: win.process is None or len(FakeProcess.made) > made)
     assert "no longer going through the VPN" in said[-1]
 
 
@@ -149,7 +151,7 @@ def test_kill_switch_blocks_after_a_drop_until_unblocked(win, firewall):
     assert firewall.calls == [("block", [server], "10.211.1.9"), ("leaks", "192.168.1.5")]
     assert not win.block_bar.isVisibleTo(win)
     FakeProcess.made[0].on_state(engine.FAILED, engine.LOST)
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     assert win.blocking and firewall.rule and win.block_bar.isVisibleTo(win)
     win.unblock()
     until(lambda: not firewall.rule)
@@ -210,11 +212,11 @@ def test_a_silent_server_is_given_up_sooner_if_others_wait(win):
     real = win.rights.vpn
     win.rights.vpn = lambda *a, **kw: waits.append(kw["seconds"]) or real(*a, **kw)
     win.disconnect_vpn()
-    until(lambda: not win._process)
+    until(lambda: not win.process)
     one, two = win.servers[0], win.servers[2]
     win._start_connection([one, two])
     win.disconnect_vpn()
-    until(lambda: not win._process)
+    until(lambda: not win.process)
     win._start_connection([one])
     assert waits == [20, 40]
 
@@ -275,7 +277,7 @@ def test_a_new_version_is_offered_and_survives_a_new_language(win, monkeypatch):
     opened = []
     monkeypatch.setattr(window.QDesktopServices, "openUrl", lambda url: opened.append(url))
     assert not win.update_button.isVisibleTo(win)
-    win._found_release(updates.Release("9.0.0", PAGE))
+    win.found_release(updates.Release("9.0.0", PAGE))
     assert win.update_button.isVisibleTo(win) and "9.0.0" in win.update_button.text()
     win._build()
     assert not win.update_button.isHidden()  # The rebuilt window is not shown in tests.
@@ -286,9 +288,9 @@ def test_a_new_version_is_offered_and_survives_a_new_language(win, monkeypatch):
 @pytest.mark.parametrize("portable", [False, True])
 def test_an_update_is_installed_from_inside_the_app(win, monkeypatch, portable):
     monkeypatch.setattr(system, "WINDOWS", True)
-    setup = updates.Asset("ImmersionVPN-Setup-9.0.0.exe", "u", "0" * 64, 10)
-    small = updates.Asset("ImmersionVPN-Portable-9.0.0.exe", "u", "0" * 64, 10)
-    win._found_release(updates.Release("9.0.0", PAGE, "Notes", (setup, small)))
+    setup = updates.Asset("YABAI-INC-VPN-9.0.0-windows-setup.exe", "u", "0" * 64, 10)
+    small = updates.Asset("YABAI-INC-VPN-9.0.0-windows-portable.exe", "u", "0" * 64, 10)
+    win.found_release(updates.Release("9.0.0", PAGE, "Notes", (setup, small)))
     done, closed = [], []
     monkeypatch.setattr(updates, "can_install", lambda: True)
     monkeypatch.setattr(updates, "is_portable", lambda: portable)
@@ -312,8 +314,8 @@ def test_an_update_is_installed_from_inside_the_app(win, monkeypatch, portable):
 
 def test_a_failed_update_says_so_and_keeps_the_app(win, monkeypatch):
     monkeypatch.setattr(system, "WINDOWS", True)
-    setup = updates.Asset("ImmersionVPN-Setup-9.0.0.exe", "u", "0" * 64, 10)
-    win._found_release(updates.Release("9.0.0", PAGE, "", (setup,)))
+    setup = updates.Asset("YABAI-INC-VPN-9.0.0-windows-setup.exe", "u", "0" * 64, 10)
+    win.found_release(updates.Release("9.0.0", PAGE, "", (setup,)))
     said, closed = [], []
     monkeypatch.setattr(updates, "can_install", lambda: True)
     monkeypatch.setattr(updates, "is_portable", lambda: False)
@@ -363,7 +365,7 @@ def test_a_silent_server_the_user_chose_is_asked_again(win, monkeypatch):
     monkeypatch.setattr(netcheck, "current_address", lambda *a: None)
     connect(win).on_state(engine.CONNECTED, "")
     until(lambda: win.checked)
-    assert "No internet" in win._connection_detail()[0] and len(FakeProcess.made) == 1
+    assert "No internet" in win.connection_detail()[0] and len(FakeProcess.made) == 1
     win.home_address = netcheck.PublicAddress("192.0.2.1", "US")
     monkeypatch.setattr(netcheck, "current_address",
                         lambda *a: netcheck.PublicAddress("192.0.2.9", "JP"))
@@ -376,5 +378,5 @@ def test_the_user_can_end_it_while_a_silent_server_is_left(win, monkeypatch):
     win.choose_for_me()
     until(lambda: FakeProcess.made and FakeProcess.made[0].started)
     win.disconnect_vpn()
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     assert len(FakeProcess.made) == 1

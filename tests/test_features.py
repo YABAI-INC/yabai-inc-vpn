@@ -12,13 +12,14 @@ from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from immersionvpn import (
-    backup, dialogs, engine, filters, helper, problems, programs, services, sources,
-    splittunnel, storage, system, tray, web,
-)
-from immersionvpn.connecting import size
-from immersionvpn.servers import parse_feed
-from immersionvpn.storage import Profile, Storage
+from immersionvpn.core import backup, problems, storage, system, web
+from immersionvpn.core.storage import Profile, Storage
+from immersionvpn.finding import filters, services, sources
+from immersionvpn.finding.servers import parse_feed
+from immersionvpn.ui import tray
+from immersionvpn.ui.connecting import size
+from immersionvpn.ui.settings import SettingsDialog
+from immersionvpn.vpn import engine, helper, programs, splittunnel
 
 APP = r"C:\Program Files\Browser\browser.exe"
 
@@ -37,28 +38,6 @@ def press(monkeypatch, *texts):
 
 
 # -- starting from what to watch ----------------------------------------------
-
-def test_watching_something_finds_its_country_and_tests_it(win, fake):
-    box = win.simple.watch_box
-    box.setCurrentIndex(box.findData("tving"))  # South Korea only, and not offered before.
-    box.activated.emit(box.currentIndex())
-    until(lambda: fake.calls and win._cancel is None)
-    settings = win.storage.settings
-    assert (settings.country, settings.services, settings.extra_services) == (
-        "KR", ["tving"], ["tving"])
-    assert fake.calls[0][0] == ["vpn2"] and win.simple.service_boxes["tving"].isChecked()
-    assert win.simple.watch_box.currentData() == "tving"  # The page was made anew.
-    win._service_ticked("netflix", True)
-    assert not win.simple.watch_box.currentData()  # No longer just that.
-
-
-def test_watching_something_no_server_can_show_says_so(win, fake):
-    win.watch("iplayer")
-    assert win.storage.settings.country == "GB" and not fake.calls
-    assert "BBC iPlayer" in win.simple.message.text() and "United Kingdom" in win.simple.message.text()
-    win.watch("netflix")  # Works anywhere, but there is no server in this country.
-    assert win.storage.settings.services == ["netflix"]
-
 
 def test_services_can_be_opened_once_they_work(win, monkeypatch):
     opened = []
@@ -84,7 +63,7 @@ def test_the_last_server_and_favourites_are_one_click_away(win, servers, tmp_pat
     win.simple.star.click()
     assert win.simple.star.text() == "★"
     win.disconnect_vpn()
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     settings = Storage(tmp_path).settings
     assert settings.last_server == settings.favourites[0] == servers[2].key
     win.simple.cards[1].star.click()
@@ -95,7 +74,7 @@ def test_the_last_server_and_favourites_are_one_click_away(win, servers, tmp_pat
 
 
 def test_favourites_are_remembered_for_longer_than_others(tmp_path, monkeypatch):
-    from immersionvpn.servers import split_feed
+    from immersionvpn.finding.servers import split_feed
     from conftest import feed
 
     header, rows = split_feed(feed(row("a", "198.51.100.1"), row("b", "198.51.100.2")))
@@ -123,7 +102,7 @@ def test_connecting_when_the_app_starts(win, servers, monkeypatch):
     monkeypatch.setattr(win, "load_servers", lambda: None)
     monkeypatch.setattr(win, "_check_at_start", lambda: None)
     win.start()
-    until(lambda: win._process)
+    until(lambda: win.process)
     assert win.connected_server is servers[1]
 
 
@@ -133,16 +112,16 @@ def test_connecting_at_the_very_first_start_waits_for_a_list(win, servers, monke
     monkeypatch.setattr(win.storage, "load_listed", lambda: "")
     monkeypatch.setattr(win, "load_servers", lambda: None)
     monkeypatch.setattr(win, "_check_at_start", lambda: None)
-    win._lists, win.servers = {}, []
+    win.lists, win.servers = {}, []
     win.start()
-    until(lambda: not win._loading)
-    assert not win._process
+    until(lambda: not win.loading)
+    assert not win.process
     win._listed((sources.GATE, servers))
-    until(lambda: win._process)
+    until(lambda: win.process)
     win.disconnect_vpn()
-    until(lambda: not win._process)
+    until(lambda: not win.process)
     win._listed((sources.RISEUP, []))  # Only once: the user has just ended it.
-    assert not win._process
+    assert not win.process
 
 
 def test_a_country_saved_by_name_becomes_a_code_everywhere(win, servers):
@@ -185,7 +164,7 @@ def test_closing_while_connected_only_hides_the_window(clock):
     connect(clock).on_state(engine.CONNECTED, "")
     until(lambda: clock.verified)
     clock.close()
-    assert not clock.isVisible() and clock._process and clock.said == ["Still connected"]
+    assert not clock.isVisible() and clock.process and clock.said == ["Still connected"]
     clock.tray.opened.emit()
     assert clock.isVisible()
     clock.close()
@@ -213,9 +192,9 @@ def test_the_icon_says_and_offers_what_fits(win):
     assert icon.connect_action.isVisible() and not icon.disconnect_action.isVisible()
     connect(win).on_state(engine.CONNECTED, "")
     until(lambda: win.verified)
-    assert "You are in Japan" in icon.icon.toolTip() and icon.disconnect_action.isVisible()
+    assert "Connected to Japan" in icon.icon.toolTip() and icon.disconnect_action.isVisible()
     icon.disconnect_action.trigger()
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     icon.connect_action.trigger()
     assert win.connected_server.hostname == "vpn3"  # Where it was before.
 
@@ -252,7 +231,7 @@ def choose_apps(monkeypatch, mode, *apps):
         dialog._save()
         return True
 
-    monkeypatch.setattr(dialogs.SettingsDialog, "exec", use)
+    monkeypatch.setattr(SettingsDialog, "exec", use)
 
 
 def test_choosing_apps_installs_the_driver_and_tells_the_helper(chooser, monkeypatch):
@@ -290,7 +269,7 @@ def test_choosing_apps_installs_the_driver_and_tells_the_helper(chooser, monkeyp
     win.storage.settings.split_apps.append(system.own_program().upper())
     assert win._chosen_apps() == [APP]
     win.disconnect_vpn()
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     assert web.source == ""
     assert started[-1] == "stopped"
 
@@ -360,12 +339,12 @@ def test_an_old_openvpn_can_be_updated_or_left_alone(win, monkeypatch):
     installed = []
     monkeypatch.setattr(win.rights, "install", installed.append)
     monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
-    win._show_old_program("2.6.0")
+    win.show_old_program("2.6.0")
     assert win.program_bar.isVisible() and "2.6.0" in win.program_text.text()
     win.install_program(programs.OPENVPN)
     until(lambda: installed == ["openvpn"] and not win.program_bar.isVisible())
-    win._show_old_program("2.6.0")
-    win._skip_program()
+    win.show_old_program("2.6.0")
+    win.skip_program()
     assert win.storage.settings.skipped_program == programs.OPENVPN.version
     assert not win.program_bar.isVisible()
 
@@ -430,7 +409,7 @@ def two(tmp_path):
 
 def test_settings_move_to_another_computer(two, tmp_path, monkeypatch):
     from conftest import feed
-    from immersionvpn.servers import split_feed
+    from immersionvpn.finding.servers import split_feed
 
     one, other = two
     good, strange = row("a", "198.51.100.1"), row("b", "198.51.100.2")
@@ -530,7 +509,7 @@ def test_a_folder_with_settings_asks_which_to_use(win, two, tmp_path, monkeypatc
     for answer, changed in (("Use those here", 0), ("Replace them with mine", time.time())):
         said = press(monkeypatch, answer)
         win.storage.settings.sync_folder = ""
-        dialog = dialogs.SettingsDialog(win.storage, win)
+        dialog = SettingsDialog(win.storage, win)
         dialog.sync.setCurrentIndex(dialog.sync.findData(folder))
         dialog._save()
         assert "another computer" in said[0]

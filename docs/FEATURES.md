@@ -24,13 +24,13 @@ your phone* panel proposed in PLATFORMS.md would cover.
 | Feature | Settings | Windows | Mac | Linux | Android | iPhone |
 | --- | --- | --- | --- | --- | --- | --- |
 | Choose a country, get its three best servers | `country` | Yes | Yes | Yes | Planned | Planned |
-| Start from what you want to watch | | Yes | Yes | Yes | Planned | Planned |
 | "Choose for me": connect to the best by itself | | Yes | Yes | Yes | Planned | No |
 | Judge servers only by the ticked services | `services` | Yes | Yes | Yes | Planned | Planned |
 | Test as soon as a country is chosen | `test_on_start` | Yes | Yes | Yes | Planned | No |
 | Connect again to the last server | `last_server` | Yes | Yes | Yes | Planned | No |
 | Favourites | `favourites` | Yes | Yes | Yes | Planned | No |
 | Connect when the app starts | `connect_at_start` | Yes | Yes | Yes | Later | No |
+| A globe that turns to the country and shows how the connection is going | | Yes | Yes | Yes | Later | No |
 | Explain once who runs the servers | `notice_accepted` | Yes | Yes | Yes | Planned | Planned |
 
 ## While connected
@@ -64,16 +64,29 @@ your phone* panel proposed in PLATFORMS.md would cover.
 | Feature | Settings | Windows | Mac | Linux | Android | iPhone |
 | --- | --- | --- | --- | --- | --- | --- |
 | VPN Gate and its mirrors | `use_mirrors` | Yes | Yes | Yes | Planned | Planned |
-| VPNBook and Riseup | `sources` | Yes | Yes | Yes | Later | Planned |
+| VPNBook, Riseup and servers of other users, all on at first | `sources`, `format` | Yes | Yes | Yes | Later | Planned |
 | Own OpenVPN profiles | | Yes | Yes | Yes | Later | Planned |
 | Own WireGuard profiles | | Yes | Later | Yes | Later | Planned |
 | A browser window through Tor | `use_tor` | Yes | Yes | Yes | No | No |
+
+## Hosting a server
+
+| Feature | Settings | Windows | Mac | Linux | Android | iPhone |
+| --- | --- | --- | --- | --- | --- | --- |
+| Share the own internet connection, after clear warnings | `host_accepted` | Yes | Yes | Yes | No | No |
+| Limits for guests and their speed, and a port that stays the same or is chosen by the host | `host_guests`, `host_speed`, `host_port` | Yes | Yes | Yes | No | No |
+| Open the port in the router, and say why others cannot come | | Yes | Yes | Yes | No | No |
+| Open and close the computer's own firewall | | Yes | System | No | No | No |
+| Connect to servers that other users host | | Yes | Later | Yes | Later | No |
+
+The server itself has been tried on Windows and Linux. Hosting with the whole app has not been tried on Linux or a Mac yet.
 
 ## The advanced view
 
 | Feature | Settings | Windows | Mac | Linux | Android | iPhone |
 | --- | --- | --- | --- | --- | --- | --- |
 | Table of all servers, sorting, details | `advanced`, `hidden_columns` | Yes | Yes | Yes | No | No |
+| Columns and side panel as wide as the user likes | `column_widths`, `side_width` | Yes | Yes | Yes | No | No |
 | Filters and search | `filters` | Yes | Yes | Yes | No | No |
 | Hide servers | `hidden` | Yes | Yes | Yes | No | No |
 | Save a server's profile for another program | | Yes | Yes | Yes | No | Planned |
@@ -85,9 +98,10 @@ your phone* panel proposed in PLATFORMS.md would cover.
 | --- | --- | --- | --- | --- | --- | --- |
 | Nine languages | `language` | Yes | Yes | Yes | Planned | Planned |
 | Light and dark | `theme` | Yes | Yes | Yes | Planned | Planned |
-| Settings in a file, or a shared folder, without an account | `sync_folder`, `changed` | Yes | Yes | Yes | Later | No |
+| Settings in a file, or synced through the user's own cloud folder | `sync_folder`, `changed` | Yes | Yes | Yes | Later | No |
 | New versions found and installed from inside the app | `check_updates` | Yes | Later | Yes | System | No |
 | Install and update OpenVPN and WireGuard | `skipped_program` | Yes | No | System | No | No |
+| Control everything from a terminal | | Yes | Yes | Yes | No | No |
 | Report a problem, without addresses and logins | | Yes | Yes | Yes | Planned | No |
 | No administrator rights for the app itself | | Yes | Yes | Yes | System | No |
 
@@ -102,12 +116,14 @@ another version has in common with this one.
 | Files | Shared | Purpose |
 | --- | --- | --- |
 | `servers.py`, `config.py`, `sources.py`, `web.py` | Yes | Lists of servers, and profiles made only of checked values |
-| `tunnel.py`, `tester.py`, `netcheck.py` | Yes | Testing servers |
+| `tunnel.py`, `traffic.py`, `tester.py`, `netcheck.py` | Yes | Testing servers |
 | `services.py`, `netflix.py` | Yes | What to ask each streaming service |
 | `filters.py`, `countries.py`, `i18n.py` | Yes | Filtering, country names, translations |
 | `storage.py`, `backup.py`, `problems.py` | Yes | Saved data, settings on several computers, reports |
+| `host.py`, `guests.py`, `relay.py`, `directory.py`, `router.py` | Yes | Hosting a server, and the public list of them |
 | `engine.py`, `wireguard.py`, `programs.py` | Partly | Running and installing the real VPN programs |
-| `helper.py`, `rights.py`, `killswitch.py`, `splittunnel.py`, `layers.py`, `routes.py`, `unix.py`, `system.py` | No | What each system does in its own way |
+| `helper.py`, `rights.py`, `killswitch.py`, `splittunnel.py`, `layers.py`, `inbound.py`, `routes.py`, `unix.py`, `system.py` | No | What each system does in its own way |
 | `updates.py`, `tor.py` | Partly | New versions; the browser through Tor |
-| `window.py`, `choosing.py`, `connecting.py`, `updating.py`, `background.py`, `tray.py` | Desktop | Deciding what happens when |
-| `simple.py`, `advanced.py`, `dialogs.py`, `widgets.py`, `theme.py` | Desktop | What you see |
+| `window.py`, `choosing.py`, `connecting.py`, `hosting.py`, `updating.py`, `background.py`, `tray.py` | Desktop | Deciding what happens when |
+| `terminal.py`, `commands.py`, `line.py`, `words.py`, `connection.py`, `listed.py`, `offers.py`, `sharing.py`, `program.py` | Desktop | The command `yabaivpn`; see [COMMANDS.md](COMMANDS.md) |
+| `simple.py`, `hostpage.py`, `advanced.py`, `table.py`, `columns.py`, `settings.py`, `dialogs.py`, `widgets.py`, `globe.py`, `motion.py`, `theme.py` | Desktop | What you see |

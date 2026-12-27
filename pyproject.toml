@@ -15,11 +15,14 @@ dynamic = ["version"]
 [project.optional-dependencies]
 dev = ["pytest>=8", "pyinstaller>=6.10"]
 
+[project.scripts]
+yabaivpn = "immersionvpn.cli.terminal:main"
+
 [project.gui-scripts]
 immersion-vpn = "immersionvpn.__main__:main"
 
 [tool.setuptools]
-packages = ["immersionvpn"]
+packages.find = { include = ["immersionvpn*"] }
 package-data = { immersionvpn = ["assets/*", "languages/*"] }
 
 [tool.setuptools.dynamic]

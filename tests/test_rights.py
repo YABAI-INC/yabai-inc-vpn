@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 from conftest import profile
 
-from immersionvpn import config, engine, helper, killswitch, rights, splittunnel, system
+from immersionvpn.core import system
+from immersionvpn.vpn import config, engine, helper, killswitch, rights, splittunnel
 
 ROOT = Path(__file__).parent.parent
 SERVER = config.parse_config(profile("good 443"))
@@ -20,7 +21,8 @@ OURS = f"test-{os.getpid()}"  # The whole computer shares the names of pipes.
 CHILD = """
 import subprocess, sys
 sys.path[:0] = [{root!r}]
-from immersionvpn import engine, helper, killswitch, system
+from immersionvpn.core import system
+from immersionvpn.vpn import engine, helper, killswitch
 real = subprocess.Popen
 fake = lambda command, **kw: real([sys.executable, {fake!r}], **kw)
 engine.subprocess = type("S", (), dict(vars(subprocess), Popen=staticmethod(fake)))

@@ -28,17 +28,12 @@ jobs:
           $version = python -c "import immersionvpn; print(immersionvpn.__version__)"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging\installer.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Name the portable version
-        shell: pwsh
-        run: |
-          $version = python -c "import immersionvpn; print(immersionvpn.__version__)"
-          Rename-Item dist\ImmersionVPN-Portable.exe "ImmersionVPN-Portable-$version.exe"
       - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: |
-            dist/ImmersionVPN-Setup-*.exe
-            dist/ImmersionVPN-Portable-*.exe
+            dist/YABAI-INC-VPN-*.exe
+            dist/yabaivpn.exe
           if-no-files-found: error
 
   linux:
@@ -61,16 +56,18 @@ jobs:
       - run: python packaging/linux.py
       - name: The built app starts
         run: |
-          dist/ImmersionVPN-Portable --version
+          dist/YABAI-INC-VPN-Portable --version
           sudo apt-get install -y ./dist/*.deb
           immersion-vpn --version
           timeout 15 xvfb-run immersion-vpn || [ $? = 124 ]
+          yabaivpn countries --yes  # Without any screen, as over SSH.
+          yabaivpn quit
       - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: |
-            dist/ImmersionVPN-*.deb
-            dist/ImmersionVPN-Portable-*.tar.gz
+            dist/YABAI-INC-VPN-*.deb
+            dist/YABAI-INC-VPN-*.tar.gz
           if-no-files-found: error
       - name: Try a real connection  # The servers are other people's, and may be away.
         continue-on-error: true
@@ -100,16 +97,16 @@ jobs:
       - run: packaging/mac.sh app
       - name: The built app starts
         run: |
-          "dist/Immersion VPN.app/Contents/MacOS/ImmersionVPN" --version
-          open "dist/Immersion VPN.app" && sleep 15
+          "dist/YABAI INC. VPN.app/Contents/MacOS/ImmersionVPN" --version
+          open "dist/YABAI INC. VPN.app" && sleep 15
           screencapture -x dist/screen.png || true
-          pgrep -lf "Immersion VPN.app"
-          pkill -f "Immersion VPN.app"
+          pgrep -lf "YABAI INC. VPN.app"
+          pkill -f "YABAI INC. VPN.app"
       - uses: actions/upload-artifact@v7
         with:
           name: mac-${{ matrix.kind }}
           path: |
-            dist/ImmersionVPN-*.dmg
+            dist/YABAI-INC-VPN-*.dmg
             dist/screen.png
           if-no-files-found: error
       - name: Try a real connection  # The servers are other people's, and may be away.
@@ -122,7 +119,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
 
-  # A tag such as v0.10.0 publishes a release. The app installs updates from it, by these
+  # A tag such as v1.0.0 publishes a release. The app installs updates from it, by these
   # file names and by the SHA-256 that GitHub lists for each file.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -144,5 +141,14 @@ jobs:
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "The tag $GITHUB_REF_NAME does not match the version $version"; exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" --title "Immersion VPN $version" --generate-notes \
-            dist/ImmersionVPN-*"$version"*
+          # Versions 0.9 and 0.10 look for an update under the app's former name. Can go once
+          # nobody uses them any more.
+          cd dist
+          cp "YABAI-INC-VPN-$version-windows-setup.exe" "ImmersionVPN-Setup-$version.exe"
+          cp "YABAI-INC-VPN-$version-windows-portable.exe" "ImmersionVPN-Portable-$version.exe"
+          tar xzf "YABAI-INC-VPN-$version-linux-amd64-portable.tar.gz"
+          mv YABAI-INC-VPN-Portable ImmersionVPN-Portable
+          tar czf "ImmersionVPN-Portable-$version-linux-amd64.tar.gz" ImmersionVPN-Portable
+          cd ..
+          gh release create "$GITHUB_REF_NAME" --title "YABAI INC. VPN $version" --generate-notes \
+            dist/*VPN-*"$version"* dist/yabaivpn.exe

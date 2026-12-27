@@ -7,12 +7,12 @@ from PyQt6.QtCore import QEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from immersionvpn import (
-    engine, killswitch, netcheck, netflix, services, system, tester, unix, updates,
-    window,
-)
-from immersionvpn.background import Background
-from immersionvpn.storage import OFFLINE, OK, Storage, TestResult
+from immersionvpn.core import system, updates
+from immersionvpn.core.background import Background
+from immersionvpn.core.storage import OFFLINE, OK, Storage, TestResult
+from immersionvpn.finding import netcheck, netflix, services, sources, tester
+from immersionvpn.ui import motion, window
+from immersionvpn.vpn import engine, killswitch, unix
 
 
 def seen_in(country):
@@ -89,7 +89,9 @@ def win(app, tmp_path, servers, monkeypatch, fake):
     monkeypatch.setattr(engine, "VpnProcess", FakeProcess)
     monkeypatch.setattr(engine, "find_openvpn", lambda: "openvpn")
     monkeypatch.setattr(updates, "check", lambda: None)
+    monkeypatch.setattr(sources, "collect", lambda storage, report: None)
     monkeypatch.setattr(system, "is_admin", lambda: True)
+    monkeypatch.setattr(motion, "RESIZING", 0)  # The window has its new size at once.
     for name in ("set_dns", "unset_dns"):  # No test may change this computer.
         monkeypatch.setattr(unix, name, lambda *a: None)
     monkeypatch.setattr(netcheck, "current_address",
@@ -106,9 +108,9 @@ def win(app, tmp_path, servers, monkeypatch, fake):
     win.show()
     yield win
     win._attempt += 1  # Ignore whatever is still on its way.
-    win._process = win._cancel = None
+    win.process = win.cancel = None
     win.close()
-    win._test_number += 1
+    win.test_number += 1
     for _ in range(2):  # Nobody will be left to hear how the work in the background went.
         for job in list(Background._active):
             job._done = job._failed = lambda _: None
@@ -148,7 +150,7 @@ def marks(card):
 
 def run_test(win, code="JP"):
     choose(win, code)
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
 
 
 def connect(win):

@@ -12,9 +12,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from immersionvpn import engine, helper, killswitch, system, unix  # noqa: E402
-from immersionvpn.config import to_plain  # noqa: E402
-from immersionvpn.servers import download_feed, parse_feed  # noqa: E402
+from immersionvpn.core import system
+from immersionvpn.vpn import engine, helper, killswitch, unix  # noqa: E402
+from immersionvpn.vpn.config import to_plain  # noqa: E402
+from immersionvpn.finding.servers import download_feed, parse_feed  # noqa: E402
 
 SITE = "api.ipify.org"
 began, failed, events = time.monotonic(), [], []

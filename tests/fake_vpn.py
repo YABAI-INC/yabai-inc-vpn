@@ -18,7 +18,8 @@ from cryptography.hazmat.primitives.ciphers import Cipher, modes
 from cryptography.hazmat.primitives.ciphers.algorithms import AES
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
-from immersionvpn.tunnel import _checksum, prf
+from immersionvpn.vpn.traffic import checksum
+from immersionvpn.vpn.tunnel import prf
 
 SITE = bytes([93, 184, 216, 34])
 
@@ -238,9 +239,9 @@ class _Session:
         ip = plain[4:-plain[-1]]
         if ip[0] != 0x45 or not self.server.traffic:
             return
-        assert _checksum(ip[:20]) == 0
+        assert checksum(ip[:20]) == 0
         segment = ip[20:]
-        assert _checksum(ip[12:20] + struct.pack("!BBH", 0, ip[9], len(segment)) + segment) == 0
+        assert checksum(ip[12:20] + struct.pack("!BBH", 0, ip[9], len(segment)) + segment) == 0
         port = int.from_bytes(segment[:2], "big")
         self.target = ip[16:20]
         if ip[9] == 17:

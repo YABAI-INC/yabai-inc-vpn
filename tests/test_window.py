@@ -9,13 +9,14 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
 
-from immersionvpn import (
-    advanced, dialogs, engine, i18n, netcheck, netflix, programs, services, sources, system, theme,
-    tor, window, wireguard,
-)
-from immersionvpn.config import parse_wireguard
-from immersionvpn.dialogs import SettingsDialog
-from immersionvpn.storage import FULL_UP, LANGUAGES, OFFLINE, OK, Storage, TestResult
+from immersionvpn.core import i18n, system
+from immersionvpn.core.storage import FULL_UP, LANGUAGES, OFFLINE, OK, Storage, TestResult
+from immersionvpn.finding import netcheck, netflix, services, sources
+from immersionvpn.ui import advanced, dialogs, theme, window
+from immersionvpn.ui.columns import COLUMNS
+from immersionvpn.ui.settings import SettingsDialog
+from immersionvpn.vpn import engine, programs, tor, wireguard
+from immersionvpn.vpn.config import parse_wireguard
 
 from desk import (  # noqa: F401
     FakeProcess, GOOD, app, choose, connect, fake, marks, offered, run_test, seen_in, until,
@@ -26,7 +27,7 @@ from desk import (  # noqa: F401
 # -- the simple screen --------------------------------------------------------
 
 def test_choosing_a_country_tests_it_and_offers_the_best(win, fake):
-    assert fake.calls == [] and "Choose a country" in win.simple.message.text()
+    assert fake.calls == [] and not win.simple.message.isVisible()
     run_test(win)
     assert fake.calls == [(["vpn1", "vpn3", "vpn4"], True)]
     assert offered(win) == ["vpn3", "vpn1", "vpn4"]
@@ -44,7 +45,7 @@ def test_choices_cannot_be_clicked_until_they_stop_moving(win, fake):
     win.refresh()
     assert offered(win) == ["vpn1"] and not win.simple.cards[0].button.isEnabled()
     win.simple.again_button.click()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert win.simple.cards[0].button.isEnabled()
 
 
@@ -77,7 +78,7 @@ def test_switching_country_during_a_test_starts_over(win, fake):
     choose(win, "KR")
     until(lambda: len(fake.calls) == 2)
     fake.gate.set()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert fake.calls[1] == (["vpn2"], True) and offered(win) == ["vpn2"]
 
 
@@ -87,7 +88,7 @@ def test_fresh_answers_are_reused(win, fake):
     run_test(win, "JP")
     assert len(fake.calls) == 2 and offered(win)
     win.simple.again_button.click()
-    until(lambda: len(fake.calls) == 3 and win._cancel is None)
+    until(lambda: len(fake.calls) == 3 and win.cancel is None)
 
 
 def test_a_new_list_only_adds_untested_servers(win, fake, servers):
@@ -95,10 +96,10 @@ def test_a_new_list_only_adds_untested_servers(win, fake, servers):
     win._set_servers([servers[0]])
     run_test(win)
     win._set_servers(servers)
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert fake.calls[-1] == (["vpn3", "vpn4"], True)
     win._set_servers(servers)
-    assert win._cancel is None and len(fake.calls) == 2
+    assert win.cancel is None and len(fake.calls) == 2
 
 
 def tick(win, key):
@@ -154,11 +155,11 @@ def test_a_service_added_in_the_settings_is_tested(win, fake, monkeypatch):
     fake.also = {"unext": [netflix.FULL, ""]}
     add_services(win, monkeypatch, "unext")
     assert win.simple.service_boxes["unext"].isChecked()
-    until(lambda: len(fake.calls) == 2 and win._cancel is None and offered(win))
+    until(lambda: len(fake.calls) == 2 and win.cancel is None and offered(win))
     assert "unext" in [s.key for s in fake.options.services]
     assert marks(win.simple.cards[0])[-1] == "✓ U-NEXT"
     choose(win, "KR")  # It does not exist there, so it has no say.
-    until(lambda: len(fake.calls) == 3 and win._cancel is None)
+    until(lambda: len(fake.calls) == 3 and win.cancel is None)
     assert not win.simple.service_boxes["unext"].isEnabled() and offered(win) == ["vpn2"]
     add_services(win, monkeypatch)
     assert "unext" not in win.simple.service_boxes
@@ -173,15 +174,15 @@ def test_ticking_during_a_test_starts_over_once(win, fake):
     tick(win, "netflix"), tick(win, "disney")
     until(lambda: len(fake.calls) == 2)
     fake.gate.set()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert len(fake.calls) == 2 and len(fake.options.services) == 3
 
 
 def test_choosing_for_the_user_goes_where_the_services_are(win, fake, monkeypatch):
     fake.also = {"unext": [netflix.FULL, ""]}
     add_services(win, monkeypatch, "unext")
-    win.simple.choose_button.click()
-    until(lambda: win._process is not None)
+    win.choose_for_me()  # At the start of the app, for example: no country is chosen.
+    until(lambda: win.process is not None)
     assert fake.calls == [(["vpn1", "vpn3", "vpn4"], True)]
 
 
@@ -194,14 +195,14 @@ def test_choosing_survives_a_changed_tick(win, fake):
     win.simple.choose_button.click()
     until(lambda: len(fake.calls) == 2)
     fake.gate.set()
-    until(lambda: win._process is not None)
+    until(lambda: win.process is not None)
 
 
 def test_restored_defaults_undo_the_main_screens_choice(win):
     win.storage.settings.extra_services = ["unext"]
     win.storage.settings.services = ["unext"]
     dialog = SettingsDialog(win.storage, win)
-    dialog._defaults()
+    dialog._defaults(["services"])
     dialog._save()
     assert win.storage.settings.services == ["netflix", "disney", "prime"]
     assert win.storage.settings.extra_services == []
@@ -212,7 +213,7 @@ def test_restored_defaults_bring_back_the_main_services(win):
     win.storage.settings.services = ["disney"]
     dialog = SettingsDialog(win.storage, win)
     assert not dialog.services["netflix"].isChecked() and dialog.services["disney"].isChecked()
-    dialog._defaults()
+    dialog._defaults(["services"])
     dialog._save()
     assert win.storage.settings.removed_services == []
     assert win.storage.settings.services == MAJOR
@@ -220,7 +221,7 @@ def test_restored_defaults_bring_back_the_main_services(win):
 
 def offered_columns(win):
     table = win.advanced.table
-    return [c.key for n, c in enumerate(advanced.COLUMNS) if c.key in services.ALL
+    return [c.key for n, c in enumerate(COLUMNS) if c.key in services.ALL
             and not table.isColumnHidden(n)]
 
 
@@ -235,7 +236,7 @@ def test_main_services_can_be_removed_and_columns_follow(win, fake, monkeypatch,
     assert set(offered_columns(win)) == {"disney", "prime", "unext", "abema"}
     win.set_advanced(True)
     win.advanced.test_button.click()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     tested = {s.key for s in (*fake.options.services, *fake.options.also)}
     assert "netflix" not in tested and {"disney", "prime", "unext", "abema"} <= tested
     path = tmp_path / "servers.csv"
@@ -262,14 +263,14 @@ def test_every_service_can_be_taken_off(win, fake, monkeypatch):
     assert not any(isinstance(w, QLabel) and w.text() == "Should work with:"
                    for w in win.simple.findChildren(QLabel))
     assert offered_columns(win) == []
-    win.simple.choose_button.click()  # Still finds a server by speed alone.
-    until(lambda: win._process is not None)
+    win.choose_for_me()  # Still finds a server by speed alone.
+    until(lambda: win.process is not None)
 
 
 def test_a_hidden_service_column_stays_hidden_when_it_comes_back(win, monkeypatch):
     adv = win.advanced
-    adv._show_column(advanced.COLUMNS.index(
-        next(c for c in advanced.COLUMNS if c.key == "prime")), False)
+    adv._show_column(COLUMNS.index(
+        next(c for c in COLUMNS if c.key == "prime")), False)
     add_services(win, monkeypatch, remove=["prime"])
     assert "prime" in win.storage.settings.hidden_columns
     add_services(win, monkeypatch)
@@ -281,7 +282,7 @@ def test_services_of_other_countries_say_why_they_are_empty(win, monkeypatch, se
     win.set_advanced(True)
     adv = win.advanced
     adv.offline_box.setChecked(False)
-    columns = [c.key for c in advanced.COLUMNS]
+    columns = [c.key for c in COLUMNS]
     row = names(win).index("vpn1")
     index = adv.model.index(row, columns.index("cw"))
     assert index.data() == "–"
@@ -303,26 +304,27 @@ def test_choosing_for_the_user_waits_for_the_running_test(win, fake):
     fake.gate.clear()
     choose(win, "JP")
     win.simple.choose_button.click()
-    assert "Finding" in win.simple.message.text() and win._process is None
+    assert "Finding" in win.simple.message.text() and win.process is None
     fake.gate.set()
-    until(lambda: win._process is not None)
+    until(lambda: win.process is not None)
     assert win.connected_server.hostname == "vpn3"
 
 
 def test_choosing_for_the_user_without_a_country_tests_everywhere_but_home(win, fake):
     win.home_address = netcheck.PublicAddress("192.0.2.1", "KR")
-    win.simple.choose_button.click()
-    until(lambda: win._process is not None)
+    win.choose_for_me()
+    until(lambda: win.process is not None)
     assert fake.calls == [(["vpn1", "vpn3", "vpn4"], True)]
 
 
 def test_choosing_for_the_user_can_be_stopped(win, fake):
     fake.gate.clear()
+    choose(win, "JP")
     win.simple.choose_button.click()
     win.simple.again_button.click()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     QTest.qWait(50)
-    assert win._process is None and win.simple.choose_button.isEnabled()
+    assert win.process is None and win.simple.choose_button.isEnabled()
 
 
 def test_choosing_for_the_user_tries_the_next_server_then_gives_up(win):
@@ -331,7 +333,7 @@ def test_choosing_for_the_user_tries_the_next_server_then_gives_up(win):
     for number in range(3):
         until(lambda: len(FakeProcess.made) > number and FakeProcess.made[number].started)
         FakeProcess.made[number].on_state(engine.FAILED, "The server did not respond.")
-    until(lambda: win._process is None)
+    until(lambda: win.process is None)
     assert len(FakeProcess.made) == 3
     assert win.simple.message.text() == "The server did not respond."
 
@@ -347,7 +349,7 @@ def adv(win, fake):
     fake.answers["vpn4"] = (OFFLINE, None, 0, "")
     win.set_advanced(True)
     win.advanced.test_button.click()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     return win.advanced
 
 
@@ -380,7 +382,9 @@ def test_filter_by_service(win, adv, servers):
     assert set(names(win)) == {"vpn1", "vpn2"}  # Either of them.
     adv.service_menu.actions_by_key["unext"].trigger()
     assert set(names(win)) == {"vpn1", "vpn2"} and not adv.match_box.isVisible()
-    adv.service_menu.actions_by_key[""].trigger()  # "Any"
+    adv.service_menu._alls[0][0].trigger()  # "Select all": no server works with every one.
+    assert adv.match_box.currentIndex() == 1 and set(names(win)) == {"vpn1", "vpn2", "vpn3"}
+    adv.service_menu._alls[0][0].trigger()  # It is "Deselect all" now.
     assert set(names(win)) == {"vpn1", "vpn2", "vpn3"}
 
 
@@ -402,7 +406,7 @@ def test_a_filter_for_untested_servers_says_how_to_go_on(win, adv, fake):
     adv.service_menu.actions_by_key["unext"].trigger()
     assert names(win) == [] and "Test shown servers" in adv.empty.text()
     adv.test_button.click()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert services.ALL["unext"] in fake.options.also  # So that the test settles it.
     adv.search_box.setText("nothing is called this")
     assert adv.empty.text() == "No servers match these filters."
@@ -412,7 +416,7 @@ def test_empty_cells_say_why(win, adv, servers):
     win.storage.results[servers[0].key] = TestResult(time.time(), FULL_UP, 20)
     win.storage.results[servers[2].key].speed = 0
     win.refresh()
-    columns = [c.key for c in advanced.COLUMNS]
+    columns = [c.key for c in COLUMNS]
 
     def why(name, key):
         index = adv.model.index(names(win).index(name), columns.index(key))
@@ -429,10 +433,10 @@ def test_selected_servers_are_all_timed(win, adv, fake):
     win.storage.settings.speed_test_count = 1
     adv.table.selectAll()
     adv.test_selected_button.click()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert fake.options.speed_count == 3
     adv.test_button.click()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert fake.options.speed_count == 1
 
 
@@ -454,7 +458,7 @@ def test_nothing_overlaps_during_a_test(win, fake, language):
         assert not any(one.geometry().intersects(other.geometry()) for other in shown[:number])
     assert win.width() == win.minimumWidth()
     fake.gate.set()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
 
 
 def test_local_services_are_counted_and_listed(win, adv, servers):
@@ -462,7 +466,7 @@ def test_local_services_are_counted_and_listed(win, adv, servers):
     result.services.update(unext=[netflix.FULL, ""], dmm=[services.WRONG_COUNTRY, ""])
     win.refresh()
     row = names(win).index("vpn1")
-    column = [c.key for c in advanced.COLUMNS].index("local")
+    column = [c.key for c in COLUMNS].index("local")
     assert adv.model.index(row, column).data() == "1/2"
     adv.table.selectRow(row)
     until(lambda: any("U-NEXT" == text.text() for text in adv.selected_services.labels))
@@ -470,13 +474,13 @@ def test_local_services_are_counted_and_listed(win, adv, servers):
 
 def test_hidden_offline_servers_are_still_retested(win, adv, fake):
     adv.test_button.click()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert "vpn4" in fake.calls[-1][0]
 
 
 def test_sorting_keeps_unknown_last_and_the_selection(win, adv):
     adv.offline_box.setChecked(False)
-    ping = [c.key for c in advanced.COLUMNS].index("ping")
+    ping = [c.key for c in COLUMNS].index("ping")
     header = adv.table.horizontalHeader()
     header.setSortIndicator(ping, Qt.SortOrder.AscendingOrder)
     assert names(win) == ["vpn1", "vpn2", "vpn3", "vpn4"]
@@ -484,7 +488,7 @@ def test_sorting_keeps_unknown_last_and_the_selection(win, adv):
     header.setSortIndicator(ping, Qt.SortOrder.DescendingOrder)
     assert names(win) == ["vpn3", "vpn2", "vpn1", "vpn4"]
     assert [s.hostname for s in adv.selected()] == ["vpn1"]
-    for column in range(len(advanced.COLUMNS)):
+    for column in range(len(COLUMNS)):
         for order in Qt.SortOrder:
             header.setSortIndicator(column, order)
             assert len(names(win)) == 4
@@ -566,7 +570,7 @@ def test_language_switch_while_connected(win, monkeypatch):
     connect(win).on_state(engine.CONNECTED, "")
     until(lambda: win.services)
     pick_language(win, monkeypatch, "ja")
-    assert win.simple.status.text() == "日本につながりました"
+    assert win.simple.status.text() == "日本に接続しました"
     assert win.advanced.disconnect_button.isVisibleTo(win.advanced)
 
 
@@ -584,8 +588,10 @@ def test_text_is_readable_in_both_themes(colors):
     for text in (colors.text, colors.muted, colors.good, colors.warn, colors.bad, colors.accent):
         for behind in (colors.window, colors.surface, colors.raised):
             assert contrast(text, behind) >= 4.5, (text, behind)
-    for button in (colors.action, colors.action_hover, colors.danger, colors.danger_hover):
-        assert contrast("#ffffff", button) >= 4.5, button
+    for text, behind in ((colors.on_action, colors.action), (colors.on_action, colors.action_hover),
+                         ("#ffffff", colors.strong), ("#ffffff", colors.strong_hover),
+                         (colors.danger, colors.surface), (colors.text, colors.selection)):
+        assert contrast(text, behind) >= 4.5, (text, behind)
 
 
 def test_settings_dialog(win, monkeypatch):
@@ -601,8 +607,8 @@ def test_settings_dialog(win, monkeypatch):
     settings = Storage(win.storage.folder).settings
     assert (settings.parallel_tests, settings.leak_protection, settings.theme, settings.dns) == (
         20, False, "dark", "9.9.9.9")
-    assert "dhcp-option DNS 9.9.9.9\n" in win._config_for(win.servers[0])
-    assert "block-ipv6" not in win._config_for(win.servers[0])
+    assert "dhcp-option DNS 9.9.9.9\n" in win.config_for(win.servers[0])
+    assert "block-ipv6" not in win.config_for(win.servers[0])
 
 
 def test_no_label_reads_html(win):
@@ -631,7 +637,7 @@ def test_importing_and_removing_profiles(win, adv, fake, tmp_path, monkeypatch):
 
     monkeypatch.setattr(window.LoginDialog, "exec", sign_in)
     win.import_profiles()
-    until(lambda: win._cancel is None)
+    until(lambda: win.cancel is None)
     assert "bad.ovpn" in said[0] and "work" not in said[0]
     assert set(win.storage.profiles) == {"Tokyo home", "work"}
     assert win.storage.profiles["work"].password == "hush"
@@ -654,7 +660,7 @@ def test_cancelling_the_login_adds_nothing(win, tmp_path, monkeypatch):
     monkeypatch.setattr(window.QFileDialog, "getOpenFileNames", lambda *_: ([str(path)], ""))
     monkeypatch.setattr(window.LoginDialog, "exec", lambda dialog: 0)
     win.import_profiles()
-    assert win.storage.profiles == {} and win._cancel is None
+    assert win.storage.profiles == {} and win.cancel is None
 
 
 def test_sources_are_chosen_in_the_settings(win, monkeypatch, servers):
@@ -672,8 +678,9 @@ def test_sources_are_chosen_in_the_settings(win, monkeypatch, servers):
             return 1
         monkeypatch.setattr(SettingsDialog, "exec", run)
         win.open_settings()
-        until(lambda: not win._loading and win._cancel is None)
+        until(lambda: not win.loading and win.cancel is None)
 
+    win.storage.settings.sources = []
     choose(True)
     assert asked == [["riseup"]] and "paris" in [s.hostname for s in win.servers]
     choose(False)
@@ -686,7 +693,7 @@ def test_sources_are_chosen_in_the_settings(win, monkeypatch, servers):
 def test_a_wrong_login_is_not_called_a_full_server(win, servers):
     config = dataclasses.replace(servers[0].config, needs_login=True, username="a", password="b")
     win.connected_server = dataclasses.replace(servers[0], config=config, source="own")
-    win._process, win._attempt = object(), 7
+    win.process, win._attempt = object(), 7
     win._on_vpn_state(7, engine.FAILED, engine.REFUSED)
     assert win.problem == "The server did not accept the user name or password."
 
@@ -712,7 +719,7 @@ def test_wireguard_is_only_used_if_installed(win, servers, monkeypatch):
 
     monkeypatch.setattr(wireguard, "WireGuardProcess", Started)
     win.connect_to(server)
-    assert "WireGuard" in asked[0] and win._process is None
+    assert "WireGuard" in asked[0] and win.process is None
     until(lambda: made)  # It goes on by itself once that is installed.
     assert installed == ["wireguard"]
 
@@ -742,7 +749,8 @@ def tick_tor(win, monkeypatch, answer):
         dialog._save()
         return asked.append(ticked) or True
 
-    monkeypatch.setattr(dialogs, "confirm_tor", lambda parent: asked.append("warned") or answer)
+    monkeypatch.setattr("immersionvpn.ui.settings.confirm_tor",
+                        lambda parent: asked.append("warned") or answer)
     monkeypatch.setattr(window.SettingsDialog, "exec", use)
     monkeypatch.setattr(win, "load_servers", lambda: None)
     win.open_settings()
@@ -752,7 +760,8 @@ def tick_tor(win, monkeypatch, answer):
 def test_tor_warns_before_it_can_be_used(win, monkeypatch):
     FakeTorWindow.made = []
     monkeypatch.setattr(tor, "TorWindow", FakeTorWindow)
-    panel = win.simple.tor
+    panel = win.advanced.tor
+    win.set_advanced(True)
     assert not panel.isVisible()
     assert tick_tor(win, monkeypatch, False) == ["warned", False] and not panel.isVisible()
     assert tick_tor(win, monkeypatch, True) == ["warned", True] and panel.isVisible()
@@ -789,7 +798,7 @@ def test_the_warning_about_tor(win, monkeypatch):
 def test_says_how_many_servers_are_hidden_because_they_do_not_work(win, adv):
     """The list of countries said 21 servers, but only one was shown."""
     assert names(win) and "vpn4" not in names(win)
-    assert adv.unusable_button.text() == "Show 1 that did not work"
+    assert adv.unusable_button.text() == "Show unusable servers (Offline: 1)"
     adv.unusable_button.click()
     assert "vpn4" in names(win) and adv.unusable_button.text() == "Hide unusable"
     adv.unusable_button.click()
@@ -845,13 +854,13 @@ def test_forgotten_results_are_not_remembered_as_failures(win, fake, monkeypatch
     monkeypatch.setattr(window.SettingsDialog, "exec",
                         lambda dialog: dialog._clear_results() or True)
     win.open_settings()
-    assert "No working server" not in win.simple.message.text() and not win._attempted
+    assert "No working server" not in win.simple.message.text() and not win.attempted
 
 
 def test_servers_that_worked_are_tested_first(win, servers):
     for server, status in zip(servers, (OFFLINE, OK, FULL_UP)):
         win.storage.results[server.key] = TestResult(time=time.time(), status=status)
-    assert [s.hostname for s in win._likeliest(servers)] == ["vpn2", "vpn3", "vpn4", "vpn1"]
+    assert [s.hostname for s in win.likeliest(servers)] == ["vpn2", "vpn3", "vpn4", "vpn1"]
 
 
 def test_closing_before_openvpn_started(win, monkeypatch, servers):
@@ -895,4 +904,4 @@ def test_a_wireguard_profile_on_a_mac_is_explained(win, servers, monkeypatch):
     monkeypatch.setattr(wireguard, "find_wireguard", lambda: None)
     monkeypatch.setattr(win, "say", lambda title, text: told.append(text))
     win.connect_to(dataclasses.replace(servers[0], config=parse_wireguard(WG), source="own"))
-    assert "Mac" in told[0] and win._process is None
+    assert "Mac" in told[0] and win.process is None

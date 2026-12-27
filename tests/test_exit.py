@@ -8,9 +8,10 @@ PROGRAM = """
 import threading, time
 from concurrent.futures import ThreadPoolExecutor
 from PyQt6.QtCore import QTimer
-from immersionvpn import __main__ as app, window
+from immersionvpn import __main__ as app
+from immersionvpn.ui import window
 
-def download(self):
+def download(self, connect=True):
     def work():
         with ThreadPoolExecutor(1) as pool:
             pool.submit(time.sleep, 20).result()

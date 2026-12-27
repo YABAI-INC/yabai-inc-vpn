@@ -5,7 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
-from immersionvpn.servers import parse_feed
+from immersionvpn.finding.servers import parse_feed
 
 PEM = "-----BEGIN {0}-----\r\nQUJDREVG\r\nR0hJSg==\r\n-----END {0}-----\r\n"
 HEADER = (

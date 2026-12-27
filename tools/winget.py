@@ -1,10 +1,10 @@
 """Write the files that Windows' package manager needs, for a version published on GitHub.
 
-    python tools/winget.py 0.10.0 dist/winget
+    python tools/winget.py 1.0.0 dist/winget
     winget validate dist/winget
 
 Then offer them to https://github.com/microsoft/winget-pkgs, in the folder
-manifests/s/SevenStop/ImmersionVPN/0.10.0. Once accepted: winget install SevenStop.ImmersionVPN
+manifests/s/SevenStop/YabaiIncVPN/1.0.0. Once accepted: winget install SevenStop.YabaiIncVPN
 """
 from __future__ import annotations
 
@@ -13,7 +13,10 @@ import sys
 import urllib.request
 from pathlib import Path
 
-NAME, REPO, SCHEMA = "SevenStop.ImmersionVPN", "SevenStop/immersion-vpn", "1.9.0"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from immersionvpn import release_file
+
+NAME, REPO, SCHEMA = "SevenStop.YabaiIncVPN", "SevenStop/immersion-vpn", "1.9.0"
 HEAD = "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.{schema}.schema.json\n\n" \
        "PackageIdentifier: {name}\nPackageVersion: {version}\n"
 FILES = {
@@ -39,7 +42,7 @@ PackageLocale: en-US
 Publisher: SevenStop
 PublisherUrl: https://github.com/SevenStop
 PublisherSupportUrl: https://github.com/{repo}/issues
-PackageName: Immersion VPN
+PackageName: YABAI INC. VPN
 PackageUrl: https://github.com/{repo}
 License: MIT
 LicenseUrl: https://github.com/{repo}/blob/main/LICENSE
@@ -60,7 +63,7 @@ def main() -> None:
     with urllib.request.urlopen(
             f"https://api.github.com/repos/{REPO}/releases/tags/v{version}", timeout=20) as page:
         release = json.load(page)
-    setup = next(a for a in release["assets"] if a["name"] == f"ImmersionVPN-Setup-{version}.exe")
+    setup = next(a for a in release["assets"] if a["name"] == release_file("windows-setup.exe", version))
     folder.mkdir(parents=True, exist_ok=True)
     values = dict(name=NAME, version=version, repo=REPO, schema=SCHEMA,
                   url=setup["browser_download_url"],

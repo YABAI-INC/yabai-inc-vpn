@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the app for this kind of Mac, on a Mac with Apple's command line tools:
 #   packaging/mac.sh openvpn    build/openvpn, which the app brings with it
-#   packaging/mac.sh app        dist/ImmersionVPN-<version>-mac-<kind>.dmg
+#   packaging/mac.sh app        dist/YABAI-INC-VPN-<version>-mac-<kind>.dmg
 # A Mac has no OpenVPN of its own, and Homebrew's could be changed by any program of the user.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,26 +42,27 @@ openvpn() {
 }
 
 app() {
-  local version kind disk
-  version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' immersionvpn/__init__.py)
-  kind=$([ "$(uname -m)" = arm64 ] && echo apple || echo intel)
+  local name file disk
+  name=$(python -c 'import immersionvpn; print(immersionvpn.APP_NAME)')
+  file=dist/$(python -c 'import immersionvpn, sys; print(immersionvpn.release_file(sys.argv[1]))' \
+    "mac-$([ "$(uname -m)" = arm64 ] && echo apple || echo intel).dmg")
   pyinstaller --noconfirm --log-level WARN packaging/immersionvpn.spec
-  codesign --verify --deep --strict "dist/Immersion VPN.app"
+  codesign --verify --deep --strict "dist/$name.app"
   disk=$(mktemp -d)
-  cp -R "dist/Immersion VPN.app" "$disk/"
+  cp -R "dist/$name.app" "$disk/"
   ln -s /Applications "$disk/Applications"
-  cat > "$disk/If your Mac refuses to open it.txt" <<'TEXT'
-Drag Immersion VPN into Applications, then open it from there.
+  cat > "$disk/If your Mac refuses to open it.txt" <<TEXT
+Drag $name into Applications, then open it from there.
 
 Your Mac says that it cannot check the app, because Apple charges for that. To open it anyway:
 1. Open the app once, and close the message.
 2. Open System Settings, then Privacy & Security.
-3. Scroll down to "Immersion VPN was blocked" and choose Open Anyway.
+3. Scroll down to "$name was blocked" and choose Open Anyway.
 This is needed only once.
 TEXT
-  rm -f "dist/ImmersionVPN-$version-mac-$kind.dmg"
-  hdiutil create -quiet -volname "Immersion VPN" -srcfolder "$disk" -format UDZO \
-    "dist/ImmersionVPN-$version-mac-$kind.dmg"
+  rm -f "$file"
+  hdiutil create -quiet -volname "$name" -srcfolder "$disk" -format UDZO \
+    "$file"
 }
 
 "$1"

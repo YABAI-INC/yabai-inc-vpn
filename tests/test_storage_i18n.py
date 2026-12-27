@@ -11,10 +11,12 @@ import pytest
 from conftest import HEADER, row
 from PyQt6 import QtCore
 
-from immersionvpn import countries, engine, i18n, programs, services, storage, web
-from immersionvpn.dialogs import parse_dns
-from immersionvpn.servers import FeedError, download_feed, parse_feed, split_feed
-from immersionvpn.storage import OFFLINE, OK, Storage, TestResult
+from immersionvpn.core import countries, i18n, storage, web
+from immersionvpn.core.storage import OFFLINE, OK, Storage, TestResult
+from immersionvpn.finding import services
+from immersionvpn.finding.servers import FeedError, download_feed, parse_feed, split_feed
+from immersionvpn.vpn import engine, programs
+from immersionvpn.vpn.config import parse_dns
 
 ROOT = Path(__file__).parent.parent
 
@@ -101,15 +103,17 @@ def test_a_login_page_does_not_replace_the_list(monkeypatch):
 
 def test_portable_version_keeps_data_beside_itself(tmp_path, monkeypatch):
     monkeypatch.setattr(storage.sys, "frozen", True, raising=False)
-    monkeypatch.setattr(storage.sys, "executable", str(tmp_path / "ImmersionVPN-Portable.exe"))
+    monkeypatch.setattr(storage.sys, "executable", str(tmp_path / "YABAI-INC-VPN-Portable"))
+    assert storage.data_dir() == tmp_path / "YABAI-INC-VPN-Data"
+    (tmp_path / "ImmersionVPN-Data").mkdir()  # From before the app had its present name.
     assert storage.data_dir() == tmp_path / "ImmersionVPN-Data"
     monkeypatch.setattr(storage.sys, "executable", str(tmp_path / "ImmersionVPN.exe"))
-    assert storage.data_dir() != tmp_path / "ImmersionVPN-Data"
+    assert storage.data_dir().parent != tmp_path
 
 
 def _texts():
     """Every text the code asks to translate."""
-    for path in (ROOT / "immersionvpn").glob("*.py"):
+    for path in (ROOT / "immersionvpn").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (isinstance(node, ast.Call)
                     and getattr(node.func, "attr", getattr(node.func, "id", "")) in ("tr", "N_")
@@ -124,7 +128,7 @@ OTHERS = [code for code in storage.LANGUAGES if code not in ("", "en")]
 def test_everything_is_translated(language):
     names = {service.name for service in services.ALL.values()}
     spoken = {reason for _, reason in engine._REASONS} | {engine.LOST}
-    for path in (ROOT / "immersionvpn").glob("*.py"):
+    for path in (ROOT / "immersionvpn").rglob("*.py"):
         spoken |= set(re.findall(r'self\.problem = "([^"]+)"', path.read_text(encoding="utf-8")))
     texts = set(i18n.load(language)["texts"])
     assert not (set(_texts()) | spoken) - texts - {"★", "–", ""} - names

@@ -2,9 +2,10 @@ import json
 
 import pytest
 
-from immersionvpn import netflix, services, web
-from immersionvpn.netflix import BLOCKED, ERROR, FULL, ORIGINALS
-from immersionvpn.services import COUNTRY, UNCONFIRMED, WRONG_COUNTRY, Answer
+from immersionvpn.core import web
+from immersionvpn.finding import netflix, services
+from immersionvpn.finding.netflix import BLOCKED, ERROR, FULL, ORIGINALS
+from immersionvpn.finding.services import COUNTRY, UNCONFIRMED, WRONG_COUNTRY, Answer
 
 S = services.ALL
 

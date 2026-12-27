@@ -5,23 +5,25 @@
 
 Build on the oldest system that should be supported: the app runs on that and on newer ones.
 """
-import re
 import shutil
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
-ROOT = Path(__file__).parent.parent
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from immersionvpn import APP_NAME, FILE_NAME, __version__, release_file
+
 DIST, BUILD = ROOT / "dist", ROOT / "build" / "deb"
-VERSION = re.search(r'__version__ = "(.+?)"', (ROOT / "immersionvpn/__init__.py").read_text())[1]
 KIND = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True,
                       check=True).stdout.strip()  # "amd64" or "arm64", as in system.machine().
 
 CONTROL = f"""\
 Package: immersion-vpn
-Version: {VERSION}
+Version: {__version__}
 Architecture: {KIND}
-Maintainer: Immersion VPN <noreply@github.com>
+Maintainer: {APP_NAME} <noreply@github.com>
 Section: net
 Priority: optional
 Homepage: https://github.com/SevenStop/immersion-vpn
@@ -39,10 +41,17 @@ BEFORE_REMOVAL = """\
 if [ "$1" = remove ]; then /opt/immersion-vpn/ImmersionVPN --remove-service || true; fi
 """
 
-DESKTOP = """\
+# Without a command it explains them, instead of opening the window.
+TERMINAL = """\
+#!/bin/sh
+[ $# = 0 ] && set -- --help
+exec /opt/immersion-vpn/ImmersionVPN "$@"
+"""
+
+DESKTOP = f"""\
 [Desktop Entry]
 Type=Application
-Name=Immersion VPN
+Name={APP_NAME}
 Comment=Free VPN servers that work with streaming services
 Exec=/opt/immersion-vpn/ImmersionVPN
 Icon=immersionvpn
@@ -52,14 +61,14 @@ Keywords=vpn;streaming;
 
 # Whoever sits at this computer may connect without a password, as with a Wi-Fi network.
 # Only this app, which only root can change, and only its helper; see helper.py.
-POLICY = """\
+POLICY = f"""\
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <action id="com.immersionvpn.helper">
-    <description>Connect with Immersion VPN</description>
-    <message>Immersion VPN needs your password to connect.</message>
+    <description>Connect with {APP_NAME}</description>
+    <message>{APP_NAME} needs your password to connect.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -77,6 +86,7 @@ def main() -> None:
     shutil.copytree(DIST / "ImmersionVPN", BUILD / "opt/immersion-vpn", symlinks=True)
     for name, text, mode in (
         ("DEBIAN/control", CONTROL, 0o644), ("DEBIAN/prerm", BEFORE_REMOVAL, 0o755),
+        ("usr/bin/yabaivpn", TERMINAL, 0o755),
         ("usr/share/applications/immersionvpn.desktop", DESKTOP, 0o644),
         ("usr/share/polkit-1/actions/com.immersionvpn.helper.policy", POLICY, 0o644),
         ("usr/share/doc/immersion-vpn/copyright", (ROOT / "LICENSE").read_text(), 0o644),
@@ -88,16 +98,16 @@ def main() -> None:
     icon = BUILD / "usr/share/icons/hicolor/256x256/apps/immersionvpn.png"
     icon.parent.mkdir(parents=True)
     shutil.copy(ROOT / "immersionvpn/assets/immersionvpn.png", icon)
-    (BUILD / "usr/bin").mkdir()
     (BUILD / "usr/bin/immersion-vpn").symlink_to("/opt/immersion-vpn/ImmersionVPN")
     for path in BUILD.rglob("*"):  # Nobody but root may change what runs as root.
         if not path.is_symlink():
             path.chmod(path.stat().st_mode & ~0o022 | 0o444 | (0o111 if path.is_dir() else 0))
     subprocess.run(["dpkg-deb", "--build", "--root-owner-group", str(BUILD),
-                    str(DIST / f"ImmersionVPN-{VERSION}-linux-{KIND}.deb")], check=True)
+                    str(DIST / release_file(f"linux-{KIND}.deb"))], check=True)
     # Packed, because a downloaded file is not allowed to run and this one keeps that right.
-    with tarfile.open(DIST / f"ImmersionVPN-Portable-{VERSION}-linux-{KIND}.tar.gz", "w:gz") as pack:
-        pack.add(DIST / "ImmersionVPN-Portable", "ImmersionVPN-Portable")
+    name = f"{FILE_NAME}-Portable"
+    with tarfile.open(DIST / release_file(f"linux-{KIND}-portable.tar.gz"), "w:gz") as pack:
+        pack.add(DIST / name, name)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,8 @@ import threading
 
 import pytest
 
-from immersionvpn import config, engine, helper, killswitch, programs, rights, tray, unix
+from immersionvpn.ui import tray
+from immersionvpn.vpn import config, engine, helper, killswitch, programs, rights, unix
 
 unix_only = pytest.mark.skipif(sys.platform == "win32", reason="Linux and Mac only")
 HOME, TUNNEL, SERVER = "192.168.1.5", "10.211.1.9", "198.51.100.7"

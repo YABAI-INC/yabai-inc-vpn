@@ -4,10 +4,10 @@ import time
 import pytest
 from conftest import feed, row
 
-from immersionvpn.advanced import cell_text
-from immersionvpn.filters import UNTESTED, Filters
-from immersionvpn.servers import parse_feed
-from immersionvpn.storage import BROKEN, FULL_UP, OFFLINE, OK, TestResult
+from immersionvpn.core.storage import BROKEN, FULL_UP, OFFLINE, OK, TestResult
+from immersionvpn.finding.filters import UNTESTED, Filters
+from immersionvpn.finding.servers import parse_feed
+from immersionvpn.ui.columns import cell_text
 
 @pytest.fixture
 def server():

@@ -1,6 +1,7 @@
 import pytest
 
-from immersionvpn import netcheck, netflix, web
+from immersionvpn.core import web
+from immersionvpn.finding import netcheck, netflix
 
 HEAD = '<!doctype html><html lang="{}"><head><meta property="og:title" content="x"/>'
 SHOWN = HEAD + '<meta property="og:video" content="https://v.test/a?b=1&amp;c=2"/>' \

@@ -3,7 +3,9 @@ import re
 from dataclasses import fields
 from pathlib import Path
 
-from immersionvpn import storage
+from immersionvpn import APP_NAME, FILE_NAME, __version__, release_file
+from immersionvpn.cli import commands, terminal
+from immersionvpn.core import storage
 
 ROOT = Path(__file__).parent.parent
 TEXT = (ROOT / "docs" / "FEATURES.md").read_text("utf-8")
@@ -35,8 +37,37 @@ def test_every_feature_has_a_mark_for_every_system():
 
 def test_every_file_of_the_program_is_explained():
     named = re.findall(r"`(\w+\.py)`", CODE)
-    files = {path.name for path in (ROOT / "immersionvpn").glob("*.py")} - {"__init__.py", "__main__.py"}
+    files = {path.name for path in (ROOT / "immersionvpn").rglob("*.py")} - {"__init__.py", "__main__.py"}
     assert sorted(named) == sorted(files)
+
+
+def test_the_name_is_the_same_everywhere():
+    """What cannot read it from the program has to be changed by hand."""
+    setup = (ROOT / "packaging" / "installer.iss").read_text("utf-8")
+    assert f'#define AppName "{APP_NAME}"' in setup and f'#define FileName "{FILE_NAME}"' in setup
+    assert f'#define AppVersion "{__version__}"' in setup
+    build = (ROOT / ".github" / "workflows" / "build.yml").read_text("utf-8")
+    for kind in ("windows-setup.exe", "windows-portable.exe", "linux-amd64-portable.tar.gz"):
+        assert f'"{release_file(kind, "$version")}"' in build
+        assert f"`{release_file(kind, '…')}`" in (ROOT / "README.md").read_text("utf-8")
+
+
+def test_only_the_window_and_the_terminal_know_the_window():
+    for part in ("core", "finding", "vpn", "hosting"):
+        for path in (ROOT / "immersionvpn" / part).glob("*.py"):
+            assert not re.search(r"^ *from \.\.(ui|cli)|QtWidgets", path.read_text("utf-8"), re.M), path
+
+
+def test_every_command_is_explained():
+    text = (ROOT / "docs" / "COMMANDS.md").read_text("utf-8")
+    named = {row[0].strip("`").split()[0] for row in rows(text) if row[0].startswith("`")}
+    parser = terminal.build_parser()
+    known = set(next(action.choices for action in parser._actions if action.dest == "command"))
+    assert known == {name for name in named if not name.startswith(("-", "yabaivpn"))}
+    assert known == {name[3:] for name in dir(commands.Commands) if name.startswith("do_")} | {"folder"}
+    for words in re.findall(r"`((?:%s)(?: [^`]+)?)`" % "|".join(known), text):
+        parser.parse_args(re.sub(r'"[^"]*"', "text", words).split() + (
+            {"server": ["x"], "open": ["x"], "install": ["openvpn"], "window": ["show"]}.get(words, [])))  # Ends the test if it is not understood.
 
 
 def test_links_and_pictures_in_the_documents_exist():

@@ -10,11 +10,13 @@ from conftest import HEADER, PEM, feed, profile, row
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
-from immersionvpn import config, sources, storage, system, tunnel, web, wireguard
-from immersionvpn.config import ConfigError, build_config, parse_config, parse_wireguard
-from immersionvpn.engine import CONNECTED, CONNECTING, DISCONNECTED, FAILED, LOST
-from immersionvpn.servers import FeedError
-from immersionvpn.storage import Profile, Storage
+from immersionvpn.core import backup, storage, system, web
+from immersionvpn.core.storage import Profile, Storage
+from immersionvpn.finding import sources
+from immersionvpn.finding.servers import FeedError
+from immersionvpn.vpn import config, tunnel, wireguard
+from immersionvpn.vpn.config import ConfigError, build_config, parse_config, parse_wireguard
+from immersionvpn.vpn.engine import CONNECTED, CONNECTING, DISCONNECTED, FAILED, LOST
 
 STATIC = "-----BEGIN OpenVPN Static key V1-----\n" + "\n".join(
     f"{n:02x}" * 16 for n in range(16)) + "\n-----END OpenVPN Static key V1-----"
@@ -136,8 +138,8 @@ class FakeWireGuard(asyncio.DatagramProtocol):
             self.got.append(self.receive.decrypt(bytes(4) + data[8:16], data[16:], None))
 
     def welcome(self, data):
-        assert len(data) == 148 and data[116:132] == wireguard._mac(
-            wireguard._hash(b"mac1----" + self.public), data[:116])
+        assert len(data) == 148 and data[116:132] == wireguard.mac(
+            wireguard.digest(b"mac1----" + self.public), data[:116])
         theirs = X25519PublicKey.from_public_bytes(data[8:40])
         noise = wireguard.Handshake(self.public)
         noise.mix(data[8:40])
@@ -152,7 +154,7 @@ class FakeWireGuard(asyncio.DatagramProtocol):
         noise.mix(once.exchange(theirs))
         noise.mix(once.exchange(who))
         sealed = noise.seal(noise.mix_shared(self.shared), b"")
-        receive, _ = wireguard._derive(noise.chain, b"", 2)
+        receive, _ = wireguard.derive(noise.chain, b"", 2)
         self.receive = ChaCha20Poly1305(receive)
         return b"\2\0\0\0" + b"\7\7\7\7" + data[4:8] + public + sealed + bytes(32)
 
@@ -377,6 +379,7 @@ def test_mirrors_are_asked_for_a_plain_list(monkeypatch):
 
 def test_collect_survives_a_source_that_fails(monkeypatch, tmp_path):
     kept, seen = Storage(tmp_path), []
+    kept.settings.sources = []
     monkeypatch.setattr(sources, "gate", lambda storage: ["gate"])
     monkeypatch.setattr(sources, "vpnbook", lambda: 1 / 0)
     monkeypatch.setattr(sources, "riseup", lambda: ["riseup"])
@@ -398,6 +401,20 @@ def test_collect_survives_a_source_that_fails(monkeypatch, tmp_path):
     assert seen == [("riseup", ["riseup"])]
 
 
-def test_settings_start_with_only_vpn_gate():
+def test_all_sources_but_tor_are_on_at_first(tmp_path):
     fresh = storage.Settings()
-    assert fresh.use_mirrors and fresh.sources == [] and not fresh.use_tor
+    assert fresh.use_mirrors and not fresh.use_tor
+    assert fresh.sources == [source.key for source in (*sources.OPTIONAL, sources.COMMUNITY)]
+    file, other = tmp_path / "settings.json", tmp_path / "other"
+    other.mkdir()
+    for saved, expected in (
+            ({"sources": []}, fresh.sources),  # They were off for everybody then.
+            ({"sources": ["riseup"]}, ["riseup"]),
+            ({"sources": [], "format": 1}, [])):  # The user has turned them off since.
+        file.write_text(json.dumps(saved))
+        assert Storage(tmp_path).settings.sources == expected
+        given = Storage(other)
+        backup.unpack(given, json.dumps({"kind": "immersion-vpn settings", "settings": saved}))
+        assert given.settings.sources == expected
+        given.settings.sources = list(fresh.sources)
+        given.save_settings()

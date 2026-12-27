@@ -10,10 +10,11 @@ import time
 import pytest
 from fake_vpn import Authority, FakeVpn
 
-from immersionvpn import engine, netcheck, netflix, services, tester, tunnel
-from immersionvpn.config import ServerConfig, build_config
-from immersionvpn.storage import BROKEN, FULL_UP, OFFLINE, OK
-from immersionvpn.tunnel import Refused, Tunnel, TunnelError
+from immersionvpn.core.storage import BROKEN, FULL_UP, OFFLINE, OK
+from immersionvpn.finding import netcheck, netflix, services, tester
+from immersionvpn.vpn import engine, traffic, tunnel
+from immersionvpn.vpn.config import ServerConfig, build_config
+from immersionvpn.vpn.tunnel import Refused, Tunnel, TunnelError
 
 BIG = random.Random(1).randbytes(400_000)
 CHUNKED = b"5\r\nhello\r\n6;x=1\r\n world\r\n0\r\n\r\n"
@@ -33,7 +34,7 @@ def authority(tmp_path_factory):
 def trust(authority, monkeypatch):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations(cadata=authority.pem)
-    monkeypatch.setattr(tunnel, "_web_tls", lambda: context)
+    monkeypatch.setattr(traffic, "web_tls", lambda: context)
 
 
 def config(authority, port, proto="tcp", ca=None):
@@ -318,7 +319,7 @@ def test_run_can_be_cancelled(authority, site, servers):
 
 
 def test_waiting_time_prefers_real_speed_over_a_small_ping_gain(servers):
-    from immersionvpn.storage import TestResult
+    from immersionvpn.core.storage import TestResult
 
     near_slow = TestResult(status=OK, ping=120, speed=2)
     far_fast = TestResult(status=OK, ping=170, speed=40)
@@ -326,7 +327,7 @@ def test_waiting_time_prefers_real_speed_over_a_small_ping_gain(servers):
 
 
 def test_order_weighs_services_against_speed(servers):
-    from immersionvpn.storage import TestResult
+    from immersionvpn.core.storage import TestResult
 
     def result(speed, *blocked):
         return TestResult(status=OK, ping=150, speed=speed, services={

@@ -8,7 +8,8 @@ import time
 
 import pytest
 
-from immersionvpn import engine, tor, web
+from immersionvpn.core import web
+from immersionvpn.vpn import engine, tor
 
 
 def bundle(program):

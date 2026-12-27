@@ -1,8 +1,8 @@
 import pytest
 from conftest import PEM, feed, profile, row
 
-from immersionvpn.config import ConfigError, build_config, parse_config
-from immersionvpn.servers import FeedError, parse_feed
+from immersionvpn.finding.servers import FeedError, parse_feed
+from immersionvpn.vpn.config import ConfigError, build_config, parse_config
 
 
 def test_missing_numbers_do_not_hide_a_server():

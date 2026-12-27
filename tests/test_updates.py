@@ -7,7 +7,7 @@ import tarfile
 
 import pytest
 
-from immersionvpn import updates
+from immersionvpn.core import updates
 
 OWN = "https://github.com/SevenStop/immersion-vpn/releases/download/v9.0.0/"
 DATA = b"the new version"
@@ -46,13 +46,13 @@ def test_odd_answers_are_ignored():
 def test_only_own_files_with_a_checksum_can_be_installed(monkeypatch):
     monkeypatch.setattr(updates.system, "WINDOWS", True)
     found = updates.newer(release("v9.0.0", assets=[
-        asset("ImmersionVPN-Setup-9.0.0.exe"), asset("ImmersionVPN-Portable-9.0.0.exe"),
+        asset("YABAI-INC-VPN-9.0.0-windows-setup.exe"), asset("YABAI-INC-VPN-9.0.0-windows-portable.exe"),
         asset("Other.exe", url="https://evil.example/Other.exe"),
         asset("NoSum.exe", digest=False)]), "0.9.0")
-    assert [a.name for a in found.assets] == ["ImmersionVPN-Setup-9.0.0.exe",
-                                              "ImmersionVPN-Portable-9.0.0.exe"]
-    assert found.file_for(portable=False).name == "ImmersionVPN-Setup-9.0.0.exe"
-    assert found.file_for(portable=True).name == "ImmersionVPN-Portable-9.0.0.exe"
+    assert [a.name for a in found.assets] == ["YABAI-INC-VPN-9.0.0-windows-setup.exe",
+                                              "YABAI-INC-VPN-9.0.0-windows-portable.exe"]
+    assert found.file_for(portable=False).name == "YABAI-INC-VPN-9.0.0-windows-setup.exe"
+    assert found.file_for(portable=True).name == "YABAI-INC-VPN-9.0.0-windows-portable.exe"
     assert updates.newer(release("v9.0.0"), "0.9.0").file_for(False) is None
 
 
@@ -87,17 +87,17 @@ def test_the_portable_version_for_linux_is_packed(tmp_path, monkeypatch):
     monkeypatch.setattr(updates.system, "WINDOWS", False)
     monkeypatch.setattr(updates.system, "MAC", False)
     monkeypatch.setattr(updates.system, "machine", lambda: "amd64")
-    program = tmp_path / "ImmersionVPN-Portable"
+    program = tmp_path / "YABAI-INC-VPN-Portable"
     program.write_bytes(b"old version")
     monkeypatch.setattr(sys, "executable", str(program))
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    name = "ImmersionVPN-Portable-9.0.0-linux-amd64.tar.gz"
+    name = "YABAI-INC-VPN-9.0.0-linux-amd64-portable.tar.gz"
     found = updates.newer(release("v9.0.0", assets=[
-        asset("ImmersionVPN-Portable-9.0.0.exe"), asset(name)]), "0.9.0")
+        asset("YABAI-INC-VPN-9.0.0-windows-portable.exe"), asset(name)]), "0.9.0")
     assert updates.can_install() and found.file_for(portable=True).name == name
     packed = io.BytesIO()
     with tarfile.open(fileobj=packed, mode="w:gz") as bundle:
-        item = tarfile.TarInfo("ImmersionVPN-Portable")
+        item = tarfile.TarInfo("YABAI-INC-VPN-Portable")
         item.size = len(DATA)
         bundle.addfile(item, io.BytesIO(DATA))
     assert updates.replace_portable(packed.getvalue()).read_bytes() == DATA
@@ -110,17 +110,17 @@ def test_the_portable_version_for_linux_is_packed(tmp_path, monkeypatch):
 
 def test_the_portable_version_replaces_itself(tmp_path, monkeypatch):
     monkeypatch.setattr(updates.system, "WINDOWS", True)
-    program = tmp_path / "ImmersionVPN-Portable.exe"
+    program = tmp_path / "YABAI-INC-VPN-Portable.exe"
     program.write_bytes(b"old version")
     monkeypatch.setattr(sys, "executable", str(program))
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     assert updates.is_portable()
     assert updates.replace_portable(DATA) == program
     assert program.read_bytes() == DATA
-    old = tmp_path / "ImmersionVPN-Portable.old.exe"
+    old = tmp_path / "YABAI-INC-VPN-Portable.old.exe"
     assert old.read_bytes() == b"old version"
     updates.remove_old_portable()  # At the next start.
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["ImmersionVPN-Portable.exe"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["YABAI-INC-VPN-Portable.exe"]
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows only")

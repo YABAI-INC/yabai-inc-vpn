@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from immersionvpn import engine
+from immersionvpn.vpn import engine
 
 FAKE = str(Path(__file__).with_name("fake_openvpn.py"))
 

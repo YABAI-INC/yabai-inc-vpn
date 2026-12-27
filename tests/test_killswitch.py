@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from immersionvpn import killswitch, layers, routes, system
+from immersionvpn.core import system
+from immersionvpn.vpn import killswitch, layers, routes
 
 
 def covered(ranges):

@@ -11,18 +11,26 @@ import time
 from collections.abc import Callable
 from logging.handlers import RotatingFileHandler
 
-from immersionvpn import helper, system
+from immersionvpn.cli import terminal
+from immersionvpn.core import system
+from immersionvpn.vpn import helper
 
 system.leave_no_libraries()
 if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in helper.JOBS:
     helper.run(sys.argv[1:])  # Never returns, and never loads what draws windows.
+if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] not in ("--hidden", terminal.BACKGROUND):
+    sys.exit(terminal.main())  # A command. It needs no window either.
 
 from PyQt6.QtCore import QEvent, QEventLoop, QLockFile, QObject, QSocketNotifier, QTimer
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from immersionvpn import APP_NAME, __version__, i18n, programs, system, theme, tray, updates
-from immersionvpn.storage import Storage
-from immersionvpn.window import MainWindow
+from immersionvpn import APP_NAME, __version__
+from immersionvpn.cli.commands import Commands
+from immersionvpn.core import i18n, system, updates
+from immersionvpn.core.storage import Storage
+from immersionvpn.ui import theme, tray
+from immersionvpn.ui.window import MainWindow
+from immersionvpn.vpn import programs
 
 log = logging.getLogger("immersionvpn")
 
@@ -90,7 +98,10 @@ def main() -> int:
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument(tray.HIDDEN, action="store_true",
                         help="start with only the icon beside the clock")
-    hidden = parser.parse_args().hidden
+    parser.add_argument(terminal.BACKGROUND, action="store_true",
+                        help="start without a window, for the terminal")
+    options = parser.parse_args()
+    background, hidden = options.background, options.hidden
 
     storage = Storage()
     _set_up_logging(storage)
@@ -106,7 +117,9 @@ def main() -> int:
 
     lock = QLockFile(str(storage.folder / "app.lock"))
     lock.setStaleLockTime(0)
-    if not lock.tryLock(300):
+    if background and not lock.tryLock(15000):
+        return 1  # Another copy is running, and answers the terminal.
+    if not background and not lock.tryLock(300):
         # A copy that is closing no longer listens, and may need a moment to disconnect.
         if _show_other_copy(storage):
             return 0
@@ -127,10 +140,13 @@ def main() -> int:
     window = MainWindow(storage)
     window.watch_problems()
     window.listen_for_others()
+    window.commands = Commands(window)
+    window.commands.listen()
     window.tray.show()
     if not system.WINDOWS:
         window.asked = _Asked(app, window, end)
     hidden = hidden and window.tray.usable and storage.settings.notice_accepted
+    hidden = hidden or background
     if not hidden:
         window.show()
 
@@ -138,7 +154,7 @@ def main() -> int:
         if not window.show_notice():
             window.quit()
             return
-        window.start()
+        window.start(connect=not background)  # The terminal says what to do.
         window.start_sync()
         if not hidden and not programs.find(programs.OPENVPN):
             window.show_missing(programs.OPENVPN)
