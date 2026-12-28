@@ -2,8 +2,10 @@ import hashlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tarfile
+from pathlib import Path
 
 import pytest
 
@@ -135,5 +137,25 @@ def test_the_installer_cannot_be_swapped_before_it_starts(tmp_path):
             path.rename(tmp_path / "moved.exe")
         assert path.read_bytes() == DATA  # Windows itself may still read it.
     finally:
-        updates.ctypes.windll.kernel32.CloseHandle(handle)
+        updates._close(handle)
     path.unlink()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows only")
+def test_windows_starts_the_installer_while_it_is_locked(tmp_path):
+    path = tmp_path / "setup.exe"
+    program = Path(os.environ["SystemRoot"], "System32", "whoami.exe").read_bytes()
+    handle = updates._locked_file(path, program)
+    try:
+        assert subprocess.run([str(path)], capture_output=True).returncode == 0
+    finally:
+        updates._close(handle)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows only")
+def test_an_installer_changed_before_it_is_locked_is_not_started(tmp_path, monkeypatch):
+    path = tmp_path / "setup.exe"
+    monkeypatch.setattr(Path, "write_bytes", lambda self, data: open(self, "wb").write(b"other"))
+    with pytest.raises(OSError):
+        updates._locked_file(path, DATA)
+    path.unlink()  # Not locked any more.

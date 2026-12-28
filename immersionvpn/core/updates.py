@@ -135,24 +135,32 @@ def download(asset: Asset, progress: Callable[[int], None] = lambda done: None) 
 
 def _locked_file(path: Path, data: bytes):
     """Write a file and keep it open so that no other program can change, move or delete
-    it until the returned handle is closed. Windows only."""
+    it until the returned handle is closed. Windows only.
+
+    It is kept open for reading: Windows does not start a program that is open for writing.
+    """
     from ctypes import wintypes
 
+    path.write_bytes(data)
     create = ctypes.windll.kernel32.CreateFileW
     create.restype = wintypes.HANDLE
     create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
                        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
-    generic_read_write, share_read, create_always = 0xC0000000, 0x1, 2
-    handle = create(str(path), generic_read_write, share_read, None, create_always, 0x80, None)
+    generic_read, share_read, open_existing = 0x80000000, 0x1, 3
+    handle = create(str(path), generic_read, share_read, None, open_existing, 0x80, None)
     if handle in (None, wintypes.HANDLE(-1).value):
-        raise OSError("the file could not be made")
-    written = wintypes.DWORD()
-    buffer = ctypes.create_string_buffer(data, len(data))
-    if not ctypes.windll.kernel32.WriteFile(handle, buffer, len(data), ctypes.byref(written),
-                                            None) or written.value != len(data):
-        ctypes.windll.kernel32.CloseHandle(handle)
-        raise OSError("the file could not be written")
+        raise OSError("the file could not be locked")
+    try:
+        if path.read_bytes() != data:  # Changed after it was written and before it was locked.
+            raise OSError("the file was changed")
+    except OSError:
+        _close(handle)
+        raise
     return handle
+
+
+def _close(handle) -> None:
+    ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(handle))
 
 
 def run_installer(data: bytes, folder: Path) -> None:
@@ -162,8 +170,8 @@ def run_installer(data: bytes, folder: Path) -> None:
     locked, so no other program can swap it in between.
     """
     path = folder / f"{FILE_NAME}-Update.exe"
-    path.unlink(missing_ok=True)
     try:
+        path.unlink(missing_ok=True)
         handle = _locked_file(path, data)
     except OSError as error:
         raise UpdateError(NOT_STARTED) from error
@@ -174,9 +182,10 @@ def run_installer(data: bytes, folder: Path) -> None:
         # "runas" asks Windows for administrator rights, unless the app already has them.
         code = execute(None, "runas", str(path), arguments, None, 1)
         if (code or 0) <= 32:
+            log.warning("Windows did not start the installer: code %s", code)
             raise UpdateError(NOT_STARTED)
     finally:
-        ctypes.windll.kernel32.CloseHandle(handle)
+        _close(handle)
 
 
 def replace_portable(data: bytes) -> Path:

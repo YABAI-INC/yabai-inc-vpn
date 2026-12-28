@@ -1,7 +1,7 @@
 ; Build the app with PyInstaller first, then compile this with Inno Setup 6.4 or newer:
-;   iscc /DAppVersion=1.1.0 packaging\installer.iss
+;   iscc /DAppVersion=1.1.1 packaging\installer.iss
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.1.1"
 #endif
 
 #define AppName "YABAI-INC VPN"
