@@ -50,7 +50,7 @@ PackageLocale: en-US
 Publisher: SevenStop
 PublisherUrl: https://github.com/YABAI-INC
 PublisherSupportUrl: https://github.com/{repo}/issues
-PackageName: YABAI-INC VPN
+PackageName: YABAI-NET VPN
 PackageUrl: https://github.com/{repo}
 License: MIT
 LicenseUrl: https://github.com/{repo}/blob/main/LICENSE

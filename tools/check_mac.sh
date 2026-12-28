@@ -4,12 +4,12 @@
 # password window beforehand, for every program.
 set -u
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "Only for GitHub's Macs"; exit 1; }
-DATA=~/Library/Application\ Support/ImmersionVPN APP="/Applications/YABAI-INC VPN.app"
+DATA=~/Library/Application\ Support/ImmersionVPN APP="/Applications/YABAI-NET VPN.app"
 MARK=/var/run/immersionvpn.blocked FAILED=0
 sudo security authorizationdb write system.privilege.admin allow
 rm -rf "$APP" "$DATA"; mkdir -p "$DATA"
 hdiutil attach -quiet -mountpoint /tmp/disk dist/*.dmg
-cp -R "/tmp/disk/YABAI-INC VPN.app" /Applications/
+cp -R "/tmp/disk/YABAI-NET VPN.app" /Applications/
 hdiutil detach -quiet /tmp/disk
 echo '{"notice_accepted": true, "language": "en", "country": "JP", "connect_at_start": true,
        "keep_in_tray": false, "check_updates": false, "kill_switch": true}' > "$DATA/settings.json"
@@ -37,10 +37,10 @@ for _ in $(seq 1 8); do [ "$(seen)" = home ] && LEAKED=yes; sleep 1; done
 check "after a drop your own address never shows" $LEAKED no
 wait_for 2
 check "it connects again" "$(seen)" vpn
-osascript -e 'tell application "YABAI-INC VPN" to quit'
+osascript -e 'tell application "YABAI-NET VPN" to quit'
 echo "      asked to quit, and the answer was $?"
 sleep 3
 check "quitting puts everything back" "$(seen)" home
-check "nothing is left" "$(pgrep -f 'YABAI-INC VPN.app|openvpn'; ls $MARK 2>/dev/null)" ""
+check "nothing is left" "$(pgrep -f 'YABAI-NET VPN.app|openvpn'; ls $MARK 2>/dev/null)" ""
 [ $FAILED = 0 ] || grep -v "vpn: \|MANAGEMENT\|VERIFY" "$DATA/app.log" | cut -c1-200 | tail -40
 exit $FAILED

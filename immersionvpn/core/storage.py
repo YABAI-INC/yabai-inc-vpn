@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from .. import FILE_NAME
+from .. import FILE_NAME, FORMER_FILE_NAME
 from . import system
 
 log = logging.getLogger(__name__)
@@ -50,8 +50,9 @@ def _portable_dir(program: Path | None) -> Path | None:
         program = Path(sys.executable)
     if program and "portable" in program.name.lower():
         beside = program.parent
-        before = beside / "ImmersionVPN-Data"  # Its name up to version 0.10.
-        return before if before.is_dir() else beside / f"{FILE_NAME}-Data"
+        # Its name up to version 0.10, and up to 1.2.
+        former = (beside / "ImmersionVPN-Data", beside / f"{FORMER_FILE_NAME}-Data")
+        return next((f for f in former if f.is_dir()), beside / f"{FILE_NAME}-Data")
     return None
 
 

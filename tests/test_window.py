@@ -960,3 +960,23 @@ def test_a_wireguard_profile_on_a_mac_is_explained(win, servers, monkeypatch):
     monkeypatch.setattr(win, "say", lambda title, text: told.append(text))
     win.connect_to(dataclasses.replace(servers[0], config=parse_wireguard(WG), source="own"))
     assert "Mac" in told[0] and win.process is None
+
+
+def test_memory_is_given_back_only_while_the_window_is_hidden(win, monkeypatch):
+    given = []
+    monkeypatch.setattr(window.system, "give_back_memory", lambda: given.append(1))
+    win.tray.rest.setInterval(20)
+    win.show()
+    assert not win.tray.rest.isActive()
+    win.hide()
+    until(lambda: given)
+    win.show()
+    assert not win.tray.rest.isActive()
+
+
+def test_windows_draws_text_with_less_memory(monkeypatch):
+    monkeypatch.setattr(theme.system, "WINDOWS", True)
+    monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
+    assert theme.drawing() == ["-platform", "windows:nodirectwrite"]
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    assert theme.drawing() == []

@@ -115,10 +115,11 @@ def test_a_login_page_does_not_replace_the_list(monkeypatch):
 
 def test_portable_version_keeps_data_beside_itself(tmp_path, monkeypatch):
     monkeypatch.setattr(storage.sys, "frozen", True, raising=False)
-    monkeypatch.setattr(storage.sys, "executable", str(tmp_path / "YABAI-INC-VPN-Portable"))
-    assert storage.data_dir() == tmp_path / "YABAI-INC-VPN-Data"
-    (tmp_path / "ImmersionVPN-Data").mkdir()  # From before the app had its present name.
-    assert storage.data_dir() == tmp_path / "ImmersionVPN-Data"
+    monkeypatch.setattr(storage.sys, "executable", str(tmp_path / "YABAI-NET-VPN-Portable"))
+    assert storage.data_dir() == tmp_path / "YABAI-NET-VPN-Data"
+    for former in ("YABAI-INC-VPN-Data", "ImmersionVPN-Data"):  # From before its present name.
+        (tmp_path / former).mkdir()
+        assert storage.data_dir() == tmp_path / former
     monkeypatch.setattr(storage.sys, "executable", str(tmp_path / "ImmersionVPN.exe"))
     assert storage.data_dir().parent != tmp_path
 

@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from immersionvpn import APP_NAME, FILE_NAME, __version__, release_file
+from immersionvpn import APP_NAME, FILE_NAME, FORMER_FILE_NAME, __version__, release_file
 
 DIST, BUILD = ROOT / "dist", ROOT / "build" / "deb"
 KIND = subprocess.run(
@@ -119,6 +119,10 @@ def main() -> None:
     name = f"{FILE_NAME}-Portable"
     with tarfile.open(DIST / release_file(f"linux-{KIND}-portable.tar.gz"), "w:gz") as pack:
         pack.add(DIST / name, name)
+    # The same for the updates of versions up to 1.2, which expect the former name inside too.
+    former = DIST / release_file(f"linux-{KIND}-portable.tar.gz").replace(FILE_NAME, FORMER_FILE_NAME)
+    with tarfile.open(former, "w:gz") as pack:
+        pack.add(DIST / name, f"{FORMER_FILE_NAME}-Portable")
 
 
 if __name__ == "__main__":

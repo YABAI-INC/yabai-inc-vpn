@@ -295,8 +295,8 @@ def test_a_new_version_is_offered_and_survives_a_new_language(win, monkeypatch):
 @pytest.mark.parametrize("portable", [False, True])
 def test_an_update_is_installed_from_inside_the_app(win, monkeypatch, portable):
     monkeypatch.setattr(system, "WINDOWS", True)
-    setup = updates.Asset("YABAI-INC-VPN-9.0.0-windows-setup.exe", "u", "0" * 64, 10)
-    small = updates.Asset("YABAI-INC-VPN-9.0.0-windows-portable.exe", "u", "0" * 64, 10)
+    setup = updates.Asset("YABAI-NET-VPN-9.0.0-windows-setup.exe", "u", "0" * 64, 10)
+    small = updates.Asset("YABAI-NET-VPN-9.0.0-windows-portable.exe", "u", "0" * 64, 10)
     win.found_release(updates.Release("9.0.0", PAGE, "Notes", (setup, small)))
     done, closed = [], []
     monkeypatch.setattr(updates, "can_install", lambda: True)
@@ -328,7 +328,7 @@ def test_an_update_is_installed_from_inside_the_app(win, monkeypatch, portable):
 
 def test_a_failed_update_says_so_and_keeps_the_app(win, monkeypatch):
     monkeypatch.setattr(system, "WINDOWS", True)
-    setup = updates.Asset("YABAI-INC-VPN-9.0.0-windows-setup.exe", "u", "0" * 64, 10)
+    setup = updates.Asset("YABAI-NET-VPN-9.0.0-windows-setup.exe", "u", "0" * 64, 10)
     win.found_release(updates.Release("9.0.0", PAGE, "", (setup,)))
     said, closed = [], []
     monkeypatch.setattr(updates, "can_install", lambda: True)

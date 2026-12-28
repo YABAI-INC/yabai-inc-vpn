@@ -8,7 +8,7 @@ import plistlib
 import subprocess
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QPointF, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QPointF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
 
@@ -47,6 +47,18 @@ class Tray(QObject):
         self.menu.addSeparator()
         self.quit = self.menu.addAction("", self.quit_asked.emit)
         self.icon.setContextMenu(self.menu)
+        # Only the icon was there for a while: most of the memory is not needed.
+        self.rest = QTimer(self, singleShot=True, interval=30_000)
+        self.rest.timeout.connect(lambda: system.give_back_memory())
+        self.rest.start()
+        parent.installEventFilter(self)
+
+    def eventFilter(self, _window, event) -> bool:
+        if event.type() == QEvent.Type.Show:
+            self.rest.stop()
+        elif event.type() == QEvent.Type.Hide:
+            self.rest.start()
+        return False
 
     @property
     def usable(self) -> bool:

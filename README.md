@@ -1,4 +1,4 @@
-# YABAI-INC VPN
+# YABAI-NET VPN
 
 See the internet as it looks in another country. A free and simple app for Windows, Linux and Mac that finds
 working servers for you, mostly from the volunteers of [VPN Gate](https://www.vpngate.net/). No account, nothing to pay, no
@@ -17,7 +17,8 @@ It also has an [advanced view](docs/GUIDE.md#advanced-view) with every server, a
 [kill switch](docs/GUIDE.md#safety-the-kill-switch-and-updates), tests for
 [services in many countries](docs/GUIDE.md#streaming-services), and
 [choosing which apps use the VPN](docs/GUIDE.md#choose-which-apps-use-the-vpn) (Windows). It speaks English, Español,
-Français, Deutsch, Português (Brasil), 日本語, 한국어, 简体中文 and 繁體中文.
+Français, Deutsch, Português (Brasil), 日本語, 한국어, 简体中文 and 繁體中文, and
+[42 more languages](docs/GUIDE.md#add-a-language) can be added.
 
 > **Volunteers run these servers.** They can see which sites you visit, and many keep logs. Do not use them for banking
 > or anything private, and follow the law where you live.
@@ -28,13 +29,13 @@ Download a file from the [latest release](https://github.com/YABAI-INC/yabai-inc
 
 | File | For |
 | --- | --- |
-| `YABAI-INC-VPN-…-windows-setup.exe` | **Windows**, most people. Installs the app, and OpenVPN if you do not have it |
-| `YABAI-INC-VPN-…-windows-portable.exe` | **Windows**, without installing. Keeps its data beside itself in `YABAI-INC-VPN-Data` |
+| `YABAI-NET-VPN-…-windows-setup.exe` | **Windows**, most people. Installs the app, and OpenVPN if you do not have it |
+| `YABAI-NET-VPN-…-windows-portable.exe` | **Windows**, without installing. Keeps its data beside itself in `YABAI-NET-VPN-Data` |
 | `yabaivpn.exe` | **Windows**, only to control the portable app [from a terminal](docs/COMMANDS.md). Put it in the same folder |
-| `YABAI-INC-VPN-…-mac-apple.dmg` | **Mac** with an Apple chip (M1 or newer), macOS 12 or newer |
-| `YABAI-INC-VPN-…-mac-intel.dmg` | **Mac** with an Intel processor, macOS 12 or newer |
-| `YABAI-INC-VPN-…-linux-amd64.deb` | **Ubuntu 22.04, Debian 12, Linux Mint 21** or newer. Brings OpenVPN along |
-| `YABAI-INC-VPN-…-linux-amd64-portable.tar.gz` | **Other Linux systems.** Unpack it and start `YABAI-INC-VPN-Portable`. Keeps its data beside itself |
+| `YABAI-NET-VPN-…-mac-apple.dmg` | **Mac** with an Apple chip (M1 or newer), macOS 12 or newer |
+| `YABAI-NET-VPN-…-mac-intel.dmg` | **Mac** with an Intel processor, macOS 12 or newer |
+| `YABAI-NET-VPN-…-linux-amd64.deb` | **Ubuntu 22.04, Debian 12, Linux Mint 21** or newer. Brings OpenVPN along |
+| `YABAI-NET-VPN-…-linux-amd64-portable.tar.gz` | **Other Linux systems.** Unpack it and start `YABAI-NET-VPN-Portable`. Keeps its data beside itself |
 
 The files are not signed, so your computer may warn you:
 
@@ -82,12 +83,13 @@ view explains the risks before you start, and [the guide](docs/GUIDE.md#host-a-s
 - [For developers](docs/DEVELOPMENT.md): run, test and build it
 - [The public server list](cloudflare/README.md): how to set up your own
 
-**About the name:** up to version 0.10 the app was called Immersion VPN, and this repository `immersion-vpn`. Some files and
-folders of the app keep the old name, so that updates keep your settings.
+**About the name:** up to version 1.2.0 the app was called YABAI-INC VPN, and up to 0.10 Immersion VPN. Some of its files and
+folders keep an old name, so that updates keep your settings. Each release also has files that start with `YABAI-INC-VPN`: the
+same programs, for the update button of older versions.
 
 ## License
 
-[MIT](LICENSE). YABAI-INC VPN is not affiliated with VPN Gate, OpenVPN, WireGuard, the Tor
+[MIT](LICENSE). YABAI-NET VPN is not affiliated with VPN Gate, OpenVPN, WireGuard, the Tor
 Project, Mullvad or any streaming service. OpenVPN, WireGuard, Tor and Mullvad's driver are downloaded
 from their makers and keep their own licenses. The Mac app contains an unchanged OpenVPN (GPL version 2) and
 OpenSSL (Apache License 2.0), with their licenses and where to get the source. The font is

@@ -4,7 +4,7 @@ import re
 from dataclasses import fields
 from pathlib import Path
 
-from immersionvpn import APP_NAME, FILE_NAME, __version__, release_file
+from immersionvpn import APP_NAME, FILE_NAME, FORMER_FILE_NAME, __version__, release_file
 from immersionvpn.cli import commands, terminal
 from immersionvpn.core import storage
 
@@ -54,6 +54,15 @@ def test_the_name_is_the_same_everywhere():
     for kind in ("windows-setup.exe", "windows-portable.exe", "linux-amd64-portable.tar.gz"):
         assert f'"{release_file(kind, "$version")}"' in build
         assert f"`{release_file(kind, '…')}`" in (ROOT / "README.md").read_text("utf-8")
+
+
+def test_former_versions_find_their_updates():
+    """They look for these files by the app's name up to version 1.2."""
+    assert FORMER_FILE_NAME == "YABAI-INC-VPN"
+    build = (ROOT / ".github" / "workflows" / "build.yml").read_text("utf-8")
+    assert "for kind in windows-setup.exe windows-portable.exe; do" in build
+    assert f'"dist/{FORMER_FILE_NAME}-$version-$kind"' in build
+    assert 'f"{FORMER_FILE_NAME}-Portable"' in (ROOT / "packaging" / "linux.py").read_text("utf-8")
 
 
 def test_only_the_window_and_the_terminal_know_the_window():

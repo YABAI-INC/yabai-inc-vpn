@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the app for this kind of Mac, on a Mac with Apple's command line tools:
 #   packaging/mac.sh openvpn    build/openvpn, which the app brings with it
-#   packaging/mac.sh app        dist/YABAI-INC-VPN-<version>-mac-<kind>.dmg
+#   packaging/mac.sh app        dist/YABAI-NET-VPN-<version>-mac-<kind>.dmg
 # A Mac has no OpenVPN of its own, and Homebrew's could be changed by any program of the user.
 set -euo pipefail
 cd "$(dirname "$0")/.."

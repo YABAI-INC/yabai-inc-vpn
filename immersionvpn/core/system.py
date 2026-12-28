@@ -201,6 +201,19 @@ def set_taskbar_identity() -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ImmersionVPN")
 
 
+def give_back_memory() -> None:
+    """Let Windows use the memory this program does not need right now. What it needs again
+    comes back by itself."""
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.windll.kernel32
+        kernel.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel.K32EmptyWorkingSet.argtypes = [wintypes.HANDLE]
+        kernel.K32EmptyWorkingSet(kernel.GetCurrentProcess())
+
+
 def asset(name: str) -> str:
     return str(Path(__file__).resolve().parents[1] / "assets" / name)
 

@@ -584,10 +584,10 @@ def test_the_window_shares_what_is_changed(win, tmp_path, monkeypatch):
     win._rebuild()
 
 
-@pytest.mark.parametrize("former", ["Immersion VPN", "YABAI INC. VPN"])
+@pytest.mark.parametrize("former", ["Immersion VPN", "YABAI INC. VPN", "YABAI-INC VPN"])
 def test_a_shared_folder_under_a_former_name_is_found(tmp_path, monkeypatch, former):
     monkeypatch.setenv("OneDrive", str(tmp_path))
-    assert dict(backup.cloud_folders())["OneDrive"] == str(tmp_path / "YABAI-INC VPN")
+    assert dict(backup.cloud_folders())["OneDrive"] == str(tmp_path / "YABAI-NET VPN")
     (tmp_path / former).mkdir()
     assert dict(backup.cloud_folders())["OneDrive"] == str(tmp_path / former)
 

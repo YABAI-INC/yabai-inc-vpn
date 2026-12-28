@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 from PyQt6.QtCore import Qt
@@ -113,6 +114,14 @@ _RIGHT_TO_LEFT = {"ar", "fa", "pnb", "ps", "sd", "ur"}
 
 current = LIGHT
 _loaded: list[int] = []  # Fonts.
+
+
+def drawing() -> list[str]:
+    """How Qt draws on Windows. With DirectWrite, its default, the fonts for Asian languages
+    and signs such as ▾ took over 40 MB, more than a third of what the app needed."""
+    if not system.WINDOWS or os.environ.get("QT_QPA_PLATFORM"):
+        return []
+    return ["-platform", "windows:nodirectwrite"]
 
 
 def apply(app: QApplication, choice: str) -> None:

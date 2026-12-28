@@ -55,8 +55,8 @@ def test_only_own_files_with_a_checksum_can_be_installed(monkeypatch):
         release(
             "v9.0.0",
             assets=[
-                asset("YABAI-INC-VPN-9.0.0-windows-setup.exe"),
-                asset("YABAI-INC-VPN-9.0.0-windows-portable.exe"),
+                asset("YABAI-NET-VPN-9.0.0-windows-setup.exe"),
+                asset("YABAI-NET-VPN-9.0.0-windows-portable.exe"),
                 asset("Other.exe", url="https://evil.example/Other.exe"),
                 asset(
                     "Another.exe", url="https://github.com/someone-else/x/releases/download/v9/Another.exe"
@@ -67,11 +67,11 @@ def test_only_own_files_with_a_checksum_can_be_installed(monkeypatch):
         "0.9.0",
     )
     assert [a.name for a in found.assets] == [
-        "YABAI-INC-VPN-9.0.0-windows-setup.exe",
-        "YABAI-INC-VPN-9.0.0-windows-portable.exe",
+        "YABAI-NET-VPN-9.0.0-windows-setup.exe",
+        "YABAI-NET-VPN-9.0.0-windows-portable.exe",
     ]
-    assert found.file_for(portable=False).name == "YABAI-INC-VPN-9.0.0-windows-setup.exe"
-    assert found.file_for(portable=True).name == "YABAI-INC-VPN-9.0.0-windows-portable.exe"
+    assert found.file_for(portable=False).name == "YABAI-NET-VPN-9.0.0-windows-setup.exe"
+    assert found.file_for(portable=True).name == "YABAI-NET-VPN-9.0.0-windows-portable.exe"
     assert updates.newer(release("v9.0.0"), "0.9.0").file_for(False) is None
 
 
@@ -106,18 +106,18 @@ def test_the_portable_version_for_linux_is_packed(tmp_path, monkeypatch):
     monkeypatch.setattr(updates.system, "WINDOWS", False)
     monkeypatch.setattr(updates.system, "MAC", False)
     monkeypatch.setattr(updates.system, "machine", lambda: "amd64")
-    program = tmp_path / "YABAI-INC-VPN-Portable"
+    program = tmp_path / "YABAI-NET-VPN-Portable"
     program.write_bytes(b"old version")
     monkeypatch.setattr(sys, "executable", str(program))
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    name = "YABAI-INC-VPN-9.0.0-linux-amd64-portable.tar.gz"
+    name = "YABAI-NET-VPN-9.0.0-linux-amd64-portable.tar.gz"
     found = updates.newer(
-        release("v9.0.0", assets=[asset("YABAI-INC-VPN-9.0.0-windows-portable.exe"), asset(name)]), "0.9.0"
+        release("v9.0.0", assets=[asset("YABAI-NET-VPN-9.0.0-windows-portable.exe"), asset(name)]), "0.9.0"
     )
     assert updates.can_install() and found.file_for(portable=True).name == name
     packed = io.BytesIO()
     with tarfile.open(fileobj=packed, mode="w:gz") as bundle:
-        item = tarfile.TarInfo("YABAI-INC-VPN-Portable")
+        item = tarfile.TarInfo("YABAI-NET-VPN-Portable")
         item.size = len(DATA)
         bundle.addfile(item, io.BytesIO(DATA))
     assert updates.replace_portable(packed.getvalue()).read_bytes() == DATA
@@ -128,19 +128,28 @@ def test_the_portable_version_for_linux_is_packed(tmp_path, monkeypatch):
     assert program.read_bytes() == DATA
 
 
+def test_an_update_is_found_under_another_name():
+    """By the end of its name; under the present one first, if it is there twice."""
+    other, own = (f"YABAI-{n}-VPN-9.0.0-windows-setup.exe" for n in ("INC", "NET"))
+    for names, wanted in (([other], other), ([other, own], own)):
+        found = updates.newer(release("v9.0.0", assets=[asset(name) for name in names]), "0.9.0")
+        assert found.file_for(portable=False).name == wanted
+        assert found.file_for(portable=True) is None
+
+
 def test_the_portable_version_replaces_itself(tmp_path, monkeypatch):
     monkeypatch.setattr(updates.system, "WINDOWS", True)
-    program = tmp_path / "YABAI-INC-VPN-Portable.exe"
+    program = tmp_path / "YABAI-NET-VPN-Portable.exe"
     program.write_bytes(b"old version")
     monkeypatch.setattr(sys, "executable", str(program))
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     assert updates.is_portable()
     assert updates.replace_portable(DATA) == program
     assert program.read_bytes() == DATA
-    old = tmp_path / "YABAI-INC-VPN-Portable.old.exe"
+    old = tmp_path / "YABAI-NET-VPN-Portable.old.exe"
     assert old.read_bytes() == b"old version"
     updates.remove_old_portable()  # At the next start.
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["YABAI-INC-VPN-Portable.exe"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["YABAI-NET-VPN-Portable.exe"]
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows only")

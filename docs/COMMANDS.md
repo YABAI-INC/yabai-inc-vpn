@@ -19,8 +19,8 @@ yabaivpn quit                close the app, too
 | Windows, installed | Tick *Add the command yabaivpn* during setup, then open a new terminal |
 | Windows, portable | Download `yabaivpn.exe` too, and put it in the same folder as the portable app. Start it there with `.\yabaivpn` |
 | Linux, installed | Nothing: the package brings it |
-| Linux, portable | Use the app itself: `./YABAI-INC-VPN-Portable status` |
-| Mac | Add this line to `~/.zshrc`: `alias yabaivpn="'/Applications/YABAI-INC VPN.app/Contents/MacOS/ImmersionVPN'"` |
+| Linux, portable | Use the app itself: `./YABAI-NET-VPN-Portable status` |
+| Mac | Add this line to `~/.zshrc`: `alias yabaivpn="'/Applications/YABAI-NET VPN.app/Contents/MacOS/ImmersionVPN'"` |
 
 ## How it works
 

@@ -47,7 +47,7 @@ jobs:
         with:
           name: windows
           path: |
-            dist/YABAI-INC-VPN-*.exe
+            dist/YABAI-NET-VPN-*.exe
             dist/yabaivpn.exe
           if-no-files-found: error
 
@@ -71,7 +71,7 @@ jobs:
       - run: python packaging/linux.py
       - name: The built app starts
         run: |
-          dist/YABAI-INC-VPN-Portable --version
+          dist/YABAI-NET-VPN-Portable --version
           sudo apt-get install -y ./dist/*.deb
           immersion-vpn --version
           timeout 15 xvfb-run immersion-vpn || [ $? = 124 ]
@@ -81,8 +81,8 @@ jobs:
         with:
           name: linux
           path: |
-            dist/YABAI-INC-VPN-*.deb
-            dist/YABAI-INC-VPN-*.tar.gz
+            dist/YABAI-NET-VPN-*.deb
+            dist/YABAI-*-VPN-*.tar.gz
           if-no-files-found: error
       - name: Try a real connection  # The servers are other people's, and may be away.
         continue-on-error: true
@@ -112,16 +112,16 @@ jobs:
       - run: packaging/mac.sh app
       - name: The built app starts
         run: |
-          "dist/YABAI-INC VPN.app/Contents/MacOS/ImmersionVPN" --version
-          open "dist/YABAI-INC VPN.app" && sleep 15
+          "dist/YABAI-NET VPN.app/Contents/MacOS/ImmersionVPN" --version
+          open "dist/YABAI-NET VPN.app" && sleep 15
           screencapture -x dist/screen.png || true
-          pgrep -lf "YABAI-INC VPN.app"
-          pkill -f "YABAI-INC VPN.app"
+          pgrep -lf "YABAI-NET VPN.app"
+          pkill -f "YABAI-NET VPN.app"
       - uses: actions/upload-artifact@v7
         with:
           name: mac-${{ matrix.kind }}
           path: |
-            dist/YABAI-INC-VPN-*.dmg
+            dist/YABAI-NET-VPN-*.dmg
             dist/screen.png
           if-no-files-found: error
       - name: Try a real connection  # The servers are other people's, and may be away.
@@ -156,8 +156,12 @@ jobs:
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "The tag $GITHUB_REF_NAME does not match the version $version"; exit 1
           fi
-          (cd dist && ls "YABAI-INC-VPN-$version-windows-setup.exe" \
-            "YABAI-INC-VPN-$version-windows-portable.exe" \
-            "YABAI-INC-VPN-$version-linux-amd64-portable.tar.gz")  # Updates need these names.
-          gh release create "$GITHUB_REF_NAME" --title "YABAI-INC VPN $version" --generate-notes \
-            dist/YABAI-INC-VPN-* dist/yabaivpn.exe
+          (cd dist && ls "YABAI-NET-VPN-$version-windows-setup.exe" \
+            "YABAI-NET-VPN-$version-windows-portable.exe" \
+            "YABAI-NET-VPN-$version-linux-amd64-portable.tar.gz")  # Updates need these names.
+          # Versions up to 1.2 look for updates under the app's former name.
+          for kind in windows-setup.exe windows-portable.exe; do
+            cp "dist/YABAI-NET-VPN-$version-$kind" "dist/YABAI-INC-VPN-$version-$kind"
+          done
+          gh release create "$GITHUB_REF_NAME" --title "YABAI-NET VPN $version" --generate-notes \
+            dist/YABAI-*-VPN-* dist/yabaivpn.exe

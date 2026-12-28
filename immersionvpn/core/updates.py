@@ -57,16 +57,18 @@ class Release:
     assets: tuple[Asset, ...] = field(default=())
 
     def file_for(self, portable: bool) -> Asset | None:
-        """The file that replaces this kind of copy, if the release has it."""
-        wanted = release_file(
+        """The file that replaces this kind of copy, if the release has it. By how its name
+        ends, so that it is still found if the app gets another name."""
+        wanted = (
             f"linux-{system.machine()}-portable.tar.gz"
             if not system.WINDOWS
             else "windows-portable.exe"
             if portable
-            else "windows-setup.exe",
-            self.version,
+            else "windows-setup.exe"
         )
-        return next((a for a in self.assets if a.name.lower() == wanted.lower()), None)
+        ours = release_file(wanted, self.version).lower()
+        fitting = [a for a in self.assets if a.name.lower().endswith(f"-{self.version}-{wanted}")]
+        return next((a for a in fitting if a.name.lower() == ours), fitting[0] if fitting else None)
 
 
 def parse_version(text: str) -> tuple[int, ...] | None:
@@ -209,8 +211,9 @@ def replace_portable(data: bytes) -> Path:
     if not system.WINDOWS:  # Packed, so that it stays a program when it is downloaded by hand.
         try:
             with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as bundle:
-                data = bundle.extractfile(f"{FILE_NAME}-Portable").read()
-        except (tarfile.TarError, KeyError, AttributeError, EOFError) as error:
+                inside = next(item for item in bundle if item.name.endswith("-Portable"))
+                data = bundle.extractfile(inside).read()
+        except (tarfile.TarError, StopIteration, AttributeError, EOFError) as error:
             raise UpdateError(NOT_STARTED) from error
     program = Path(sys.executable)
     old = program.with_name(program.stem + ".old.exe")

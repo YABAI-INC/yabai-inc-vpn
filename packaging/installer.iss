@@ -1,11 +1,11 @@
 ; Build the app with PyInstaller first, then compile this with Inno Setup 6.4 or newer:
-;   iscc /DAppVersion=1.2.0 packaging\installer.iss
+;   iscc /DAppVersion=1.2.1 packaging\installer.iss
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.2.1"
 #endif
 
-#define AppName "YABAI-INC VPN"
-#define FileName "YABAI-INC-VPN"
+#define AppName "YABAI-NET VPN"
+#define FileName "YABAI-NET-VPN"
 
 ; Where PyInstaller has put the app.
 #ifndef Dist
@@ -44,12 +44,14 @@ Name: appchoice; Description: "Let me choose which apps use the VPN (advanced; i
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
-; The app's names up to version 0.10 and in 1.0.0. Its files, service and data still use the
+; The app's names up to version 0.10, in 1.0.0 and up to 1.2. Its files, service and data still use the
 ; first, so that updates find them.
 Type: files; Name: "{autoprograms}\Immersion VPN.lnk"
 Type: files; Name: "{autodesktop}\Immersion VPN.lnk"
 Type: files; Name: "{autoprograms}\YABAI INC. VPN.lnk"
 Type: files; Name: "{autodesktop}\YABAI INC. VPN.lnk"
+Type: files; Name: "{autoprograms}\YABAI-INC VPN.lnk"
+Type: files; Name: "{autodesktop}\YABAI-INC VPN.lnk"
 
 [Files]
 Source: "{#Dist}\ImmersionVPN\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

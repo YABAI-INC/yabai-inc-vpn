@@ -443,11 +443,11 @@ def test_the_small_program_finds_the_app_beside_it(tmp_path, monkeypatch):
     monkeypatch.setattr(terminal.sys, "executable", str(tmp_path / "yabaivpn.exe"))
     with pytest.raises(terminal.Problem):
         terminal.find_app()
-    portable = tmp_path / "YABAI-INC-VPN-0.11.0-windows-portable.exe"
+    portable = tmp_path / "YABAI-NET-VPN-0.11.0-windows-portable.exe"
     portable.touch()
-    (tmp_path / "YABAI-INC-VPN-0.11.0-windows-portable.old.exe").touch()
+    (tmp_path / "YABAI-NET-VPN-0.11.0-windows-portable.old.exe").touch()
     assert terminal.find_app()[2] == portable
-    assert terminal.data_dir(portable) == tmp_path / "YABAI-INC-VPN-Data"
+    assert terminal.data_dir(portable) == tmp_path / "YABAI-NET-VPN-Data"
     (tmp_path / "ImmersionVPN.exe").touch()
     assert terminal.find_app()[2].name == "ImmersionVPN.exe"
 

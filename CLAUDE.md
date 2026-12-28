@@ -1,4 +1,4 @@
-# YABAI-INC VPN
+# YABAI-NET VPN
 
 A desktop VPN client in Python and PyQt6, one program for Windows, Linux and Mac. Users trust it with their
 safety: a leak or a kill switch that fails silently is worse than a crash.

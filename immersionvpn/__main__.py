@@ -114,7 +114,7 @@ def main() -> int:
     log.info("Starting %s, administrator: %s", __version__, system.is_admin())
 
     system.set_taskbar_identity()
-    app = QApplication(sys.argv[:1])
+    app = QApplication([*sys.argv[:1], *theme.drawing()])
     app.setApplicationName(APP_NAME)
     app.setDesktopFileName("immersionvpn")  # Linux finds the icon and name by this.
     app.setQuitOnLastWindowClosed(False)  # A message may appear while the window is hidden.
