@@ -12,6 +12,12 @@ python -m immersionvpn
 python -m pytest
 ```
 
+Ruff finds likely mistakes and keeps the layout: `python -m ruff check --fix .` and `python -m ruff format .`
+`python tools/quality.py` tells whether functions or files got more complex or longer than they may be, and
+`python -m pytest tests/screens.py` makes pictures of every view in `build/screens`. GitHub runs the first three
+for every change. [DESIGN.md](../DESIGN.md) says how the window should look, and [CLAUDE.md](../CLAUDE.md) what
+Claude Code has to know; its hooks are in `.claude/`.
+
 | To build for | Run |
 | --- | --- |
 | Windows | `pyinstaller --noconfirm packaging/immersionvpn.spec`, then `iscc packaging\installer.iss` ([Inno Setup](https://jrsoftware.org/isinfo.php)) |

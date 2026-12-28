@@ -64,3 +64,7 @@ Thumbs.db
 
 # What Cloudflare's tool keeps on this computer
 .wrangler/
+
+# What Claude Code keeps for one person only
+.claude/settings.local.json
+CLAUDE.local.md
