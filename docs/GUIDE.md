@@ -244,7 +244,7 @@ profile every time. It is off at first, to spare your account questions that are
 
 Results are shared with other users through a small list, unless you turn that off. The list gets the server's address
 and whether it works, and nothing about you or your account. Everybody's app uses the list, also without an account.
-A server stays on it as working for a day and as refused for three, and leaves it earlier if somebody finds that it no
+A server stays on it as working for a day and as refused for three, and leaves it earlier if others find that it no
 longer works.
 
 ## What gets installed

@@ -38,6 +38,9 @@ WORKS_FOR, REFUSED_FOR = DAY, 3 * DAY
 STRICT_FOR = 30 * DAY
 TESTS_A_DAY = 5  # With as many checks as the user allows for one test.
 ASK_AGAIN = 10 * 60  # Seconds between two looks at the shared list.
+TRY_AGAIN = 2 * 60  # The same after it did not answer.
+SEND_WITHIN = 6 * 3600  # What it did not take is sent with the next test, if that comes soon.
+MOST_SENT = 40  # At once.
 MOST = 5000  # Entries that are read from it.
 SERVICES = ("netflix",)  # Those that need an account to be sure.
 
@@ -114,7 +117,8 @@ class Confirmed:
         self._storage = storage
         self.own: dict[tuple[str, str, str], Check] = {}  # By service, address and profile.
         self.shared: dict[tuple[str, str], Check] = {}
-        self._looked = 0.0
+        self._next_look = 0.0
+        self._unsent: dict[tuple[str, str], Check] = {}  # The list did not answer.
         self._found: dict[tuple[str, str], bool] = {}  # Not saved and shared yet.
         self.checking = False  # A test is using the account right now.
         self.accounts: dict[str, Account] = {}
@@ -292,7 +296,11 @@ class Confirmed:
         found, self._found = self._found, {}
         if found:
             self.save()
-            self._share(found)
+        waiting = {key: check for key, check in self._unsent.items() if younger(check.time, SEND_WITHIN)}
+        self._unsent = {}
+        waiting.update({key: Check(works, time.time()) for key, works in found.items()})
+        if waiting and not self._share({key: check.works for key, check in waiting.items()}):
+            self._unsent = waiting
 
     def save(self) -> None:
         self._storage.save_checks(
@@ -308,17 +316,21 @@ class Confirmed:
 
     def fetch(self) -> None:
         """Ask the list what others found. Without an answer, what was known stays."""
-        if not _list_url() or time.monotonic() - self._looked < ASK_AGAIN and self._looked:
+        if not _list_url() or time.monotonic() < self._next_look:
             return
+        self._next_look = time.monotonic() + TRY_AGAIN  # Or a list that hangs would delay each test.
         try:
             page = web.get(_list_url() + "/v1/checks", timeout=6, limit=2_000_000)
             found = json.loads(page.text)["checks"] if page.status == 200 else None
         except (web.WebError, ValueError, KeyError, TypeError) as error:
             log.info("The list of confirmed servers: %s", error)
             return
-        self._looked = time.monotonic()
+        if not isinstance(found, list):  # An error, or a page of somebody in between.
+            log.info("The list of confirmed servers answered %s without a list", page.status)
+            return
+        self._next_look = time.monotonic() + ASK_AGAIN
         shared = {}
-        for item in found[:MOST] if isinstance(found, list) else ():
+        for item in found[:MOST]:
             try:
                 service, address, works, age = item
                 address = str(ipaddress.IPv4Address(address))
@@ -328,15 +340,15 @@ class Confirmed:
                 continue  # Whoever runs the list, or changed it, may have sent anything.
         self.shared = shared
 
-    def _share(self, found: dict[tuple[str, str], bool]) -> None:
-        """Tell the list. It gets addresses of servers and nothing about the user."""
+    def _share(self, found: dict[tuple[str, str], bool]) -> bool:
+        """Tell the list. It gets addresses of servers and nothing about the user. False: later."""
         sent = [
             {"service": service, "ip": address, "works": works}
             for (service, address), works in found.items()
             if not works or service in self.accounts and younger(self.accounts[service].strict, STRICT_FOR)
-        ]
+        ][-MOST_SENT:]
         if not sent or not _list_url() or not self._storage.settings.share_checks:
-            return
+            return True
         try:
             page = web.get(
                 _list_url() + "/v1/checks",
@@ -348,5 +360,7 @@ class Confirmed:
                 limit=10_000,
             )
             log.info("Shared %d confirmed servers: %s", len(sent), page.status)
+            return page.status != 429 and page.status < 500
         except web.WebError as error:
             log.info("The list of confirmed servers: %s", error)
+            return False

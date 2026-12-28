@@ -7,8 +7,8 @@ FILE_NAME = "YABAI-NET-VPN"  # The same for files, as GitHub changes spaces in t
 # each release has its files under it as well. See .github/workflows/build.yml.
 FORMER_FILE_NAME = "YABAI-INC-VPN"
 REPOSITORY = "https://github.com/YABAI-INC/yabai-inc-vpn"
-# The list of servers that users host, set up as cloudflare/README.md describes. Without
-# one, the app offers neither hosting nor those servers.
+# The list of servers that users host, and of those that work with Netflix. Without one, the
+# app offers neither hosting nor those servers.
 LIST_URL = "https://api.yabailist.workers.dev"
 
 

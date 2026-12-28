@@ -20,6 +20,7 @@ from PyQt6.QtCore import QPoint, QSize, Qt
 from PyQt6.QtTest import QTest
 
 from immersionvpn.core import web
+from immersionvpn.core.storage import Storage
 from immersionvpn.finding import sources
 from immersionvpn.hosting import directory, guests, host, relay, router
 from immersionvpn.ui import hosting, motion
@@ -288,7 +289,7 @@ def test_the_speed_is_kept():
 
 
 class List:
-    """Stands in for cloudflare/worker.js."""
+    """Stands in for the list."""
 
     def __init__(self):
         self.answers, self.asked, self.entries = [], [], []
@@ -399,8 +400,27 @@ def test_the_community_is_offered_only_with_a_list(public, monkeypatch):
     assert sources.COMMUNITY not in sources.optional() and directory.listed() == []
 
 
+@pytest.mark.parametrize(
+    "answer", [None, b"<html>Error 1027", b"[]", b'{"servers": null}', b'{"servers": [7]}']
+)
+def test_other_servers_are_found_while_the_list_is_offline(public, monkeypatch, tmp_path, answer):
+    if answer is None:
+        public.server.shutdown()
+        public.server.server_close()
+    else:
+        monkeypatch.setattr(directory.web, "get", lambda url, **_: directory.web.Page(200, url, answer))
+    storage = Storage(tmp_path)
+    storage.settings.sources = (directory.SOURCE,)
+    storage.settings.use_mirrors = False
+    monkeypatch.setattr(sources, "gate", lambda _: ["a server"])
+    found = {}
+    sources.collect(storage, lambda each: found.update([each]))
+    assert found.pop(sources.GATE) == ["a server"]
+    assert not any(found.values())
+
+
 def test_the_answer_to_the_list_needs_the_secret():
-    """The same sum as in cloudflare/worker.js."""
+    """The same sum as the list does."""
     line = b"YABAI1 " + b"0" * 32 + b"\n"
     assert len(directory.answer("a" * 64, line)) == 65
     assert directory.answer("a" * 64, line) != directory.answer("b" * 64, line)

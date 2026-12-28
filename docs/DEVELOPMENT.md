@@ -64,7 +64,7 @@ The program is in `immersionvpn/`, in six folders. None of the first four knows 
 | --- | --- |
 | `host.py` | Starts everything in the right order, and tidies up |
 | `guests.py`, `relay.py` | A WireGuard server inside the app; what guests send to the internet, and where they may not go |
-| `directory.py` | The public list. Its other end is in `cloudflare/`, with [how to set it up](../cloudflare/README.md) |
+| `directory.py` | The public list. Its other end, a small server, is not in this repository |
 | `router.py` | Asking the home router to open a port |
 
 | `ui/` | The window |

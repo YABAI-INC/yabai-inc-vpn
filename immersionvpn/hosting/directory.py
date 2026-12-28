@@ -1,4 +1,4 @@
-"""The public list of servers that users of this app host. Its other end is cloudflare/worker.js.
+"""The public list of servers that users of this app host. Its other end is not public.
 
 The list is only a list: guests connect to the hosts themselves. It sees each host's address
 from the request, never from what the host says, and calls it back before listing it.

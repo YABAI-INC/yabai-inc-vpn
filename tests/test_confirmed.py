@@ -261,7 +261,7 @@ def test_over_a_connection_all_profiles_are_asked(known, monkeypatch):
 
 @pytest.fixture
 def shared_list(monkeypatch):
-    """Stands in for cloudflare/worker.js."""
+    """Stands in for the list."""
 
     class List:
         answer, got = {"checks": []}, []
@@ -302,7 +302,7 @@ def test_reading_the_shared_list(known, shared_list):
     before = known.shared
     shared_list.answer = "nonsense"
     known.fetch()  # Not asked again so soon.
-    known._looked = 0
+    known._next_look = 0
     known.fetch()
     assert known.shared is before
 
@@ -325,6 +325,40 @@ def test_only_a_strict_profile_says_that_something_works(known, shared_list):
     known.learn("netflix", "192.0.2.80", False)
     known.finish()
     assert len(shared_list.got) == 2
+
+
+@pytest.mark.parametrize("trouble", [None, 429, 503, 1027])
+def test_a_list_that_is_offline(known, shared_list, monkeypatch, trouble):
+    shared_list.answer = {"checks": [["netflix", HERE, 1, 60]]}
+    known.fetch()
+    asked = []
+
+    def offline(url, *_, **options):
+        asked.append(options.get("data"))
+        if trouble is None:
+            raise web.WebError("timed out")
+        return web.Page(trouble, url, b"<html>Error 1027: this website has been temporarily rate limited")
+
+    monkeypatch.setattr(web, "get", offline)
+    known._next_look = 0
+    known.fetch()
+    known.fetch()
+    assert len(asked) == 1  # One that hangs must not delay each test.
+    assert known.look("netflix", HERE) is True  # What was known stays.
+    known.learn("netflix", "192.0.2.78", False)
+    known.finish()
+    assert known.look("netflix", "192.0.2.78") is False
+    # It is told with the next test, once.
+    monkeypatch.setattr(web, "get", shared_list.get)
+    known.finish()
+    known.finish()
+    assert shared_list.got == [[{"service": "netflix", "ip": "192.0.2.78", "works": False}]]
+
+
+def test_what_could_not_be_told_for_long_is_dropped(known, shared_list):
+    known._unsent = {("netflix", HERE): confirmed.Check(False, time.time() - 7 * 3600)}
+    known.finish()
+    assert not shared_list.got
 
 
 # -- the tester, against whole fake servers ---------------------------------------
