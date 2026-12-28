@@ -128,8 +128,9 @@ def test_the_portable_version_for_linux_is_packed(tmp_path, monkeypatch):
     assert program.read_bytes() == DATA
 
 
-def test_an_update_is_found_under_another_name():
+def test_an_update_is_found_under_another_name(monkeypatch):
     """By the end of its name; under the present one first, if it is there twice."""
+    monkeypatch.setattr(updates.system, "WINDOWS", True)
     other, own = (f"YABAI-{n}-VPN-9.0.0-windows-setup.exe" for n in ("INC", "NET"))
     for names, wanted in (([other], other), ([other, own], own)):
         found = updates.newer(release("v9.0.0", assets=[asset(name) for name in names]), "0.9.0")
