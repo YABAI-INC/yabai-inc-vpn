@@ -83,7 +83,7 @@ view explains the risks before you start, and [the guide](docs/GUIDE.md#host-a-s
 - [For developers](docs/DEVELOPMENT.md): run, test and build it
 - [The public server list](cloudflare/README.md): how to set up your own
 
-**About the name:** up to version 1.2.0 the app was called YABAI-INC VPN, and up to 0.10 Immersion VPN. Some of its files and
+**About the name:** up to version 1.1.1 the app was called YABAI-INC VPN, and up to 0.10 Immersion VPN. Some of its files and
 folders keep an old name, so that updates keep your settings. Each release also has files that start with `YABAI-INC-VPN`: the
 same programs, for the update button of older versions.
 

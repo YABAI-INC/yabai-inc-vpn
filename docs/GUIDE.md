@@ -257,5 +257,5 @@ Changing where your internet traffic goes needs administrator rights. The app it
 a small helper does only that part. With the installed app, Windows asks once, during setup, and Linux only
 when you install the package. A Mac and the portable versions ask when you first connect after starting the app.
 
-Up to version 0.10 the app was called Immersion VPN, and up to 1.2.0 YABAI-INC VPN. An update keeps your settings: the names of its data
+Up to version 0.10 the app was called Immersion VPN, and up to 1.1.1 YABAI-INC VPN. An update keeps your settings: the names of its data
 folder, its program file and its helper have stayed the same for that reason.
