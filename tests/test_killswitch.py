@@ -26,6 +26,7 @@ def inside(ranges, address):
 
 class Places:
     """Stands in for layers.Layers: what the wall is made of now."""
+
     wall, broken = [], False
 
     def __enter__(self):
@@ -56,6 +57,7 @@ def places(monkeypatch):
 
 def passes(wall, local, remote, port=443):
     """What Windows makes of the wall: the last part that fits decides."""
+
     def fits(field, value):
         if field == layers.PORT:
             return port == value
@@ -80,18 +82,33 @@ def without_tasks(monkeypatch):
         return killswitch.subprocess.CompletedProcess(words, 0, "", "")
 
     monkeypatch.setattr(killswitch, "_run", run)
-    monkeypatch.setattr(killswitch.system, "admin_only_folder",
-                        lambda: Path(tempfile.mkdtemp(prefix="immersionvpn-test-")))
+    monkeypatch.setattr(
+        killswitch.system, "admin_only_folder", lambda: Path(tempfile.mkdtemp(prefix="immersionvpn-test-"))
+    )
     return ran
 
 
 def test_everything_but_leaves_out_exactly_what_it_should():
     ranges = killswitch.everything_but(["198.51.100.7/32", *killswitch.NEARBY])
-    for address in ("198.51.100.7", "10.1.2.3", "192.168.0.1", "127.0.0.1", "255.255.255.255",
-                    "239.255.255.250", "172.20.0.1"):
+    for address in (
+        "198.51.100.7",
+        "10.1.2.3",
+        "192.168.0.1",
+        "127.0.0.1",
+        "255.255.255.255",
+        "239.255.255.250",
+        "172.20.0.1",
+    ):
         assert not inside(ranges, address)
-    for address in ("198.51.100.6", "198.51.100.8", "1.1.1.1", "8.8.8.8", "172.32.0.1",
-                    "223.255.255.255", "11.0.0.0"):
+    for address in (
+        "198.51.100.6",
+        "198.51.100.8",
+        "1.1.1.1",
+        "8.8.8.8",
+        "172.32.0.1",
+        "223.255.255.255",
+        "11.0.0.0",
+    ):
         assert inside(ranges, address)
     pieces = covered(ranges)
     assert pieces == sorted(pieces)
@@ -128,10 +145,8 @@ def test_block_lets_only_the_vpn_through(monkeypatch):
     assert ran[0][1] == "/create" and "BootTrigger" in ran[1]
     assert all(f'name="{rule}"' in ran[1] for rule in killswitch.RULES)
     added = windows.rules
-    assert len(added) == 4 and all(rule["action"] == "block" and rule["dir"] == "out"
-                                   for rule in added)
-    assert not inside(added[0]["localip"], "10.211.1.9") and inside(added[0]["localip"],
-                                                                    "192.168.86.55")
+    assert len(added) == 4 and all(rule["action"] == "block" and rule["dir"] == "out" for rule in added)
+    assert not inside(added[0]["localip"], "10.211.1.9") and inside(added[0]["localip"], "192.168.86.55")
     assert not inside(added[0]["remoteip"], "198.51.100.7")
     assert added[1]["remoteip"] == killswitch.GLOBAL_IPV6
     for rule, kind in zip(added[2:], ("UDP", "TCP")):  # Names are looked up inside the VPN only.
@@ -169,8 +184,11 @@ def test_a_rule_that_cannot_be_added_leaves_nothing_behind(monkeypatch):
 
 def test_only_the_chosen_apps_are_blocked(monkeypatch):
     asked = []
-    monkeypatch.setattr(killswitch, "_netsh", lambda *words: asked.append(words) or
-                        killswitch.subprocess.CompletedProcess(words, 0, "", ""))
+    monkeypatch.setattr(
+        killswitch,
+        "_netsh",
+        lambda *words: asked.append(words) or killswitch.subprocess.CompletedProcess(words, 0, "", ""),
+    )
     without_tasks(monkeypatch)
     killswitch.block(["198.51.100.7"], "10.211.1.9", [r"C:\b\browser.exe"])
     added = [words for words in asked if words[0] == "add"]
@@ -210,16 +228,27 @@ def test_a_wall_that_cannot_be_built_leaves_nothing_behind(monkeypatch, places):
 
 
 def row(state, ours, other):
-    return b"".join((state.to_bytes(4, "little"), ipaddress.IPv4Address(ours).packed, b"\0" * 4,
-                     ipaddress.IPv4Address(other).packed, b"\0" * 4))
+    return b"".join(
+        (
+            state.to_bytes(4, "little"),
+            ipaddress.IPv4Address(ours).packed,
+            b"\0" * 4,
+            ipaddress.IPv4Address(other).packed,
+            b"\0" * 4,
+        )
+    )
 
 
 def test_only_connections_around_the_vpn_are_closed():
     homes, servers = ["192.168.1.5", "2001:db8::5"], ["198.51.100.7"]
     old = row(5, "192.168.1.5", "203.0.113.9")
-    kept = [row(2, "192.168.1.5", "0.0.0.0"), row(5, "192.168.1.5", "198.51.100.7"),
-            row(5, "192.168.1.5", "192.168.1.1"), row(5, "10.8.0.6", "203.0.113.9"),
-            row(5, "127.0.0.1", "127.0.0.1")]
+    kept = [
+        row(2, "192.168.1.5", "0.0.0.0"),
+        row(5, "192.168.1.5", "198.51.100.7"),
+        row(5, "192.168.1.5", "192.168.1.1"),
+        row(5, "10.8.0.6", "203.0.113.9"),
+        row(5, "127.0.0.1", "127.0.0.1"),
+    ]
     assert list(cutting.older(b"".join([*kept, old]), homes, servers)) == [old]
     packets = list(layers.older(homes, servers, killswitch.NEARBY))
     assert packets[1] == (layers._BLOCK, [(layers.LOCAL, "2001:db8::5")])
@@ -269,7 +298,7 @@ def test_windows_own_connections_can_be_read():
     with socket.create_server(("127.0.0.1", 0)) as server:
         table = cutting._table()
         port = server.getsockname()[1].to_bytes(2, "big")
-    assert any(table[at + 8:at + 10] == port for at in range(0, len(table), cutting._ROW))
+    assert any(table[at + 8 : at + 10] == port for at in range(0, len(table), cutting._ROW))
 
 
 def test_an_address_this_computer_does_not_have_cannot_leak():
@@ -285,11 +314,20 @@ def test_only_our_leftover_routes_on_unused_adapters_are_removed():
     def route(adapter, target, gateway="10.1.1.1", protocol=3):
         return routes.Route(adapter, target, gateway, protocol)
 
-    ours = [route(4, "0.0.0.0/1"), route(4, "0.0.0.0/0"), route(4, "2000::/4", "fe80::8"),
-            route(7, "9.9.9.9/32")]
-    others = [route(7, "0.0.0.0/0"), route(7, "0.0.0.0/1"), route(4, "10.8.0.0/16"),
-              route(4, "0.0.0.0/1", "0.0.0.0"), route(4, "0.0.0.0/0", protocol=2),
-              route(7, "9.9.9.8/32")]
+    ours = [
+        route(4, "0.0.0.0/1"),
+        route(4, "0.0.0.0/0"),
+        route(4, "2000::/4", "fe80::8"),
+        route(7, "9.9.9.9/32"),
+    ]
+    others = [
+        route(7, "0.0.0.0/0"),
+        route(7, "0.0.0.0/1"),
+        route(4, "10.8.0.0/16"),
+        route(4, "0.0.0.0/1", "0.0.0.0"),
+        route(4, "0.0.0.0/0", protocol=2),
+        route(7, "9.9.9.8/32"),
+    ]
     assert routes.old(ours + others, {4}, "9.9.9.9") == ours
 
 

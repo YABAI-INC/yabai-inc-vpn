@@ -4,6 +4,7 @@ The guest's packets end here. Each of its connections is made anew by this progr
 browser would make it, so nothing about the computer's network has to change and no administrator
 rights are needed. It also means that one place decides where guests may go; see ``may_reach``.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -34,8 +35,12 @@ def may_reach(target: bytes, kind: int, port: int, own: frozenset[bytes] = froze
     """Never the host's home network or the computer itself, and no mail servers, because that
     would be used for spam. ``own`` is the host's public address, which is its router."""
     address = ipaddress.IPv4Address(target)
-    return address.is_global and not address.is_multicast and target not in own \
+    return (
+        address.is_global
+        and not address.is_multicast
+        and target not in own
         and not (kind == 6 and port == _MAIL)
+    )
 
 
 class Pace:
@@ -90,8 +95,9 @@ class _Datagrams(asyncio.DatagramProtocol):
             return
         self.used = time.monotonic()
         guest, port, target, target_port = self.key
-        self.relay.reply(17, target, guest, struct.pack(
-            "!HHHH", target_port, port, 8 + len(data), 0) + data, 6)
+        self.relay.reply(
+            17, target, guest, struct.pack("!HHHH", target_port, port, 8 + len(data), 0) + data, 6
+        )
 
     def error_received(self, error) -> None:
         self.close()
@@ -104,6 +110,7 @@ class _Datagrams(asyncio.DatagramProtocol):
 
 class _Part:
     """A piece that was sent to the guest and is not confirmed yet."""
+
     __slots__ = ("start", "end", "flags", "data", "sent", "tries", "arrived")
 
     def __init__(self, start: int, flags: int, data: bytes):
@@ -149,8 +156,7 @@ class _Call:
         writer = None
         try:
             async with asyncio.timeout(15):
-                reader, writer = await asyncio.open_connection(
-                    str(ipaddress.IPv4Address(target)), port)
+                reader, writer = await asyncio.open_connection(str(ipaddress.IPv4Address(target)), port)
             self.open = True
             self._send(_Part(self.next, _SYN | _ACK, b""))
             self.tasks.append(asyncio.create_task(self._upwards(writer)))
@@ -225,11 +231,29 @@ class _Call:
         elif self.selective and self.early:
             blocks = self._gaps()
             options = bytes([1, 1, 5, 2 + 8 * len(blocks)]) + b"".join(
-                struct.pack("!II", *block) for block in blocks)
+                struct.pack("!II", *block) for block in blocks
+            )
         guest, port, target, target_port = self.key
-        self.relay.reply(6, target, guest, struct.pack(
-            "!HHIIBBHHH", target_port, port, start & _MASK, self.expected,
-            (20 + len(options)) // 4 << 4, flags, window, 0, 0) + options + data, 16)
+        self.relay.reply(
+            6,
+            target,
+            guest,
+            struct.pack(
+                "!HHIIBBHHH",
+                target_port,
+                port,
+                start & _MASK,
+                self.expected,
+                (20 + len(options)) // 4 << 4,
+                flags,
+                window,
+                0,
+                0,
+            )
+            + options
+            + data,
+            16,
+        )
         self._unconfirmed = 0
 
     def _gaps(self) -> list[tuple[int, int]]:
@@ -261,8 +285,8 @@ class _Call:
         most = min(self.speed, self.window)
         away = self.next - self.confirmed
         while self.waiting and away < most:
-            data = bytes(self.waiting[:min(self.size, _MSS)])
-            del self.waiting[:len(data)]
+            data = bytes(self.waiting[: min(self.size, _MSS)])
+            del self.waiting[: len(data)]
             self._send(_Part(self.next, _ACK | _PUSH, data))
             away += len(data)
         if len(self.waiting) < _MOST_WAITING // 4:
@@ -273,7 +297,7 @@ class _Call:
 
     def tick(self, now: float) -> None:
         first = next((part for part in self.parts if not part.arrived), None)
-        if first and now - first.sent > max(0.25, self.trip * 2.5) * 2 ** first.tries:
+        if first and now - first.sent > max(0.25, self.trip * 2.5) * 2**first.tries:
             if first.tries >= _TRIES:
                 self.close(reset=True)
                 return
@@ -323,8 +347,10 @@ class _Call:
                 if not part.tries and not part.arrived:
                     self.trip += (now - part.sent - self.trip) / 8
             if self.confirmed >= self.recover:
-                self.speed = min(4 << 20, self.speed + (
-                    moved if self.speed < self.ceiling else max(1, _MSS * moved // self.speed)))
+                self.speed = min(
+                    4 << 20,
+                    self.speed + (moved if self.speed < self.ceiling else max(1, _MSS * moved // self.speed)),
+                )
         elif not has_data and self.parts:
             self.repeats += 1
         highest = self._note_arrived(options)
@@ -348,8 +374,10 @@ class _Call:
             if kind != 5:
                 continue
             for at in range(0, len(value) - 7, 8):
-                low, high = (self.confirmed + (number - self.confirmed & _MASK)
-                             for number in struct.unpack("!II", value[at:at + 8]))
+                low, high = (
+                    self.confirmed + (number - self.confirmed & _MASK)
+                    for number in struct.unpack("!II", value[at : at + 8])
+                )
                 if not low < high <= self.next:
                     continue
                 highest = max(highest, high)
@@ -411,14 +439,14 @@ def _each_option(options: bytes):
         size = options[at + 1] if at + 1 < len(options) else 0
         if size < 2:
             return
-        yield options[at], options[at + 2:at + size]
+        yield options[at], options[at + 2 : at + size]
         at += size
 
 
 def _options(segment: bytes) -> tuple[int, int, bool]:
     """Largest segment, window scale (-1 for none) and selective acknowledgement of a guest."""
     size, shift, selective = 536, -1, False
-    for kind, value in _each_option(segment[20:(segment[12] >> 4) * 4]):
+    for kind, value in _each_option(segment[20 : (segment[12] >> 4) * 4]):
         if kind == 2 and len(value) == 2:
             size = max(200, int.from_bytes(value, "big"))
         elif kind == 3 and len(value) == 1:
@@ -431,8 +459,7 @@ def _options(segment: bytes) -> tuple[int, int, bool]:
 class Relay:
     """Everything one guest does. ``send`` takes a whole IP packet for the guest."""
 
-    def __init__(self, send: Callable[[bytes], None], pace: Pace,
-                 allowed: Callable[[bytes, int, int], bool]):
+    def __init__(self, send: Callable[[bytes], None], pace: Pace, allowed: Callable[[bytes, int, int], bool]):
         self._send, self.pace, self._allowed = send, pace, allowed
         self.datagrams: dict[tuple, _Datagrams] = {}
         self.calls: dict[tuple, _Call] = {}
@@ -443,8 +470,9 @@ class Relay:
         if len(packet) < 28 or packet[0] >> 4 != 4:
             return
         start, end = (packet[0] & 15) * 4, int.from_bytes(packet[2:4], "big")
-        if start < 20 or not start + 8 <= end <= len(packet) \
-                or int.from_bytes(packet[6:8], "big") & 0x3FFF:  # A fragment.
+        if (
+            start < 20 or not start + 8 <= end <= len(packet) or int.from_bytes(packet[6:8], "big") & 0x3FFF
+        ):  # A fragment.
             return
         kind, segment = packet[9], packet[start:end]
         port, target_port = struct.unpack("!HH", segment[:4])
@@ -471,7 +499,8 @@ class Relay:
     async def _open(self, flow: _Datagrams) -> None:
         try:
             await asyncio.get_running_loop().create_datagram_endpoint(
-                lambda: flow, remote_addr=(str(ipaddress.IPv4Address(flow.key[2])), flow.key[3]))
+                lambda: flow, remote_addr=(str(ipaddress.IPv4Address(flow.key[2])), flow.key[3])
+            )
         except OSError:
             flow.close()
             return
@@ -482,23 +511,44 @@ class Relay:
         call = self.calls.get(key)
         if call:
             call.receive(segment)
-        elif segment[13] & (_SYN | _ACK | _RST) == _SYN and len(self.calls) < _MOST_TCP \
-                and self._allowed(key[2], 6, key[3]):
+        elif (
+            segment[13] & (_SYN | _ACK | _RST) == _SYN
+            and len(self.calls) < _MOST_TCP
+            and self._allowed(key[2], 6, key[3])
+        ):
             self.calls[key] = _Call(self, key, segment)
         elif not segment[13] & _RST:  # So that the guest's program need not wait for nothing.
             guest, port, target, target_port = key
             after = int.from_bytes(segment[4:8], "big") + 1 & _MASK
-            self.reply(6, target, guest, struct.pack(
-                "!HHIIBBHHH", target_port, port, int.from_bytes(segment[8:12], "big"), after,
-                5 << 4, _RST | _ACK, 0, 0, 0), 16)
+            self.reply(
+                6,
+                target,
+                guest,
+                struct.pack(
+                    "!HHIIBBHHH",
+                    target_port,
+                    port,
+                    int.from_bytes(segment[8:12], "big"),
+                    after,
+                    5 << 4,
+                    _RST | _ACK,
+                    0,
+                    0,
+                    0,
+                ),
+                16,
+            )
 
     def reply(self, kind: int, source: bytes, guest: bytes, segment: bytes, at: int) -> None:
         """``at`` is where the checksum belongs."""
         pseudo = source + guest + struct.pack("!BBH", 0, kind, len(segment))
         check = checksum(pseudo + segment) or (0xFFFF if kind == 17 else 0)
-        segment = segment[:at] + struct.pack("!H", check) + segment[at + 2:]
-        header = struct.pack("!BBHHHBBH", 0x45, 0, 20 + len(segment), random.getrandbits(16),
-                             0x4000, 64, kind, 0) + source + guest
+        segment = segment[:at] + struct.pack("!H", check) + segment[at + 2 :]
+        header = (
+            struct.pack("!BBHHHBBH", 0x45, 0, 20 + len(segment), random.getrandbits(16), 0x4000, 64, kind, 0)
+            + source
+            + guest
+        )
         self._send(header[:10] + struct.pack("!H", checksum(header)) + header[12:] + segment)
 
     def tick(self, now: float) -> None:

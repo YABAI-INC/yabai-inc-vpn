@@ -3,6 +3,7 @@
 The user is told, and can open a filled-in report on the app's GitHub page. They see all of
 it there before anything is sent. Addresses, names and logins are taken out first.
 """
+
 from __future__ import annotations
 
 import logging
@@ -24,16 +25,22 @@ _LONGEST = 5000  # GitHub refuses addresses of more than about 8,000 characters.
 
 _HIDDEN = (
     (re.compile(r"-----BEGIN .*?(?:-----END [^-]*-----|$)", re.S), "(key)"),
-    (re.compile(r"(?i)\b(pass\w*|user\w*|login|token|secret|key|psk)\b(\s*[=:]\s*|\s+)"
-                r"(\"[^\"]*\"|'[^']*'|\S+)"), r"\1\2(hidden)"),
+    (
+        re.compile(
+            r"(?i)\b(pass\w*|user\w*|login|token|secret|key|psk)\b(\s*[=:]\s*|\s+)"
+            r"(\"[^\"]*\"|'[^']*'|\S+)"
+        ),
+        r"\1\2(hidden)",
+    ),
     (re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+"), "(e-mail)"),
     (re.compile(r"(?i)\b(https?://)[^\s\"'<>]+"), r"\1(address)"),
     (re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b"), "(address)"),
-    (re.compile(r"(?i)(?<![\w:])(?=[0-9a-f:]*[0-9a-f]:[0-9a-f:]*:)[0-9a-f:]{6,39}(?![\w:])"),
-     "(address)"),
+    (re.compile(r"(?i)(?<![\w:])(?=[0-9a-f:]*[0-9a-f]:[0-9a-f:]*:)[0-9a-f:]{6,39}(?![\w:])"), "(address)"),
     (re.compile(r"(?i)([a-z]:\\+users\\+|/home/|/Users/)[^\\/\"'\n]+"), r"\1(name)"),
-    (re.compile(r"\b(?:[a-z0-9-]+\.)+(?:net|com|org|jp|kr|io|info|xyz|ru|de|fr|uk|me|tv|co)\b",
-                re.I), "(site)"),
+    (
+        re.compile(r"\b(?:[a-z0-9-]+\.)+(?:net|com|org|jp|kr|io|info|xyz|ru|de|fr|uk|me|tv|co)\b", re.I),
+        "(site)",
+    ),
     (re.compile(r"\b[A-Za-z0-9+/]{40,}={0,2}"), "(data)"),
 )
 _TIME = re.compile(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(,\d+)?")
@@ -60,9 +67,10 @@ def report_url(what: str = "", lines: list[str] = ()) -> str:
     """The page for a new report, filled in with the error and the end of the log."""
     what = clean(what).strip()
     title = what.splitlines()[-1][:100] if what else ""
-    parts = ["**What did you do, and what happened?**\n\n\n",
-             f"Version {__version__}, {platform.system()} {platform.release()} "
-             f"({platform.version()})"]
+    parts = [
+        "**What did you do, and what happened?**\n\n\n",
+        f"Version {__version__}, {platform.system()} {platform.release()} ({platform.version()})",
+    ]
     if what:
         parts.append(f"```\n{what[-2500:]}\n```")
     body = "\n\n".join(parts)

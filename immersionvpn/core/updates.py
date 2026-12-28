@@ -4,6 +4,7 @@ A file is only ever run if its SHA-256 matches the one GitHub lists for it. The
 installer then replaces the app and starts it again; the portable version
 replaces its own program file.
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -58,8 +59,13 @@ class Release:
     def file_for(self, portable: bool) -> Asset | None:
         """The file that replaces this kind of copy, if the release has it."""
         wanted = release_file(
-            f"linux-{system.machine()}-portable.tar.gz" if not system.WINDOWS else
-            "windows-portable.exe" if portable else "windows-setup.exe", self.version)
+            f"linux-{system.machine()}-portable.tar.gz"
+            if not system.WINDOWS
+            else "windows-portable.exe"
+            if portable
+            else "windows-setup.exe",
+            self.version,
+        )
         return next((a for a in self.assets if a.name.lower() == wanted.lower()), None)
 
 
@@ -99,8 +105,7 @@ def newer(body: bytes, current: str = __version__) -> Release | None:
 
 def check() -> Release | None:
     try:
-        page = web.get(URL, {"Accept": "application/vnd.github+json"}, timeout=10,
-                       limit=1_000_000)
+        page = web.get(URL, {"Accept": "application/vnd.github+json"}, timeout=10, limit=1_000_000)
     except web.WebError:
         return None
     return newer(page.body) if page.status == 200 else None
@@ -113,12 +118,12 @@ def is_portable() -> bool:
 def can_install() -> bool:
     """Only the built app replaces itself; a copy run from the source code does not. On Linux
     a package belongs to the system, and the app for Mac is replaced by hand."""
-    return bool(getattr(sys, "frozen", False)) and (
-        system.WINDOWS or not system.MAC and is_portable())
+    return bool(getattr(sys, "frozen", False)) and (system.WINDOWS or not system.MAC and is_portable())
 
 
 def download(asset: Asset, progress: Callable[[int], None] = lambda done: None) -> bytes:
     """The file, checked against its SHA-256. Raises UpdateError."""
+
     def read(body: bytearray) -> bool:
         progress(len(body))
         return False
@@ -144,8 +149,15 @@ def _locked_file(path: Path, data: bytes):
     path.write_bytes(data)
     create = ctypes.windll.kernel32.CreateFileW
     create.restype = wintypes.HANDLE
-    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
-                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    create.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
     generic_read, share_read, open_existing = 0x80000000, 0x1, 3
     handle = create(str(path), generic_read, share_read, None, open_existing, 0x80, None)
     if handle in (None, wintypes.HANDLE(-1).value):

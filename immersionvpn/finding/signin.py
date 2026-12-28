@@ -6,6 +6,7 @@ in, the app takes over the window's session, which is what a browser would keep,
 Chrome, Edge and Brave can be asked what their own window holds. That is only possible for a
 window started for it, with an empty profile: the user's usual browser is never touched.
 """
+
 from __future__ import annotations
 
 import base64
@@ -43,7 +44,8 @@ class _Talk:
         self._socket.sendall(
             f"GET {parts.path} HTTP/1.1\r\nHost: {parts.netloc}\r\nUpgrade: websocket\r\n"
             f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
-            "Sec-WebSocket-Version: 13\r\n\r\n".encode())
+            "Sec-WebSocket-Version: 13\r\n\r\n".encode()
+        )
         self._file = self._socket.makefile("rb")
         if b" 101 " not in self._file.readline():
             raise OSError("the browser did not answer")
@@ -74,12 +76,10 @@ class _Talk:
 
     def ask(self, method: str, **parameters) -> dict:
         self._number += 1
-        data = json.dumps(
-            {"id": self._number, "method": method, "params": parameters}).encode()
+        data = json.dumps({"id": self._number, "method": method, "params": parameters}).encode()
         size, mask = len(data), os.urandom(4)
         head = bytes([129, 128 | size]) if size < 126 else b"\x81\xfe" + struct.pack("!H", size)
-        self._socket.sendall(
-            head + mask + bytes(byte ^ mask[n % 4] for n, byte in enumerate(data)))
+        self._socket.sendall(head + mask + bytes(byte ^ mask[n % 4] for n, byte in enumerate(data)))
         while True:
             answer = json.loads(self._receive())
             if answer.get("id") == self._number:
@@ -100,13 +100,23 @@ def _address(profile: Path) -> str:
 
 
 def command(program: str, profile: Path, page: str) -> list[str]:
-    return [program, f"--user-data-dir={profile}", "--remote-debugging-port=0", "--no-first-run",
-            "--no-default-browser-check", "--disable-sync", "--disable-background-networking",
-            "--disable-extensions", "--window-size=520,760", f"--app={page}"]
+    return [
+        program,
+        f"--user-data-dir={profile}",
+        "--remote-debugging-port=0",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-sync",
+        "--disable-background-networking",
+        "--disable-extensions",
+        "--window-size=520,760",
+        f"--app={page}",
+    ]
 
 
-def sign_in(page: str, inside: tuple[str, ...], kept: tuple[str, ...], folder: Path,
-            cancel: threading.Event) -> dict[str, str]:
+def sign_in(
+    page: str, inside: tuple[str, ...], kept: tuple[str, ...], folder: Path, cancel: threading.Event
+) -> dict[str, str]:
     """Show ``page`` until the user has reached one of the pages ``inside``, which only members
     can see. Visitors get the same cookies, so those alone say nothing. Returns the cookies that
     are to be ``kept``, or nothing if cancelled."""
@@ -128,11 +138,16 @@ def sign_in(page: str, inside: tuple[str, ...], kept: tuple[str, ...], folder: P
                 continue
             try:
                 talk = talk or _Talk(address)
-                found = {item["name"]: item["value"]
-                         for item in talk.ask("Storage.getCookies").get("cookies", ())
-                         if ("." + host).endswith("." + item["domain"].lstrip("."))}
-                pages = [item.get("url", "") for item in talk.ask("Target.getTargets").get("targetInfos", ())
-                         if item.get("type") == "page"]
+                found = {
+                    item["name"]: item["value"]
+                    for item in talk.ask("Storage.getCookies").get("cookies", ())
+                    if ("." + host).endswith("." + item["domain"].lstrip("."))
+                }
+                pages = [
+                    item.get("url", "")
+                    for item in talk.ask("Target.getTargets").get("targetInfos", ())
+                    if item.get("type") == "page"
+                ]
             except (OSError, ValueError, KeyError) as error:
                 # A busy browser may take its time. One that has gone refuses to be called again.
                 log.info("The sign-in window did not answer: %r", error)
@@ -142,8 +157,9 @@ def sign_in(page: str, inside: tuple[str, ...], kept: tuple[str, ...], folder: P
                 elif isinstance(error, ConnectionRefusedError):
                     raise SignInError(CLOSED) from error
                 continue
-            if any(address.startswith(tuple(f"https://{host}{path}" for path in inside))
-                   for address in pages) and all(found.get(name) for name in kept):
+            if any(
+                address.startswith(tuple(f"https://{host}{path}" for path in inside)) for address in pages
+            ) and all(found.get(name) for name in kept):
                 return {name: found[name] for name in kept}
             if not pages:  # On a Mac, a browser goes on without a window.
                 raise SignInError(CLOSED)

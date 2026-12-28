@@ -22,22 +22,38 @@ def test_unusable_feed_is_reported(text):
 
 
 def test_dangerous_options_never_reach_openvpn():
-    extra = "\r\n".join([
-        "script-security 3", "up C:/evil.exe", "plugin evil.dll", "route-up evil",
-        "management 0.0.0.0 1", "log C:/Windows/x", "config other.ovpn", "setenv A B",
-    ])
+    extra = "\r\n".join(
+        [
+            "script-security 3",
+            "up C:/evil.exe",
+            "plugin evil.dll",
+            "route-up evil",
+            "management 0.0.0.0 1",
+            "log C:/Windows/x",
+            "config other.ovpn",
+            "setenv A B",
+        ]
+    )
     built = build_config(parse_config(profile(extra=extra)))
     assert "evil" not in built and "other.ovpn" not in built and "setenv" not in built
     assert "0.0.0.0" not in built and "Windows/x" not in built
     assert built.count("script-security") == 1 and "script-security 1" in built
 
 
-@pytest.mark.parametrize("changes", [
-    {"remote": "198.51.100.1 0"}, {"remote": "198.51.100.1 99999"}, {"remote": "host"},
-    {"remote": "-evil 443"}, {"remote": "a;b 443"}, {"proto": "carrier-pigeon"},
-    {"ca": "up evil.exe"}, {"ca": ""},
-    {"ca": "-----BEGIN CERTIFICATE-----\r\nQUJD\r\nup evil.exe\r\n-----END CERTIFICATE-----"},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"remote": "198.51.100.1 0"},
+        {"remote": "198.51.100.1 99999"},
+        {"remote": "host"},
+        {"remote": "-evil 443"},
+        {"remote": "a;b 443"},
+        {"proto": "carrier-pigeon"},
+        {"ca": "up evil.exe"},
+        {"ca": ""},
+        {"ca": "-----BEGIN CERTIFICATE-----\r\nQUJD\r\nup evil.exe\r\n-----END CERTIFICATE-----"},
+    ],
+)
 def test_invalid_profiles_are_rejected(changes):
     with pytest.raises(ConfigError):
         parse_config(profile(**changes))

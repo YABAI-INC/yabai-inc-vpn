@@ -1,4 +1,5 @@
 """The app controlled from a terminal: what is typed at one end, and what the window does."""
+
 import dataclasses
 import json
 import os
@@ -36,14 +37,17 @@ def typed(win, tmp_path, monkeypatch, capsys):
 
     def run(line, meanwhile=lambda: None):
         ended = []
-        thread = threading.Thread(target=lambda: ended.append(terminal.main(
-            line.split() if isinstance(line, str) else line)), daemon=True)
+        thread = threading.Thread(
+            target=lambda: ended.append(terminal.main(line.split() if isinstance(line, str) else line)),
+            daemon=True,
+        )
         capsys.readouterr()
         thread.start()
 
         def done():
             meanwhile()
             return ended
+
         until(done)
         said = capsys.readouterr()
         return ended[0], said.out.strip(), said.err.strip()
@@ -68,6 +72,7 @@ def let_in():
 
 # -- nothing is forgotten -----------------------------------------------------
 
+
 def test_every_command_exists_at_both_ends():
     known = set(next(a for a in terminal.build_parser()._actions if a.dest == "command").choices)
     ours = {name[3:] for name in dir(Commands) if name.startswith("do_")}
@@ -77,18 +82,38 @@ def test_every_command_exists_at_both_ends():
 
 def test_every_setting_can_be_reached():
     elsewhere = {
-        "country": "country", "services": "services", "extra_services": "services",
-        "removed_services": "services", "sources": "sources", "split_mode": "apps",
-        "split_apps": "apps", "sync_folder": "sync", "favourites": "favourites", "hidden": "hidden",
-        "hidden_columns": "columns", "filters": "filter", "advanced": "window",
-        "last_server": "connect", "skipped_program": "install", "host_accepted": "host"}
-    remembered = {"notice_accepted", "tray_explained", "changed", "column_widths", "side_width", "format"}  # Not the user's choices.
+        "country": "country",
+        "services": "services",
+        "extra_services": "services",
+        "removed_services": "services",
+        "sources": "sources",
+        "split_mode": "apps",
+        "split_apps": "apps",
+        "sync_folder": "sync",
+        "favourites": "favourites",
+        "hidden": "hidden",
+        "hidden_columns": "columns",
+        "filters": "filter",
+        "advanced": "window",
+        "last_server": "connect",
+        "skipped_program": "install",
+        "host_accepted": "host",
+    }
+    remembered = {
+        "notice_accepted",
+        "tray_explained",
+        "changed",
+        "column_widths",
+        "side_width",
+        "format",
+    }  # Not the user's choices.
     names = {each.name for each in dataclasses.fields(Settings)}
     assert names == set(words.SETTINGS) | set(elsewhere) | remembered
     assert all(hasattr(Commands, f"do_{name}") for name in elsewhere.values())
 
 
 # -- connecting ---------------------------------------------------------------
+
 
 def test_connecting_and_disconnecting(win, typed):
     code, out, err = typed("connect japan", meanwhile=let_in)
@@ -113,6 +138,7 @@ def test_a_connection_that_fails_says_why(win, typed):
         for process in FakeProcess.made:
             if process.started and win.process:
                 process.on_state(engine.FAILED, engine.REFUSED)
+
     code, out, err = typed("connect vpn1", meanwhile=refuse)
     assert code == 1 and engine.REFUSED in err and not out
 
@@ -125,17 +151,30 @@ def test_ctrl_c_gives_up_connecting(win, tmp_path, typed):
     until(lambda: not win.process and not win.commands._talks)
 
 
-@pytest.mark.parametrize("line, why", [
-    ("connect atlantis", "neither a country nor a listed server"),
-    ("connect DE", "No servers in Germany"), ("connect --last", "not listed any more"),
-    ("connect JP --last", "Choose one"), ("check", "Not connected"),
-    ("test", "choose a country first"), ("server nobody", "No listed server"),
-    ("favourites add nobody", "No listed server"), ("profiles remove nobody", "no profile"),
-    ("sources on moon", "no source"), ("settings set kill_switch perhaps", "neither on nor off"),
-    ("settings set test_seconds 99", "from 4 to 30"), ("settings set dns x", "8.8.8.8"),
-    ("settings set moon 1", "no setting"), ("settings moon", "no setting"),
-    ("settings save", "not understood"), ("columns hide name", "always stays"),
-    ("filter colour=red", "not a filter"), ("open tving2", "no service")])
+@pytest.mark.parametrize(
+    "line, why",
+    [
+        ("connect atlantis", "neither a country nor a listed server"),
+        ("connect DE", "No servers in Germany"),
+        ("connect --last", "not listed any more"),
+        ("connect JP --last", "Choose one"),
+        ("check", "Not connected"),
+        ("test", "choose a country first"),
+        ("server nobody", "No listed server"),
+        ("favourites add nobody", "No listed server"),
+        ("profiles remove nobody", "no profile"),
+        ("sources on moon", "no source"),
+        ("settings set kill_switch perhaps", "neither on nor off"),
+        ("settings set test_seconds 99", "from 4 to 30"),
+        ("settings set dns x", "8.8.8.8"),
+        ("settings set moon 1", "no setting"),
+        ("settings moon", "no setting"),
+        ("settings save", "not understood"),
+        ("columns hide name", "always stays"),
+        ("filter colour=red", "not a filter"),
+        ("open tving2", "no service"),
+    ],
+)
 def test_mistakes_are_explained(win, typed, line, why):
     before = dataclasses.asdict(win.storage.settings)
     code, out, err = typed(line)
@@ -150,6 +189,7 @@ def test_a_missing_openvpn_opens_no_dialog(win, typed, monkeypatch):
 
 
 # -- servers ------------------------------------------------------------------
+
 
 def test_testing_and_listing(win, typed):
     code, out, _ = typed("test JP")
@@ -200,6 +240,7 @@ def test_filters_and_columns_change_the_window(win, typed):
 
 
 # -- choices ------------------------------------------------------------------
+
 
 def test_settings_are_shown_changed_and_reset(win, typed):
     assert typed("settings kill_switch")[:2] == (0, "off")
@@ -287,6 +328,7 @@ def test_choosing_apps(win, typed, monkeypatch):
 
 # -- the app itself -----------------------------------------------------------
 
+
 def test_the_log_and_the_window(win, typed):
     win.log_lines.extend(["one", "two\x1b[31m"])
     assert typed("log -n 1")[1] == "two[31m"  # Nothing in it controls the terminal.
@@ -350,6 +392,7 @@ def test_commands_wait_for_the_first_notice(win, typed, monkeypatch):
 
 # -- the line between them ----------------------------------------------------
 
+
 def test_only_those_with_the_key_are_heard(win, tmp_path, typed):
     place = json.loads((tmp_path / terminal.PLACE).read_text())
     outcome = []
@@ -359,6 +402,7 @@ def test_only_those_with_the_key_are_heard(win, tmp_path, typed):
             Client(place["address"], authkey=b"guess")
         except Exception as error:
             outcome.append(type(error).__name__)
+
     threading.Thread(target=knock, daemon=True).start()
     until(lambda: outcome)
     assert outcome == ["AuthenticationError"] and not win.commands._talks
@@ -411,18 +455,34 @@ def test_the_small_program_finds_the_app_beside_it(tmp_path, monkeypatch):
 
 # -- understanding ------------------------------------------------------------
 
+
 def test_countries_are_understood(monkeypatch):
     monkeypatch.setattr(i18n, "_language", "de")
-    for text, code in {"jp": "JP", "Japan": "JP", "uk": "GB", "united states": "US", "korea": "KR",
-                       "Vereinigtes Königreich": "GB", "atlantis": "", "": "", "united": ""}.items():
+    for text, code in {
+        "jp": "JP",
+        "Japan": "JP",
+        "uk": "GB",
+        "united states": "US",
+        "korea": "KR",
+        "Vereinigtes Königreich": "GB",
+        "atlantis": "",
+        "": "",
+        "united": "",
+    }.items():
         assert country_of(text) == code, text
 
 
 def test_filters_are_understood():
-    new, search = changed_filters(Filters(min_speed=5), "old", [
-        "min_speed=", "services=netflix", "favourites=on", "protocol=TCP"])
+    new, search = changed_filters(
+        Filters(min_speed=5), "old", ["min_speed=", "services=netflix", "favourites=on", "protocol=TCP"]
+    )
     assert (new.min_speed, new.services, new.favourites, new.protocol, search) == (
-        0, ["netflix"], True, "tcp", "old")
+        0,
+        ["netflix"],
+        True,
+        "tcp",
+        "old",
+    )
     for wrong in ("min_record=101", "protocol=ftp", "statuses=tired", "countries=JP,moon", "x"):
         with pytest.raises(Refused):
             changed_filters(Filters(), "", [wrong])

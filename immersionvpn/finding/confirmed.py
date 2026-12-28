@@ -13,6 +13,7 @@ Which servers are refused differs even between the profiles of one account. With
 the user chooses several, and a server is good if it works with one of them. What was seen is
 therefore kept for each profile. Only the main one, which is asked first, tells the shared list.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -54,6 +55,7 @@ class Check:
 @dataclass
 class Account:
     """A session with a service. Kept encrypted; the password is never known to the app."""
+
     cookies: dict[str, str] = field(default_factory=dict)  # Of the main profile.
     profile: str = ""  # Its name, to show it.
     strict: float = 0  # When it was last refused where visitors are not.
@@ -69,8 +71,11 @@ class Account:
 
     def asked(self) -> list[str]:
         """The profiles that count, the main one first."""
-        others = [number for number in self.chosen
-                  if number != self.number and number in self.sessions] if self.cycling else []
+        others = (
+            [number for number in self.chosen if number != self.number and number in self.sessions]
+            if self.cycling
+            else []
+        )
         return [self.number, *others]
 
     def name(self, number: str) -> str:
@@ -79,16 +84,22 @@ class Account:
 
 def _account(data: dict) -> Account:
     """From what was saved, perhaps by a version that knew only one profile."""
+
     def texts(found: object) -> dict[str, str]:
         return {str(k): str(v) for k, v in found.items()} if isinstance(found, dict) else {}
 
     cookies, sessions, chosen = texts(data["cookies"]), data.get("sessions"), data.get("chosen")
     return Account(
-        cookies, str(data.get("profile", "")), float(data.get("strict") or 0),
-        bool(data.get("ended")), str(data.get("number") or netflix.profile_of(cookies)),
-        texts(data.get("profiles")), bool(data.get("cycling")),
+        cookies,
+        str(data.get("profile", "")),
+        float(data.get("strict") or 0),
+        bool(data.get("ended")),
+        str(data.get("number") or netflix.profile_of(cookies)),
+        texts(data.get("profiles")),
+        bool(data.get("cycling")),
         [str(number) for number in chosen] if isinstance(chosen, list) else [],
-        {str(k): texts(v) for k, v in sessions.items()} if isinstance(sessions, dict) else {})
+        {str(k): texts(v) for k, v in sessions.items()} if isinstance(sessions, dict) else {},
+    )
 
 
 def _list_url() -> str:
@@ -131,25 +142,34 @@ class Confirmed:
         account = self.accounts.get(service)
         return account.asked() if account else [""]
 
-    def signed_in(self, service: str, cookies: dict[str, str], profile: str,
-                  profiles: dict[str, str] | None = None) -> None:
+    def signed_in(
+        self, service: str, cookies: dict[str, str], profile: str, profiles: dict[str, str] | None = None
+    ) -> None:
         self.accounts[service] = Account(
-            cookies, profile, number=netflix.profile_of(cookies), profiles=profiles or {})
+            cookies, profile, number=netflix.profile_of(cookies), profiles=profiles or {}
+        )
         # It may be another account.
         self.own = {key: check for key, check in self.own.items() if key[0] != service}
         self.save()
 
-    def use_profiles(self, service: str, chosen: list[str], cycling: bool,
-                     sessions: dict[str, dict[str, str]]) -> None:
+    def use_profiles(
+        self, service: str, chosen: list[str], cycling: bool, sessions: dict[str, dict[str, str]]
+    ) -> None:
         """Watch with the ``chosen`` profiles, or without ``cycling`` with the first of them.
         ``sessions`` has the cookies of all of them. The main profile stays if it is there."""
         before = self.accounts[service]
         main = before.number if cycling and before.number in chosen else chosen[0]
         known = {**before.sessions, before.number: before.cookies, **sessions}
         self.accounts[service] = replace(
-            before, cookies=known.pop(main), number=main, profile=before.name(main),
-            strict=before.strict if main == before.number else 0, cycling=cycling,
-            chosen=list(chosen) if cycling else before.chosen, sessions=known)
+            before,
+            cookies=known.pop(main),
+            number=main,
+            profile=before.name(main),
+            strict=before.strict if main == before.number else 0,
+            cycling=cycling,
+            chosen=list(chosen) if cycling else before.chosen,
+            sessions=known,
+        )
         self.save()
 
     def sign_out(self, service: str) -> None:
@@ -180,10 +200,8 @@ class Confirmed:
 
     def _each(self, service: str, address: str) -> dict[str, bool | None]:
         """What each profile that counts saw there."""
-        checks = {number: self.own.get((service, address, number))
-                  for number in self._profiles(service)}
-        return {number: check.works if check and check.counts else None
-                for number, check in checks.items()}
+        checks = {number: self.own.get((service, address, number)) for number in self._profiles(service)}
+        return {number: check.works if check and check.counts else None for number, check in checks.items()}
 
     def own_sees(self, service: str, address: str) -> bool | None:
         """Whether one of the profiles works. None: not known for all."""
@@ -210,22 +228,25 @@ class Confirmed:
         if not account or not account.cycling or not address:
             return []
         seen = self._each(service, address)
-        return [(account.name(number), works) for number, works in seen.items()] \
-            if any(works is not None for works in seen.values()) else []
+        return (
+            [(account.name(number), works) for number, works in seen.items()]
+            if any(works is not None for works in seen.values())
+            else []
+        )
 
     def apply(self, service: str, address: str, status: str) -> str:
         """What a test without an account found, corrected by what is known. That test has the
         last word when it says no: whatever is refused to everybody is refused to members."""
         if address and status == netflix.ORIGINALS and self.look(service, address):
             self.shared.pop((service, address), None)
-            self.own = {key: check for key, check in list(self.own.items())
-                        if key[:2] != (service, address)}
+            self.own = {key: check for key, check in list(self.own.items()) if key[:2] != (service, address)}
             self._found[service, address] = False  # Whoever counted on it should hear of this.
         known = self.look(service, address) if address and status == netflix.FULL else None
         return status if known is None else netflix.CONFIRMED if known else netflix.ORIGINALS
 
-    def over_connection(self, service: str, address: str, status: str,
-                        still_there: Callable[[], bool]) -> str:
+    def over_connection(
+        self, service: str, address: str, status: str, still_there: Callable[[], bool]
+    ) -> str:
         """The same as ``apply``. If the user wants that, the account is asked over the current
         connection, which may have ended meanwhile, so ``still_there`` says whether the answer is
         about it. All profiles that count are asked, to show which of them work here."""
@@ -261,8 +282,9 @@ class Confirmed:
     def left_today(self, service: str, at_once: int) -> int:
         """How many more servers may be checked with the account, so that somebody who tests all
         day does not stand out."""
-        done = {key[1] for key, check in list(self.own.items())
-                if key[0] == service and younger(check.time, DAY)}
+        done = {
+            key[1] for key, check in list(self.own.items()) if key[0] == service and younger(check.time, DAY)
+        }
         return max(0, TESTS_A_DAY * at_once - len(done))
 
     def finish(self) -> None:
@@ -273,9 +295,13 @@ class Confirmed:
             self._share(found)
 
     def save(self) -> None:
-        self._storage.save_checks([
-            [service, address, check.works, check.time, number]
-            for (service, address, number), check in list(self.own.items()) if check.counts])
+        self._storage.save_checks(
+            [
+                [service, address, check.works, check.time, number]
+                for (service, address, number), check in list(self.own.items())
+                if check.counts
+            ]
+        )
         self._storage.save_accounts({name: asdict(item) for name, item in self.accounts.items()})
 
     # -- the shared list --------------------------------------------------------------------
@@ -304,16 +330,23 @@ class Confirmed:
 
     def _share(self, found: dict[tuple[str, str], bool]) -> None:
         """Tell the list. It gets addresses of servers and nothing about the user."""
-        sent = [{"service": service, "ip": address, "works": works}
-                for (service, address), works in found.items()
-                if not works or service in self.accounts
-                and younger(self.accounts[service].strict, STRICT_FOR)]
+        sent = [
+            {"service": service, "ip": address, "works": works}
+            for (service, address), works in found.items()
+            if not works or service in self.accounts and younger(self.accounts[service].strict, STRICT_FOR)
+        ]
         if not sent or not _list_url() or not self._storage.settings.share_checks:
             return
         try:
-            page = web.get(_list_url() + "/v1/checks", {"Content-Type": "application/json"},
-                           data=json.dumps({"checks": sent}).encode(), method="POST",
-                           timeout=8, follow=False, limit=10_000)
+            page = web.get(
+                _list_url() + "/v1/checks",
+                {"Content-Type": "application/json"},
+                data=json.dumps({"checks": sent}).encode(),
+                method="POST",
+                timeout=8,
+                follow=False,
+                limit=10_000,
+            )
             log.info("Shared %d confirmed servers: %s", len(sent), page.status)
         except web.WebError as error:
             log.info("The list of confirmed servers: %s", error)

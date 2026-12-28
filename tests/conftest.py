@@ -25,11 +25,9 @@ def profile(remote="198.51.100.1 443", proto="tcp", extra="", ca=PEM.format("CER
     )
 
 
-def row(name="vpn1", ip="198.51.100.1", country="Japan", code="JP", ping="10",
-        speed="50000000", config=None):
+def row(name="vpn1", ip="198.51.100.1", country="Japan", code="JP", ping="10", speed="50000000", config=None):
     encoded = base64.b64encode((config or profile(f"{ip} 443")).encode()).decode()
-    return (f"{name},{ip},100,{ping},{speed},{country},{code},5,7200000,9,9,2weeks,"
-            f"{name} owner,,{encoded}")
+    return f"{name},{ip},100,{ping},{speed},{country},{code},5,7200000,9,9,2weeks,{name} owner,,{encoded}"
 
 
 def feed(*rows):
@@ -38,12 +36,14 @@ def feed(*rows):
 
 @pytest.fixture
 def servers():
-    return parse_feed(feed(
-        row("vpn1", "198.51.100.1"),
-        row("vpn2", "198.51.100.2", "Korea Republic of", "KR"),
-        row("vpn3", "198.51.100.3", speed="90000000"),
-        row("vpn4", "198.51.100.4", speed="1000000"),
-    ))
+    return parse_feed(
+        feed(
+            row("vpn1", "198.51.100.1"),
+            row("vpn2", "198.51.100.2", "Korea Republic of", "KR"),
+            row("vpn3", "198.51.100.3", speed="90000000"),
+            row("vpn4", "198.51.100.4", speed="1000000"),
+        )
+    )
 
 
 @pytest.fixture(autouse=True)

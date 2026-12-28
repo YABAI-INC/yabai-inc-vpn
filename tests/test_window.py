@@ -19,12 +19,23 @@ from immersionvpn.vpn import engine, programs, tor, wireguard
 from immersionvpn.vpn.config import parse_wireguard
 
 from desk import (  # noqa: F401
-    FakeProcess, GOOD, app, choose, connect, fake, marks, offered, run_test, seen_in, until,
+    FakeProcess,
+    GOOD,
+    app,
+    choose,
+    connect,
+    fake,
+    marks,
+    offered,
+    run_test,
+    seen_in,
+    until,
     win,
 )
 
 
 # -- the simple screen --------------------------------------------------------
+
 
 def test_choosing_a_country_tests_it_and_offers_the_best(win, fake):
     assert fake.calls == [] and not win.simple.message.isVisible()
@@ -40,8 +51,9 @@ def test_choices_cannot_be_clicked_until_they_stop_moving(win, fake):
     fake.gate.clear()
     choose(win, "JP")
     assert win.simple.progress.isVisible() and win.simple.again_button.text() == "Stop"
-    win.storage.add_result(win.servers[0].key, TestResult(
-        time=time.time(), status=OK, ping=9, services=seen_in("JP")))
+    win.storage.add_result(
+        win.servers[0].key, TestResult(time=time.time(), status=OK, ping=9, services=seen_in("JP"))
+    )
     win.refresh()
     assert offered(win) == ["vpn1"] and not win.simple.cards[0].button.isEnabled()
     win.simple.again_button.click()
@@ -111,6 +123,7 @@ MAJOR = [service.key for service in services.MAJOR]
 
 def add_services(win, monkeypatch, *keys, remove=()):
     """Choose in the settings which extra services the main screen offers."""
+
     def use(dialog):
         for key, box in dialog.services.items():
             box.setChecked((key in keys or key in MAJOR) and key not in remove)
@@ -221,8 +234,7 @@ def test_restored_defaults_bring_back_the_main_services(win):
 
 def offered_columns(win):
     table = win.advanced.table
-    return [c.key for n, c in enumerate(COLUMNS) if c.key in services.ALL
-            and not table.isColumnHidden(n)]
+    return [c.key for n, c in enumerate(COLUMNS) if c.key in services.ALL and not table.isColumnHidden(n)]
 
 
 def test_main_services_can_be_removed_and_columns_follow(win, fake, monkeypatch, tmp_path):
@@ -260,8 +272,9 @@ def test_a_new_service_is_ticked_only_where_it_is_offered(win, fake, monkeypatch
 def test_every_service_can_be_taken_off(win, fake, monkeypatch):
     add_services(win, monkeypatch, remove=MAJOR)
     assert win.storage.settings.services == [] and not win.simple.service_boxes
-    assert not any(isinstance(w, QLabel) and w.text() == "Should work with:"
-                   for w in win.simple.findChildren(QLabel))
+    assert not any(
+        isinstance(w, QLabel) and w.text() == "Should work with:" for w in win.simple.findChildren(QLabel)
+    )
     assert offered_columns(win) == []
     win.choose_for_me()  # Still finds a server by speed alone.
     until(lambda: win.process is not None)
@@ -269,8 +282,7 @@ def test_every_service_can_be_taken_off(win, fake, monkeypatch):
 
 def test_a_hidden_service_column_stays_hidden_when_it_comes_back(win, monkeypatch):
     adv = win.advanced
-    adv._show_column(COLUMNS.index(
-        next(c for c in COLUMNS if c.key == "prime")), False)
+    adv._show_column(COLUMNS.index(next(c for c in COLUMNS if c.key == "prime")), False)
     add_services(win, monkeypatch, remove=["prime"])
     assert "prime" in win.storage.settings.hidden_columns
     add_services(win, monkeypatch)
@@ -290,6 +302,7 @@ def test_services_of_other_countries_say_why_they_are_empty(win, monkeypatch, se
 
 
 # -- choose for me ------------------------------------------------------------
+
 
 def test_choosing_for_the_user_uses_known_answers(win):
     run_test(win)
@@ -339,6 +352,7 @@ def test_choosing_for_the_user_tries_the_next_server_then_gives_up(win):
 
 
 # -- the advanced screen ------------------------------------------------------
+
 
 def names(win):
     return [server.hostname for server in win.advanced.model.rows]
@@ -450,8 +464,19 @@ def test_nothing_overlaps_during_a_test(win, fake, language):
     fake.gate.clear()
     adv.test_button.click()
     QTest.qWait(60)
-    shown = [w for w in (adv.progress, adv.count, adv.cancel_button, adv.refresh_button,
-                         adv.test_button, adv.test_selected_button, adv.table) if w.isVisible()]
+    shown = [
+        w
+        for w in (
+            adv.progress,
+            adv.count,
+            adv.cancel_button,
+            adv.refresh_button,
+            adv.test_button,
+            adv.test_selected_button,
+            adv.table,
+        )
+        if w.isVisible()
+    ]
     assert adv.progress in shown and adv.cancel_button in shown and "0" in adv.count.text()
     for number, one in enumerate(shown):
         assert adv.rect().contains(one.geometry())
@@ -527,8 +552,10 @@ def test_csv_cannot_smuggle_formulas(win, adv, servers, tmp_path):
 
 # -- language, theme and settings ---------------------------------------------
 
+
 def pick_language(win, monkeypatch, code):
     """Use the language selector in the settings, as a user would."""
+
     def use(dialog):
         dialog.language.setCurrentIndex(dialog.language.findData(code))
         dialog._save()
@@ -577,7 +604,7 @@ def test_language_switch_while_connected(win, monkeypatch):
 @pytest.mark.parametrize("colors", [theme.LIGHT, theme.DARK])
 def test_text_is_readable_in_both_themes(colors):
     def light(color):
-        values = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        values = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
         r, g, b = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in values)
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
@@ -588,9 +615,14 @@ def test_text_is_readable_in_both_themes(colors):
     for text in (colors.text, colors.muted, colors.good, colors.warn, colors.bad, colors.accent):
         for behind in (colors.window, colors.surface, colors.raised):
             assert contrast(text, behind) >= 4.5, (text, behind)
-    for text, behind in ((colors.on_action, colors.action), (colors.on_action, colors.action_hover),
-                         ("#ffffff", colors.strong), ("#ffffff", colors.strong_hover),
-                         (colors.danger, colors.surface), (colors.text, colors.selection)):
+    for text, behind in (
+        (colors.on_action, colors.action),
+        (colors.on_action, colors.action_hover),
+        ("#ffffff", colors.strong),
+        ("#ffffff", colors.strong_hover),
+        (colors.danger, colors.surface),
+        (colors.text, colors.selection),
+    ):
         assert contrast(text, behind) >= 4.5, (text, behind)
 
 
@@ -606,18 +638,26 @@ def test_settings_dialog(win, monkeypatch):
     dialog._save()
     settings = Storage(win.storage.folder).settings
     assert (settings.parallel_tests, settings.leak_protection, settings.theme, settings.dns) == (
-        20, False, "dark", "9.9.9.9")
+        20,
+        False,
+        "dark",
+        "9.9.9.9",
+    )
     assert "dhcp-option DNS 9.9.9.9\n" in win.config_for(win.servers[0])
     assert "block-ipv6" not in win.config_for(win.servers[0])
 
 
 def test_no_label_reads_html(win):
-    assert all(widget.textFormat() == Qt.TextFormat.PlainText or not widget.text()
-               for widget in win.centralWidget().findChildren(QLabel))
+    assert all(
+        widget.textFormat() == Qt.TextFormat.PlainText or not widget.text()
+        for widget in win.centralWidget().findChildren(QLabel)
+    )
 
 
-WIREGUARD = ("[Interface]\nPrivateKey = {0}\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = {0}\n"
-             "AllowedIPs = 0.0.0.0/0\nEndpoint = 198.51.100.7:51820\n").format("AAAA" * 10 + "AAA=")
+WIREGUARD = (
+    "[Interface]\nPrivateKey = {0}\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = {0}\n"
+    "AllowedIPs = 0.0.0.0/0\nEndpoint = 198.51.100.7:51820\n"
+).format("AAAA" * 10 + "AAA=")
 
 
 def test_importing_and_removing_profiles(win, adv, fake, tmp_path, monkeypatch):
@@ -648,8 +688,7 @@ def test_importing_and_removing_profiles(win, adv, fake, tmp_path, monkeypatch):
 
     adv.source_menu.actions_by_key["own"].trigger()
     assert set(names(win)) == {"Tokyo home", "work"}
-    monkeypatch.setattr(QMessageBox, "question",
-                        lambda *_: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
     win.remove_profiles([own["work"]])
     assert names(win) == ["Tokyo home"] and list(win.storage.profiles) == ["Tokyo home"]
 
@@ -665,17 +704,28 @@ def test_cancelling_the_login_adds_nothing(win, tmp_path, monkeypatch):
 
 def test_sources_are_chosen_in_the_settings(win, monkeypatch, servers):
     asked = []
-    monkeypatch.setattr(sources, "collect", lambda storage, report: (
-        asked.append(list(storage.settings.sources)),
-        report(("vpngate", servers)),
-        "riseup" in storage.settings.sources and report(("riseup", [dataclasses.replace(
-            servers[0], hostname="paris", country_code="FR", source="riseup")]))))
+    monkeypatch.setattr(
+        sources,
+        "collect",
+        lambda storage, report: (
+            asked.append(list(storage.settings.sources)),
+            report(("vpngate", servers)),
+            "riseup" in storage.settings.sources
+            and report(
+                (
+                    "riseup",
+                    [dataclasses.replace(servers[0], hostname="paris", country_code="FR", source="riseup")],
+                )
+            ),
+        ),
+    )
 
     def choose(on):
         def run(dialog):
             dialog.sources["riseup"].setChecked(on)
             dialog._save()
             return 1
+
         monkeypatch.setattr(SettingsDialog, "exec", run)
         win.open_settings()
         until(lambda: not win.loading and win.cancel is None)
@@ -706,10 +756,21 @@ def test_wireguard_is_only_used_if_installed(win, servers, monkeypatch):
     monkeypatch.setattr(programs, "installable", lambda: True)
     monkeypatch.setattr(system, "MAC", False)
     installed = []
-    monkeypatch.setattr(QMessageBox, "exec", lambda box: asked.append(box.text()) or [
-        b for b in box.buttons() if b.text() == "Install it now"][0].click())
-    monkeypatch.setattr(win.rights, "install", lambda name: installed.append(name) or
-                        monkeypatch.setattr(wireguard, "find_wireguard", lambda: "wireguard.exe"))
+    monkeypatch.setattr(
+        QMessageBox,
+        "exec",
+        lambda box: (
+            asked.append(box.text()) or [b for b in box.buttons() if b.text() == "Install it now"][0].click()
+        ),
+    )
+    monkeypatch.setattr(
+        win.rights,
+        "install",
+        lambda name: (
+            installed.append(name)
+            or monkeypatch.setattr(wireguard, "find_wireguard", lambda: "wireguard.exe")
+        ),
+    )
     made = []
 
     class Started(FakeProcess):
@@ -725,6 +786,7 @@ def test_wireguard_is_only_used_if_installed(win, servers, monkeypatch):
 
 
 # -- Tor ----------------------------------------------------------------------
+
 
 class FakeTorWindow:
     made = []
@@ -749,8 +811,9 @@ def tick_tor(win, monkeypatch, answer):
         dialog._save()
         return asked.append(ticked) or True
 
-    monkeypatch.setattr("immersionvpn.ui.settings.confirm_tor",
-                        lambda parent: asked.append("warned") or answer)
+    monkeypatch.setattr(
+        "immersionvpn.ui.settings.confirm_tor", lambda parent: asked.append("warned") or answer
+    )
     monkeypatch.setattr(window.SettingsDialog, "exec", use)
     monkeypatch.setattr(win, "load_servers", lambda: None)
     win.open_settings()
@@ -787,13 +850,17 @@ def test_tor_warns_before_it_can_be_used(win, monkeypatch):
 
 def test_the_warning_about_tor(win, monkeypatch):
     said = []
-    monkeypatch.setattr(QMessageBox, "exec", lambda box: said.append(
-        box.text() + box.informativeText()) or box.buttons()[0].click())
+    monkeypatch.setattr(
+        QMessageBox,
+        "exec",
+        lambda box: said.append(box.text() + box.informativeText()) or box.buttons()[0].click(),
+    )
     dialogs.confirm_tor(win)
     assert "only for browsing" in said[0] and "real address" in said[0]
 
 
 # -- things that once went wrong ----------------------------------------------
+
 
 def test_says_how_many_servers_are_hidden_because_they_do_not_work(win, adv):
     """The list of countries said 21 servers, but only one was shown."""
@@ -851,8 +918,7 @@ def test_profiles_imported_during_a_test_are_tested_next(win, fake, tmp_path, mo
 
 def test_forgotten_results_are_not_remembered_as_failures(win, fake, monkeypatch):
     run_test(win)
-    monkeypatch.setattr(window.SettingsDialog, "exec",
-                        lambda dialog: dialog._clear_results() or True)
+    monkeypatch.setattr(window.SettingsDialog, "exec", lambda dialog: dialog._clear_results() or True)
     win.open_settings()
     assert "No working server" not in win.simple.message.text() and not win.attempted
 
@@ -885,12 +951,16 @@ def test_a_new_list_does_not_disturb_an_open_menu(win, servers):
 def test_saving_a_profile_with_secrets_asks_first(win, servers, monkeypatch):
     asked, saved = [], []
     monkeypatch.setattr(window, "save_text", lambda parent, name, text: saved.append(name))
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a: asked.append(a[2]) or
-                        QMessageBox.StandardButton.Cancel)
+    monkeypatch.setattr(
+        QMessageBox, "warning", lambda *a: asked.append(a[2]) or QMessageBox.StandardButton.Cancel
+    )
     win._export_profile(servers[0])  # VPN Gate's: its key is published for everyone.
     assert not asked and len(saved) == 1
-    mine = dataclasses.replace(servers[0], source=sources.OWN, config=dataclasses.replace(
-        servers[0].config, username="me", password="secret"))
+    mine = dataclasses.replace(
+        servers[0],
+        source=sources.OWN,
+        config=dataclasses.replace(servers[0].config, username="me", password="secret"),
+    )
     win._export_profile(mine)
     assert "password" in asked[0] and len(saved) == 1
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: QMessageBox.StandardButton.Save)

@@ -1,4 +1,5 @@
 """What the advanced view's table says in each column, and how it is sorted."""
+
 from __future__ import annotations
 
 import time
@@ -15,13 +16,18 @@ from ..finding.tester import cost, verdict, waiting_time, works_with
 from .widgets import VERDICT_NAMES, status_text
 
 STATUS_NAMES = {
-    OK: N_("Works"), FULL_UP: N_("Server full"), OFFLINE: N_("Offline"), BROKEN: N_("No traffic"),
+    OK: N_("Works"),
+    FULL_UP: N_("Server full"),
+    OFFLINE: N_("Offline"),
+    BROKEN: N_("No traffic"),
     REFUSED: N_("Login refused"),
 }
 STATUS_TIPS = {
     OK: N_("The server accepted the connection and passed traffic."),
-    FULL_UP: N_("The server is running but full. It refused several attempts, so its speed and "
-                "services could not be tested. Places often free up, so try again later."),
+    FULL_UP: N_(
+        "The server is running but full. It refused several attempts, so its speed and "
+        "services could not be tested. Places often free up, so try again later."
+    ),
     OFFLINE: N_("The server did not answer."),
     BROKEN: N_("The server answered, but no traffic came through."),
     REFUSED: N_("The server did not accept the user name or password."),
@@ -46,11 +52,18 @@ COLUMNS = (
     Column("status", N_("Status"), N_("Whether the server accepted the connection and passed traffic")),
     Column("ping", N_("Ping"), N_("Round trip from this computer. Lower is better."), True),
     Column("speed", N_("Speed"), N_("Measured by downloading through the server"), True),
-    *(Column(service.key, service.name, N_("Whether the service accepts this server"))
-      for service in services.ALL.values()),  # Only those offered are shown.
-    Column("local", N_("Local services"),
-           N_("How many streaming services of the server's country accept it. Select a server to "
-              "see which ones.")),
+    *(
+        Column(service.key, service.name, N_("Whether the service accepts this server"))
+        for service in services.ALL.values()
+    ),  # Only those offered are shown.
+    Column(
+        "local",
+        N_("Local services"),
+        N_(
+            "How many streaming services of the server's country accept it. Select a server to "
+            "see which ones."
+        ),
+    ),
     Column("users", N_("Users"), N_("Servers with about 90 users or more are often full"), True),
     Column("protocol", N_("Protocol")),
     Column("exit", N_("Exit address"), N_("The address websites see")),
@@ -78,22 +91,26 @@ def source_name(key: str) -> str:
 
 
 def local_results(server: Server, result: TestResult | None) -> dict[str, list[str]]:
-    return {service.key: result.services[service.key]
-            for service in services.local_to(server.country_code)
-            if result and service.key in result.services}
+    return {
+        service.key: result.services[service.key]
+        for service in services.local_to(server.country_code)
+        if result and service.key in result.services
+    }
 
 
 def local_working(server: Server, result: TestResult | None) -> int:
-    return sum(works_with(server, result, services.ALL[key])
-               for key in local_results(server, result))
+    return sum(works_with(server, result, services.ALL[key]) for key in local_results(server, result))
 
 
 def cell_text(key: str, server: Server, result: TestResult | None, favourite: bool) -> str:
     if key == "star":
         return "★" if favourite else ""
     if key == "country":
-        return countries.name(server.country_code, server.country) if server.country_code \
+        return (
+            countries.name(server.country_code, server.country)
+            if server.country_code
             else tr("Country unknown")
+        )
     if key == "source":
         return source_name(server.source)
     if key == "name":
@@ -134,8 +151,10 @@ def cell_text(key: str, server: Server, result: TestResult | None, favourite: bo
 
 def why_empty(key: str, server: Server, result: TestResult | None) -> str:
     """Why a cell has no measurement. Empty if it has one."""
-    if key not in ("ping", "speed", "local", "exit", *services.ALL) \
-            or cell_text(key, server, result, False) != "–":
+    if (
+        key not in ("ping", "speed", "local", "exit", *services.ALL)
+        or cell_text(key, server, result, False) != "–"
+    ):
         return ""
     if key in services.ALL and not services.offered_in(services.ALL[key], server.country_code):
         return tr("This service is not offered in the server's country.")
@@ -144,15 +163,22 @@ def why_empty(key: str, server: Server, result: TestResult | None) -> str:
     if result.status != OK:
         return tr(STATUS_TIPS.get(result.status, "The server did not answer."))
     if key == "speed":
-        return tr("To keep tests short, speed is measured only for the most promising servers. "
-                  "To measure this one, select it and choose “Test selected”.")
+        return tr(
+            "To keep tests short, speed is measured only for the most promising servers. "
+            "To measure this one, select it and choose “Test selected”."
+        )
     if key == "local" and not services.local_to(server.country_code):
         return tr("There are no services to test for this country.")
     return tr("Not tested yet.")
 
 
-def sort_value(key: str, server: Server, result: TestResult | None, favourite: bool,
-               wanted: Iterable[services.Service] = services.MAJOR):
+def sort_value(
+    key: str,
+    server: Server,
+    result: TestResult | None,
+    favourite: bool,
+    wanted: Iterable[services.Service] = services.MAJOR,
+):
     """Smaller is better. Unknown values are LAST in either direction."""
     if key == "star":
         return not favourite
@@ -171,19 +197,26 @@ def sort_value(key: str, server: Server, result: TestResult | None, favourite: b
     if not result:
         return LAST
     if key == "status":
-        return (_STATUS_ORDER.index(result.status), cost(server, result, wanted)) \
-            if result.status in _STATUS_ORDER else LAST
+        return (
+            (_STATUS_ORDER.index(result.status), cost(server, result, wanted))
+            if result.status in _STATUS_ORDER
+            else LAST
+        )
     if key == "ping":
         return LAST if result.ping is None else result.ping
     if key == "speed":
         return result.speed or LAST
     if key in services.ALL:
         answer = verdict(server, result, services.ALL[key])
-        return (_SERVICE_ORDER.index(answer), waiting_time(server, result)) \
-            if answer in _SERVICE_ORDER else LAST
+        return (
+            (_SERVICE_ORDER.index(answer), waiting_time(server, result)) if answer in _SERVICE_ORDER else LAST
+        )
     if key == "local":
-        return (-local_working(server, result), waiting_time(server, result)) \
-            if local_results(server, result) else LAST
+        return (
+            (-local_working(server, result), waiting_time(server, result))
+            if local_results(server, result)
+            else LAST
+        )
     if key == "exit":
         return result.address or LAST
     if key == "record":

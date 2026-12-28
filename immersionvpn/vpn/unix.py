@@ -12,6 +12,7 @@ looking up names   systemd-resolved, or a file     the system's own settings (sc
 kill switch        a table of nftables             an anchor of pf
 =================  ==============================  =====================================
 """
+
 from __future__ import annotations
 
 import logging
@@ -48,8 +49,9 @@ def run(name: str, *words: str, given: str = "") -> subprocess.CompletedProcess:
     program = find(name)
     if not program:
         raise FileNotFoundError(f"{name} is not installed")
-    return subprocess.run([program, *words], input=given, capture_output=True, text=True,
-                          errors="replace", timeout=30)
+    return subprocess.run(
+        [program, *words], input=given, capture_output=True, text=True, errors="replace", timeout=30
+    )
 
 
 def _must(name: str, *words: str, given: str = "") -> str:
@@ -60,6 +62,7 @@ def _must(name: str, *words: str, given: str = "") -> str:
 
 
 # -- the network ------------------------------------------------------------
+
 
 def interface_of(address: str) -> str:
     """The network adapter that has this address, or nothing."""
@@ -113,8 +116,7 @@ def _primary() -> str:
 
 def _has_names(tunnel: str) -> bool:
     """Whether systemd-resolved still has what we set: "Link 5 (tun0): 8.8.8.8"."""
-    return all(re.search(r"\): *\S", run("resolvectl", what, tunnel).stdout)
-               for what in ("dns", "domain"))
+    return all(re.search(r"\): *\S", run("resolvectl", what, tunnel).stdout) for what in ("dns", "domain"))
 
 
 def set_dns(servers: Iterable[str], tunnel: str) -> None:
@@ -126,8 +128,11 @@ def set_dns(servers: Iterable[str], tunnel: str) -> None:
         if not key:
             raise OSError("the Mac's connection is unknown")
         # What was there is kept, and where it belongs, so that anybody can put it back.
-        _must("scutil", given=f"d.init\nget {key}\nd.add ImmersionVPN {key}\nset {_BACKUP}\n"
-                              f"d.init\nd.add ServerAddresses * {' '.join(servers)}\nset {key}\n")
+        _must(
+            "scutil",
+            given=f"d.init\nget {key}\nd.add ImmersionVPN {key}\nset {_BACKUP}\n"
+            f"d.init\nd.add ServerAddresses * {' '.join(servers)}\nset {key}\n",
+        )
         return
     if "resolve" in os.path.realpath("/etc/resolv.conf") and find("resolvectl"):
         name = interface_of(tunnel)
@@ -152,8 +157,9 @@ def set_dns(servers: Iterable[str], tunnel: str) -> None:
         return
     unset_dns()
     # Laid over the file, not written into it: a restart, or taking it away, brings it back.
-    _NAMES.write_text("# Immersion VPN, while connected\n"
-                      + "".join(f"nameserver {server}\n" for server in servers))
+    _NAMES.write_text(
+        "# Immersion VPN, while connected\n" + "".join(f"nameserver {server}\n" for server in servers)
+    )
     _NAMES.chmod(0o644)
     _must("mount", "--bind", str(_NAMES), os.path.realpath("/etc/resolv.conf"))
 
@@ -163,10 +169,14 @@ def unset_dns() -> None:
     if system.MAC:
         shown = run("scutil", given=f"show {_BACKUP}\n").stdout
         if found := re.search(r"ImmersionVPN : (Setup:\S+)", shown):
-            nothing = "ServerAddresses" not in shown and "SearchDomains" not in shown \
-                and "DomainName" not in shown
-            back = f"remove {found[1]}\n" if nothing else \
-                f"d.init\nget {_BACKUP}\nd.remove ImmersionVPN\nset {found[1]}\n"
+            nothing = (
+                "ServerAddresses" not in shown and "SearchDomains" not in shown and "DomainName" not in shown
+            )
+            back = (
+                f"remove {found[1]}\n"
+                if nothing
+                else f"d.init\nget {_BACKUP}\nd.remove ImmersionVPN\nset {found[1]}\n"
+            )
             run("scutil", given=f"{back}remove {_BACKUP}\n")
         return
     if _NAMES.exists():
@@ -175,6 +185,7 @@ def unset_dns() -> None:
 
 
 # -- the kill switch --------------------------------------------------------
+
 
 def _set(items: Iterable[str], between: str = ", ") -> str:
     return "{ " + between.join(items) + " }"
@@ -242,8 +253,10 @@ def block(servers: list[str], tunnel: str, nearby: Iterable[str], ipv6: str) -> 
         MARK.write_text(found[1])
     # Trying to get out proves nothing here: while connected, a Mac has no other way anyway.
     # Some people have rules of their own, which leave ours out.
-    if "Status: Enabled" not in run("pfctl", "-s", "info").stdout \
-            or f'anchor "{ANCHOR.split("/")[0]}/*"' not in run("pfctl", "-s", "rules").stdout:
+    if (
+        "Status: Enabled" not in run("pfctl", "-s", "info").stdout
+        or f'anchor "{ANCHOR.split("/")[0]}/*"' not in run("pfctl", "-s", "rules").stdout
+    ):
         raise OSError("pf does not use our rules")
     run("pfctl", "-F", "states")  # Connections from before would otherwise be let through.
 
@@ -262,6 +275,7 @@ def unblock() -> None:
 
 
 # -- the helper -------------------------------------------------------------
+
 
 class Line(Connection):
     """Between the app and its helper. Closing it wakes a thread that waits for a message."""
@@ -285,8 +299,7 @@ def other_side(link: socket.socket) -> tuple[int, int]:
         local_peercred, size = 1, struct.calcsize("=IIh")
         _, user, _ = struct.unpack("=IIh", link.getsockopt(0, local_peercred, 76)[:size])
         return user, 0
-    process, user, _ = struct.unpack(
-        "3i", link.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    process, user, _ = struct.unpack("3i", link.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
     return user, process
 
 
@@ -296,15 +309,19 @@ def ask_for_rights(words: list[str], reason: str) -> subprocess.Popen:
         # In the background, so that the window closes at once. Its output goes nowhere.
         command = " ".join(map(shlex.quote, words)) + " >/dev/null 2>&1 &"
         text = [part.replace("\\", "\\\\").replace('"', '\\"') for part in (command, reason)]
-        words = ["osascript", "-e", f'do shell script "{text[0]}" with prompt "{text[1]}" '
-                                    "with administrator privileges"]
+        words = [
+            "osascript",
+            "-e",
+            f'do shell script "{text[0]}" with prompt "{text[1]}" with administrator privileges',
+        ]
     else:
         words = ["pkexec", "--disable-internal-agent", *words]
     program = find(words[0])
     if not program:
         raise FileNotFoundError(words[0])
-    return subprocess.Popen([program, *words[1:]], stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return subprocess.Popen(
+        [program, *words[1:]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
 
 
 def start_helper(words: Callable[[str], list[str]], reason: str, seconds: float) -> Line | None:
@@ -367,9 +384,12 @@ def call_app(path: str, expected: int) -> Line | None:
 
 # -- installing -------------------------------------------------------------
 
-_MANAGERS = (("apt-get", ["install", "-y"]), ("dnf", ["install", "-y"]),
-             ("zypper", ["--non-interactive", "install"]),
-             ("pacman", ["-S", "--noconfirm", "--needed"]))
+_MANAGERS = (
+    ("apt-get", ["install", "-y"]),
+    ("dnf", ["install", "-y"]),
+    ("zypper", ["--non-interactive", "install"]),
+    ("pacman", ["-S", "--noconfirm", "--needed"]),
+)
 _PACKAGES = {"openvpn": ["openvpn", "nftables"], "wireguard": ["wireguard-tools"]}
 
 
@@ -387,8 +407,9 @@ def install(key: str) -> bool:
         if name == "apt-get":
             steps.insert(0, ["update"])  # A fresh system does not know any packages yet.
         for step in steps:
-            done = subprocess.run([find(name), *step], capture_output=True, text=True,
-                                  errors="replace", env=environment)
+            done = subprocess.run(
+                [find(name), *step], capture_output=True, text=True, errors="replace", env=environment
+            )
         log.info("%s ended with %s: %s", name, done.returncode, done.stderr.strip()[-500:])
         return done.returncode == 0
     return False

@@ -1,4 +1,5 @@
 """What commands and answers are made of: what was typed, and tables of text."""
+
 from __future__ import annotations
 
 import copy
@@ -57,12 +58,14 @@ class Refused(Exception):
 @dataclass
 class Say:
     """Progress, which is not part of the answer."""
+
     text: str
 
 
 @dataclass
 class Show:
     """A part of an answer that goes on."""
+
     text: str
     data: object
 
@@ -70,6 +73,7 @@ class Show:
 @dataclass
 class Ask:
     """Answered with True or False, or a password if it is ``secret``."""
+
     text: str
     secret: bool = False
 
@@ -79,6 +83,7 @@ Work = Generator[Say | Show | Ask | None, object, object]
 
 # -- text ---------------------------------------------------------------------
 
+
 def _wide(text: str) -> int:
     return sum(2 if unicodedata.east_asian_width(letter) in "WF" else 1 for letter in text)
 
@@ -87,9 +92,10 @@ def table(titles: Iterable[str], rows: Iterable[Iterable[str]]) -> str:
     # A volunteer's text must stay in its cell.
     lines = [[" ".join(str(cell).split()) for cell in line] for line in (titles, *rows)]
     widths = [max(map(_wide, column)) for column in zip(*lines)]
-    return "\n".join("  ".join(
-        cell + " " * (width - _wide(cell)) for cell, width in zip(line, widths)).rstrip()
-        for line in lines)
+    return "\n".join(
+        "  ".join(cell + " " * (width - _wide(cell)) for cell, width in zip(line, widths)).rstrip()
+        for line in lines
+    )
 
 
 def pairs(rows: Iterable[tuple[str, object]]) -> str:
@@ -103,11 +109,17 @@ def counted(number: int, thing: str) -> str:
 
 
 def spell(value: object) -> str:
-    return ("on" if value else "off") if isinstance(value, bool) else \
-        ",".join(value) if isinstance(value, list) else str(value)
+    return (
+        ("on" if value else "off")
+        if isinstance(value, bool)
+        else ",".join(value)
+        if isinstance(value, list)
+        else str(value)
+    )
 
 
 # -- understanding what was typed ---------------------------------------------
+
 
 def country_of(text: str) -> str:
     """The code of a country, by its code or its name in English or the app's language."""
@@ -116,10 +128,15 @@ def country_of(text: str) -> str:
     code = {"uk": "GB", "usa": "US", "korea": "KR"}.get(text, text.upper())
     if code in english:
         return code
-    names = [(name.casefold(), code) for language in {"en", i18n.language()}
-             for code, name in i18n.load(language)["countries"].items()]
-    for found in ({code for name, code in names if name == text},
-                  {code for name, code in names if len(text) > 2 and text in name}):
+    names = [
+        (name.casefold(), code)
+        for language in {"en", i18n.language()}
+        for code, name in i18n.load(language)["countries"].items()
+    ]
+    for found in (
+        {code for name, code in names if name == text},
+        {code for name, code in names if len(text) > 2 and text in name},
+    ):
         if len(found) == 1:
             return found.pop()
     return ""
@@ -163,8 +180,9 @@ def setting_value(name: str, text: str) -> object:
         for code, called in LANGUAGES.items():
             if text.casefold() in (code.casefold(), called.casefold()):
                 return code
-        raise Refused(f"There is no language “{text}”. Choose from: computer, "
-                      f"{', '.join(filter(None, LANGUAGES))}.")
+        raise Refused(
+            f"There is no language “{text}”. Choose from: computer, {', '.join(filter(None, LANGUAGES))}."
+        )
     if name == "dns":
         try:
             return ", ".join(parse_dns(text))
@@ -181,8 +199,10 @@ def changed_filters(filters: Filters, search: str, changes: list[str]) -> tuple[
     for change in changes:
         name, equals, text = change.partition("=")
         if not equals or name not in {*known, "search"}:
-            raise Refused(f"“{change}” is not a filter. Write NAME=VALUE, with one of these names: "
-                          f"{', '.join(sorted({*known, 'search'}))}.")
+            raise Refused(
+                f"“{change}” is not a filter. Write NAME=VALUE, with one of these names: "
+                f"{', '.join(sorted({*known, 'search'}))}."
+            )
         parts = [part.strip() for part in text.split(",") if part.strip()]
         if name == "search":
             search = text

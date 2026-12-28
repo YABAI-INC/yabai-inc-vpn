@@ -1,4 +1,5 @@
 """Checks with the user's own account, and what is remembered and shared of them."""
+
 import dataclasses
 import json
 import threading
@@ -33,9 +34,20 @@ def without_waiting(monkeypatch):
 
 # -- the question itself --------------------------------------------------------
 
-@pytest.mark.parametrize("status, body, sees", [
-    (200, YES, True), (200, NO, False), (200, b"{}", None), (200, b"<html>", None),
-    (200, b'{"video": null}', None), (200, b"[]", None), (500, YES, None), (302, b"", None)])
+
+@pytest.mark.parametrize(
+    "status, body, sees",
+    [
+        (200, YES, True),
+        (200, NO, False),
+        (200, b"{}", None),
+        (200, b"<html>", None),
+        (200, b'{"video": null}', None),
+        (200, b"[]", None),
+        (500, YES, None),
+        (302, b"", None),
+    ],
+)
 def test_reading_what_a_member_sees(status, body, sees):
     assert netflix.read_member(status, body) is sees
 
@@ -45,11 +57,19 @@ def test_an_ended_session_is_noticed():
         netflix.read_member(401, b"")
 
 
-@pytest.mark.parametrize("answers, sees", [
-    ([YES, YES], True), ([NO, YES, YES], True), ([NO, NO, YES], False),
-    ([YES, NO, NO, YES], False),  # Netflix has changed its mind.
-    ([NO, NO, NO], None),  # Not even its own title: something else is wrong.
-    ([b"", NO, YES], None), ([b"", YES, YES], True), ([YES, b"", NO, YES], None)])
+@pytest.mark.parametrize(
+    "answers, sees",
+    [
+        ([YES, YES], True),
+        ([NO, YES, YES], True),
+        ([NO, NO, YES], False),
+        ([YES, NO, NO, YES], False),  # Netflix has changed its mind.
+        ([NO, NO, NO], None),  # Not even its own title: something else is wrong.
+        ([b"", NO, YES], None),
+        ([b"", YES, YES], True),
+        ([YES, b"", NO, YES], None),
+    ],
+)
 def test_asking_over_this_connection(monkeypatch, answers, sees):
     asked = []
 
@@ -65,16 +85,22 @@ def test_asking_over_this_connection(monkeypatch, answers, sees):
 
 def test_profiles_and_choosing_one(monkeypatch):
     first, second = "A" * 26, "B" * 26
-    text = (f'"profileName":"Jos\\u00e9 \\x26 \\"Co\\"","guid":"{first}","x":1,'
-            f'"profileName":"進撃","guid":"{second}"')
+    text = (
+        f'"profileName":"Jos\\u00e9 \\x26 \\"Co\\"","guid":"{first}","x":1,'
+        f'"profileName":"進撃","guid":"{second}"'
+    )
     assert netflix.read_profiles(text) == {first: 'José & "Co"', second: "進撃"}
     assert netflix.profile_of({"NetflixId": f"v%3D3%26pg%3D{first}%26ch%3Dx"}) == first
     assert netflix.profile_of({}) == ""
 
     def get(url, headers, **_):
         number = url.rpartition("=")[2]
-        return web.Page(200, url, b"", cookies={"NetflixId": f"v%3D3%26pg%3D{second}", "other": "x"}
-                        if number == second else {})
+        return web.Page(
+            200,
+            url,
+            b"",
+            cookies={"NetflixId": f"v%3D3%26pg%3D{second}", "other": "x"} if number == second else {},
+        )
 
     monkeypatch.setattr(web, "get", get)
     entered = netflix.enter(COOKIES, second)
@@ -86,14 +112,16 @@ def test_profiles_and_choosing_one(monkeypatch):
 
 # -- what is remembered -----------------------------------------------------------
 
+
 def test_what_is_known_expires(known):
     now = time.time()
-    known.own = {("netflix", "1.0.0.1", ""): Check(True, now - DAY + 60),
-                 ("netflix", "1.0.0.2", ""): Check(True, now - DAY - 60),
-                 ("netflix", "1.0.0.3", ""): Check(False, now - DAY - 60),
-                 ("netflix", "1.0.0.4", ""): Check(False, now - 3 * DAY - 60)}
-    assert [known.look("netflix", f"1.0.0.{n}") for n in range(1, 6)] == [
-        True, None, False, None, None]
+    known.own = {
+        ("netflix", "1.0.0.1", ""): Check(True, now - DAY + 60),
+        ("netflix", "1.0.0.2", ""): Check(True, now - DAY - 60),
+        ("netflix", "1.0.0.3", ""): Check(False, now - DAY - 60),
+        ("netflix", "1.0.0.4", ""): Check(False, now - 3 * DAY - 60),
+    }
+    assert [known.look("netflix", f"1.0.0.{n}") for n in range(1, 6)] == [True, None, False, None, None]
     known.save()
     again = Confirmed(known._storage)
     assert set(again.own) == {("netflix", "1.0.0.1", ""), ("netflix", "1.0.0.3", "")}
@@ -197,8 +225,9 @@ def test_only_the_main_profile_tells_the_list(known):
 
 def test_the_account_of_an_earlier_version_is_understood(tmp_path):
     storage = Storage(tmp_path)
-    storage.save_accounts({"netflix": {"cookies": session(A), "profile": "Me", "strict": 5.0,
-                                       "ended": False}})
+    storage.save_accounts(
+        {"netflix": {"cookies": session(A), "profile": "Me", "strict": 5.0, "ended": False}}
+    )
     storage.save_checks([["netflix", HERE, True, time.time()]])
     known = Confirmed(storage)
     account = known.account("netflix")
@@ -220,17 +249,20 @@ def test_connecting_leaves_the_account_alone_unless_the_user_wants_it(known, mon
 def test_over_a_connection_all_profiles_are_asked(known, monkeypatch):
     cycle(known, A, B, C)
     known._storage.settings.account_on_connect = True
-    monkeypatch.setattr(netflix, "member", lambda cookies: {A: False, B: True, C: True}[
-        netflix.profile_of(cookies)])
+    monkeypatch.setattr(
+        netflix, "member", lambda cookies: {A: False, B: True, C: True}[netflix.profile_of(cookies)]
+    )
     assert known.over_connection("netflix", HERE, netflix.FULL, lambda: True) == netflix.CONFIRMED
     assert [works for _, works in known.seen_by("netflix", HERE)] == [False, True, True]
 
 
 # -- the shared list --------------------------------------------------------------
 
+
 @pytest.fixture
 def shared_list(monkeypatch):
     """Stands in for cloudflare/worker.js."""
+
     class List:
         answer, got = {"checks": []}, []
 
@@ -249,11 +281,21 @@ def shared_list(monkeypatch):
 
 
 def test_reading_the_shared_list(known, shared_list):
-    shared_list.answer = {"checks": [
-        ["netflix", HERE, 1, 60], ["netflix", "192.0.2.78", 0, 2 * DAY],
-        ["netflix", "192.0.2.79", 1, 2 * DAY],  # Too old, whoever sent it.
-        ["other", "192.0.2.80", 1, 5], ["netflix", "<b>", 1, 5], ["netflix", "192.0.2.81", 7, 5],
-        ["netflix", "192.0.2.82", 1, -5], ["netflix", "192.0.2.83", 1, "5"], [], None, 5]}
+    shared_list.answer = {
+        "checks": [
+            ["netflix", HERE, 1, 60],
+            ["netflix", "192.0.2.78", 0, 2 * DAY],
+            ["netflix", "192.0.2.79", 1, 2 * DAY],  # Too old, whoever sent it.
+            ["other", "192.0.2.80", 1, 5],
+            ["netflix", "<b>", 1, 5],
+            ["netflix", "192.0.2.81", 7, 5],
+            ["netflix", "192.0.2.82", 1, -5],
+            ["netflix", "192.0.2.83", 1, "5"],
+            [],
+            None,
+            5,
+        ]
+    }
     known.fetch()
     assert known.look("netflix", HERE) is True and known.look("netflix", "192.0.2.78") is False
     assert [known.look("netflix", f"192.0.2.{n}") for n in range(79, 84)] == [None] * 5
@@ -274,8 +316,10 @@ def test_only_a_strict_profile_says_that_something_works(known, shared_list):
     known.finish()
     known.learn("netflix", "192.0.2.79", True)
     known.finish()
-    assert shared_list.got == [[{"service": "netflix", "ip": "192.0.2.78", "works": False}],
-                               [{"service": "netflix", "ip": "192.0.2.79", "works": True}]]
+    assert shared_list.got == [
+        [{"service": "netflix", "ip": "192.0.2.78", "works": False}],
+        [{"service": "netflix", "ip": "192.0.2.79", "works": True}],
+    ]
     assert "secret" not in json.dumps(shared_list.got) and "Me" not in json.dumps(shared_list.got)
     known._storage.settings.share_checks = False
     known.learn("netflix", "192.0.2.80", False)
@@ -285,11 +329,17 @@ def test_only_a_strict_profile_says_that_something_works(known, shared_list):
 
 # -- the tester, against whole fake servers ---------------------------------------
 
+
 def member_pages(address, licensed, original=YES, status=200):
     trace = {"/trace": (200, {}, f"ip={address}\nloc=JP\n".encode())}
     asked = "/nq/website/memberapi/release/metadata?movieid="
-    return {**NETFLIX_JAPAN, **trace, f"{asked}70143836": (status, {}, licensed),
-            f"{asked}81280792": (status, {}, licensed), f"{asked}80018499": (status, {}, original)}
+    return {
+        **NETFLIX_JAPAN,
+        **trace,
+        f"{asked}70143836": (status, {}, licensed),
+        f"{asked}81280792": (status, {}, licensed),
+        f"{asked}80018499": (status, {}, original),
+    }
 
 
 def as_member(request):
@@ -303,16 +353,25 @@ def check(authority, site, servers, known, monkeypatch):  # noqa: F811
 
     def run(pages, **options):
         fakes = [FakeVpn(authority, each) for each in pages]
-        tested = [dataclasses.replace(servers[0], hostname=f"s{number}", ip=f"192.0.2.{number}",
-                                      config=config(authority, port))
-                  for number, port in enumerate(Farm(fakes).ports)]
+        tested = [
+            dataclasses.replace(
+                servers[0], hostname=f"s{number}", ip=f"192.0.2.{number}", config=config(authority, port)
+            )
+            for number, port in enumerate(Farm(fakes).ports)
+        ]
         results = {}
-        tester.run(tested, tester.Options((services.NETFLIX,), speed=False, quick=True, seconds=5,
-                                          confirmed=known, **options),
-                   lambda server, result: results.__setitem__(server.hostname, result),
-                   threading.Event())
-        return ([results[s.hostname].services["netflix"][0] for s in tested],
-                [sum(map(as_member, each.requests)) for each in fakes])
+        tester.run(
+            tested,
+            tester.Options(
+                (services.NETFLIX,), speed=False, quick=True, seconds=5, confirmed=known, **options
+            ),
+            lambda server, result: results.__setitem__(server.hostname, result),
+            threading.Event(),
+        )
+        return (
+            [results[s.hostname].services["netflix"][0] for s in tested],
+            [sum(map(as_member, each.requests)) for each in fakes],
+        )
 
     return run
 
@@ -400,20 +459,31 @@ def test_it_is_found_out_which_profile_works_where_others_were_let_in(check, kno
 
 def test_confirmed_servers_come_first(servers):  # noqa: F811
     def result(status, speed):
-        return tester.TestResult(status=tester.OK, ping=100, speed=speed,
-                                 services={"netflix": [status, "JP"]})
+        return tester.TestResult(
+            status=tester.OK, ping=100, speed=speed, services={"netflix": [status, "JP"]}
+        )
 
     first, second, third = servers[0], servers[2], servers[3]
-    results = {first.key: result(netflix.ORIGINALS, 90), second.key: result(netflix.CONFIRMED, 15),
-               third.key: result(netflix.FULL, 40)}
+    results = {
+        first.key: result(netflix.ORIGINALS, 90),
+        second.key: result(netflix.CONFIRMED, 15),
+        third.key: result(netflix.FULL, 40),
+    }
     assert tester.rank([first, second, third], results, [services.NETFLIX]) == [second, third, first]
 
 
 def test_servers_that_share_an_address_come_later_while_nothing_is_sure(servers):  # noqa: F811
     first, second = servers[0], servers[2]
-    results = {server.key: tester.TestResult(status=tester.OK, ping=100, speed=speed, address=address,
-                                             services={"netflix": [netflix.FULL, "JP"]})
-               for server, speed, address in ((first, 40, "192.0.2.200"), (second, 20, second.ip))}
+    results = {
+        server.key: tester.TestResult(
+            status=tester.OK,
+            ping=100,
+            speed=speed,
+            address=address,
+            services={"netflix": [netflix.FULL, "JP"]},
+        )
+        for server, speed, address in ((first, 40, "192.0.2.200"), (second, 20, second.ip))
+    }
     assert tester.rank([first, second], results, [services.NETFLIX]) == [second, first]
     for result in results.values():
         result.services["netflix"] = [netflix.CONFIRMED, "JP"]
@@ -421,6 +491,7 @@ def test_servers_that_share_an_address_come_later_while_nothing_is_sure(servers)
 
 
 # -- the window -------------------------------------------------------------------
+
 
 @pytest.fixture
 def netflix_site(monkeypatch):
@@ -605,13 +676,14 @@ def test_the_profiles_are_listed_when_pointing_at_netflix(win, fake):  # noqa: F
     for result in win.storage.results.values():
         result.address, result.services["netflix"] = "192.0.2.50", [netflix.CONFIRMED, "JP"]
     win.refresh()
-    tips = [each.toolTip() for each in win.simple.cards[0].services.labels
-            if each.text() == "✓ Netflix"]
+    tips = [each.toolTip() for each in win.simple.cards[0].services.labels if each.text() == "✓ Netflix"]
     assert len(tips) == 1 and "✕</span>&nbsp; First" in tips[0] and "✓</span>&nbsp; Second" in tips[0]
     assert "–</span>&nbsp; &lt;Third&gt; (not checked)" in tips[0]
-    assert [each.text() for each in win.simple.cards[0].services.labels
-            if each.font().underline()] == ["✓ Netflix"]
+    assert [each.text() for each in win.simple.cards[0].services.labels if each.font().underline()] == [
+        "✓ Netflix"
+    ]
     win.confirmed.use_profiles("netflix", [B], False, {})
     win.refresh()
-    assert not any("First" in each.toolTip() or each.font().underline()
-                   for each in win.simple.cards[0].services.labels)
+    assert not any(
+        "First" in each.toolTip() or each.font().underline() for each in win.simple.cards[0].services.labels
+    )

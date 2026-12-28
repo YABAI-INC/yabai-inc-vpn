@@ -1,4 +1,5 @@
 """How the window behaves: the two views, the filters and the pages of the settings."""
+
 import dataclasses
 import json
 from pathlib import Path
@@ -20,6 +21,7 @@ from desk import app, choose, fake, offered, run_test, until, win  # noqa: F401
 
 
 # -- the two views ------------------------------------------------------------
+
 
 def test_the_line_slides_to_the_chosen_view(win):
     switch = win.view_switch
@@ -78,8 +80,11 @@ def test_a_chosen_country_without_servers_stays_visible(win, servers):
 
 def test_the_link_opens_the_page_with_the_services(win, monkeypatch):
     opened = []
-    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: opened.append(
-        list(dialog._pages)[dialog.tabs.currentIndex()]) or 0)
+    monkeypatch.setattr(
+        SettingsDialog,
+        "exec",
+        lambda dialog: opened.append(list(dialog._pages)[dialog.tabs.currentIndex()]) or 0,
+    )
     next(b for b in win.simple.findChildren(QPushButton) if b.objectName() == "small").click()
     assert opened == ["services"]
 
@@ -102,6 +107,7 @@ def test_the_globe_stands_still_when_windows_should_not_move(app, monkeypatch):
 
 
 # -- filters ------------------------------------------------------------------
+
 
 def presses(box, count, up=True):
     seen = []
@@ -174,9 +180,19 @@ def test_shift_and_the_wheel_go_sideways(win):
     assert bar.maximum() > 0
 
     def turn(target, amount, keys):
-        QApplication.sendEvent(target, QWheelEvent(
-            QPointF(5, 5), QPointF(target.mapToGlobal(QPoint(5, 5))), QPoint(), QPoint(0, amount),
-            Qt.MouseButton.NoButton, keys, Qt.ScrollPhase.NoScrollPhase, False))
+        QApplication.sendEvent(
+            target,
+            QWheelEvent(
+                QPointF(5, 5),
+                QPointF(target.mapToGlobal(QPoint(5, 5))),
+                QPoint(),
+                QPoint(0, amount),
+                Qt.MouseButton.NoButton,
+                keys,
+                Qt.ScrollPhase.NoScrollPhase,
+                False,
+            ),
+        )
 
     turn(table.viewport(), -120, Qt.KeyboardModifier.NoModifier)
     assert bar.value() == 0
@@ -202,6 +218,7 @@ def test_the_view_buttons_never_get_an_outline(win, app):  # noqa: F811
 
 
 # -- the settings -------------------------------------------------------------
+
 
 @pytest.fixture
 def dialog(win):
@@ -240,6 +257,7 @@ def test_all_services_of_a_country_at_once(dialog):
 
 # -- the d Anime Store --------------------------------------------------------
 
+
 def test_a_redirect_answers_before_the_page_behind_it_is_asked(monkeypatch):
     """The server list said "Likely works" and the panel "Test failed": only the panel went on to
     the login page, which does not answer us."""
@@ -257,14 +275,22 @@ def test_a_redirect_answers_before_the_page_behind_it_is_asked(monkeypatch):
 
 
 def test_an_unclear_redirect_is_followed(monkeypatch):
-    service = dataclasses.replace(services.ALL["danime"], read=lambda answer: (
-        (netflix.FULL, "JP") if answer.body == b"yes" else (netflix.ERROR, "")))
-    monkeypatch.setattr(web, "get", lambda url, *a, follow=True, **k: (
-        web.Page(200, url, b"yes") if follow else web.Page(302, url, b"", "https://x.example/")))
+    service = dataclasses.replace(
+        services.ALL["danime"],
+        read=lambda answer: (netflix.FULL, "JP") if answer.body == b"yes" else (netflix.ERROR, ""),
+    )
+    monkeypatch.setattr(
+        web,
+        "get",
+        lambda url, *a, follow=True, **k: (
+            web.Page(200, url, b"yes") if follow else web.Page(302, url, b"", "https://x.example/")
+        ),
+    )
     assert services.ask(service) == (netflix.FULL, "JP")
 
 
 # -- flags, and an empty start -------------------------------------------------
+
 
 def test_countries_have_flags(win):
     codes = Path(system.asset("flags.txt")).read_text("ascii").split()
@@ -293,6 +319,7 @@ def test_the_globe_is_large_until_there_is_something_to_show(win):
 
 
 # -- widths in the advanced view -----------------------------------------------
+
 
 def test_columns_and_the_side_panel_keep_the_width_they_were_given(win):
     win.show()
@@ -325,6 +352,7 @@ def test_columns_and_the_side_panel_keep_the_width_they_were_given(win):
 
 # -- moving between the pictures of the simple view ----------------------------
 
+
 @pytest.fixture
 def styled(app):
     before = app.styleSheet()
@@ -333,8 +361,7 @@ def styled(app):
     app.setStyleSheet(before)
 
 
-def test_choosing_a_country_moves_smoothly_and_leaves_nothing_behind(
-        win, styled, fake, monkeypatch):
+def test_choosing_a_country_moves_smoothly_and_leaves_nothing_behind(win, styled, fake, monkeypatch):
     fake.gate.clear()
     monkeypatch.setattr(globe, "_still", lambda: False)  # GitHub's computers ask for no animations.
     win.show()

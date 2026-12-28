@@ -1,4 +1,5 @@
 """Ask the home router to let guests through, which most can do by themselves (UPnP)."""
+
 from __future__ import annotations
 
 import ipaddress
@@ -16,8 +17,10 @@ from ..core import web
 log = logging.getLogger(__name__)
 
 _EVERYBODY = "239.255.255.250", 1900
-_GATEWAYS = ("urn:schemas-upnp-org:device:InternetGatewayDevice:1",
-             "urn:schemas-upnp-org:device:InternetGatewayDevice:2")
+_GATEWAYS = (
+    "urn:schemas-upnp-org:device:InternetGatewayDevice:1",
+    "urn:schemas-upnp-org:device:InternetGatewayDevice:2",
+)
 _SERVICES = ("WANIPConnection:2", "WANIPConnection:1", "WANPPPConnection:1")
 _LEASE = 2 * 60 * 60  # It forgets us by itself if this program crashes.
 _ONLY_FOR_EVER = "725"
@@ -37,10 +40,20 @@ class Router:
         body = (
             '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
             's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>'
-            f'<u:{action} xmlns:u="{self._service}">{words}</u:{action}></s:Body></s:Envelope>')
-        page = web.get(self._control, {
-            "Content-Type": 'text/xml; charset="utf-8"', "SOAPAction": f'"{self._service}#{action}"',
-            "Accept-Encoding": "identity"}, timeout=6, data=body.encode(), limit=100_000, follow=False)
+            f'<u:{action} xmlns:u="{self._service}">{words}</u:{action}></s:Body></s:Envelope>'
+        )
+        page = web.get(
+            self._control,
+            {
+                "Content-Type": 'text/xml; charset="utf-8"',
+                "SOAPAction": f'"{self._service}#{action}"',
+                "Accept-Encoding": "identity",
+            },
+            timeout=6,
+            data=body.encode(),
+            limit=100_000,
+            follow=False,
+        )
         if page.status != 200:
             code = re.search(r"<errorCode>\s*(\d+)", page.text)
             raise RouterError(code[1] if code else str(page.status))
@@ -49,9 +62,15 @@ class Router:
     def open(self, port: int, name: str) -> None:
         done = []
         for kind in ("UDP", "TCP"):
-            values = dict(NewRemoteHost="", NewExternalPort=port, NewProtocol=kind,
-                          NewInternalPort=port, NewInternalClient=self._here, NewEnabled=1,
-                          NewPortMappingDescription=name)
+            values = dict(
+                NewRemoteHost="",
+                NewExternalPort=port,
+                NewProtocol=kind,
+                NewInternalPort=port,
+                NewInternalClient=self._here,
+                NewEnabled=1,
+                NewPortMappingDescription=name,
+            )
             try:
                 self._ask("AddPortMapping", **values, NewLeaseDuration=_LEASE)
             except RouterError as error:
@@ -64,8 +83,7 @@ class Router:
     def close(self, port: int, kinds: Iterable[str] = ("UDP", "TCP")) -> None:
         for kind in kinds:
             try:
-                self._ask("DeletePortMapping", NewRemoteHost="", NewExternalPort=port,
-                          NewProtocol=kind)
+                self._ask("DeletePortMapping", NewRemoteHost="", NewExternalPort=port, NewProtocol=kind)
             except OSError as error:
                 log.info("Router: %s", error)
 
@@ -96,8 +114,13 @@ def _answers(here: str, seconds: float):
         line.settimeout(0.5)
         for _ in range(2):  # One may get lost.
             for kind in _GATEWAYS:
-                line.sendto((f"M-SEARCH * HTTP/1.1\r\nHOST: {_EVERYBODY[0]}:{_EVERYBODY[1]}\r\n"
-                             f'MAN: "ssdp:discover"\r\nMX: 1\r\nST: {kind}\r\n\r\n').encode(), _EVERYBODY)
+                line.sendto(
+                    (
+                        f"M-SEARCH * HTTP/1.1\r\nHOST: {_EVERYBODY[0]}:{_EVERYBODY[1]}\r\n"
+                        f'MAN: "ssdp:discover"\r\nMX: 1\r\nST: {kind}\r\n\r\n'
+                    ).encode(),
+                    _EVERYBODY,
+                )
         until, seen = time.monotonic() + seconds, set()
         while time.monotonic() < until:
             try:
@@ -109,8 +132,12 @@ def _answers(here: str, seconds: float):
             found = re.search(rb"(?im)^location:\s*(http://\S+)", data)
             place = found[1].decode("ascii", "replace") if found else ""
             # Any device at home may answer. It can only name itself.
-            if place and place not in seen and urllib.parse.urlsplit(place).hostname == sender \
-                    and ipaddress.IPv4Address(sender).is_private:
+            if (
+                place
+                and place not in seen
+                and urllib.parse.urlsplit(place).hostname == sender
+                and ipaddress.IPv4Address(sender).is_private
+            ):
                 seen.add(place)
                 yield place
 

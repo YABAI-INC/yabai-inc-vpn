@@ -4,14 +4,24 @@ When another view is chosen, the window grows or shrinks to its size.
 A view itself changes at once, so nothing else has to know about this. For a moment, a layer
 above it shows the way from the picture before to the present one.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from PyQt6.QtCore import (
-    QEasingCurve, QElapsedTimer, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer,
-    QVariantAnimation, pyqtSignal,
+    QEasingCurve,
+    QElapsedTimer,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    QVariantAnimation,
+    pyqtSignal,
 )
 from PyQt6.QtGui import QColor, QPainter, QPixmap, QRegion
 from PyQt6.QtWidgets import QWidget
@@ -40,8 +50,9 @@ class Scene:
 
         self.ball = QRectF(place(ball))
         ball.hollow = True  # It is drawn anew for each step instead.
-        self.parts = {name: (place(widget), _picture(widget))
-                      for name, widget in parts.items() if widget.isVisible()}
+        self.parts = {
+            name: (place(widget), _picture(widget)) for name, widget in parts.items() if widget.isVisible()
+        }
         ball.hollow = False
 
 
@@ -95,8 +106,10 @@ class Transition(QWidget):
                 spot = QPointF(place.topLeft())
                 if name in others:  # On its way from one place to the other.
                     other = others[name][0]
-                    spot += QPointF((other.center().x() - place.center().x()) * abs(way),
-                                    (other.top() - place.top()) * abs(way))
+                    spot += QPointF(
+                        (other.center().x() - place.center().x()) * abs(way),
+                        (other.top() - place.top()) * abs(way),
+                    )
                 elif parts is new:
                     spot.setY(spot.y() + _RISE * (1 - now))
                 painter.setOpacity(share)
@@ -135,13 +148,20 @@ class Resizing(QWidget):
     @staticmethod
     def picture_of(window) -> Before | None:
         """Nothing if there should be no movement."""
-        if not RESIZING or not window.isVisible() or window.isMinimized() or window.isMaximized() \
-                or window.isFullScreen() or globe._still():
+        if (
+            not RESIZING
+            or not window.isVisible()
+            or window.isMinimized()
+            or window.isMaximized()
+            or window.isFullScreen()
+            or globe._still()
+        ):
             return None
         return Before(window.geometry(), window.pages.grab())
 
-    def __init__(self, window: QWidget, pages: QWidget, before: Before, target: QRect,
-                 fit: Callable[[], None]):
+    def __init__(
+        self, window: QWidget, pages: QWidget, before: Before, target: QRect, fit: Callable[[], None]
+    ):
         """``fit`` sets the limits of the size, which would be in the way until the end."""
         super().__init__(pages.parentWidget())
         self._window, self._pages, self._fit = window, pages, fit
@@ -179,14 +199,25 @@ class Resizing(QWidget):
 
         if passed < self._moving or self._window.geometry().topLeft() != last.topLeft():
             share = min(1.0, passed / self._moving) if self._moving else 1.0
-            self._window.setGeometry(QRect(QPoint(
-                between(first.left(), last.left(), share),
-                between(first.top(), last.top(), share)), first.size()))
+            self._window.setGeometry(
+                QRect(
+                    QPoint(
+                        between(first.left(), last.left(), share), between(first.top(), last.top(), share)
+                    ),
+                    first.size(),
+                )
+            )
             return
         self._now = (passed - self._moving) / RESIZING
-        self._window.setGeometry(QRect(last.topLeft(), QSize(
-            between(first.width(), last.width(), self._now),
-            between(first.height(), last.height(), self._now))))
+        self._window.setGeometry(
+            QRect(
+                last.topLeft(),
+                QSize(
+                    between(first.width(), last.width(), self._now),
+                    between(first.height(), last.height(), self._now),
+                ),
+            )
+        )
         self.update()
 
     def finish(self) -> None:

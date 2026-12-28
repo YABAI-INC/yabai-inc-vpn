@@ -16,6 +16,7 @@ own productions. There are two ways to ask:
 The pages are large, but both answers are near the start, so reading stops as
 soon as they have been seen.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -38,7 +39,7 @@ LICENSED_TITLES = (70143836, 81280792)  # Breaking Bad; LEGO Ninjago
 
 BROWSER = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept-Language": "en",
 }
 # The notice comes before the main picture ("hero") on a page that has both.
@@ -67,8 +68,9 @@ def read_page(status: int, path: str, body: bytes) -> TitlePage:
     region = re.match(r"/([a-z]{2})(?:-[a-z]{2,4})?/title/", path)
     if not region:
         # Only visitors in the United States stay at an address with no country.
-        region = re.search(r'<html[^>]*\blang="[a-z]{2,3}-([A-Z]{2})"',
-                           body[:2000].decode("utf-8", "replace"))
+        region = re.search(
+            r'<html[^>]*\blang="[a-z]{2,3}-([A-Z]{2})"', body[:2000].decode("utf-8", "replace")
+        )
     country = region[1].upper() if region else ""
     if status in (403, 404, 451):
         return TitlePage(False, country)
@@ -105,9 +107,7 @@ def check() -> NetflixResult:
     return _conclude(seen[:-1], seen[-1], region)
 
 
-async def _open_title(
-    tunnel: Tunnel, title: int, country: str = "",
-) -> TitlePage:
+async def _open_title(tunnel: Tunnel, title: int, country: str = "") -> TitlePage:
     path, connection = f"/{country}/title/{title}" if country else f"/title/{title}", None
     try:
         for _ in range(5):
@@ -143,6 +143,7 @@ async def _visitor_country(tunnel: Tunnel) -> str:
 
 async def check_through(tunnel: Tunnel, expected_country: str = "") -> NetflixResult:
     """Check the internet address of a server we are logged in to."""
+
     async def look(title: int, country: str = "") -> TitlePage:
         page = TitlePage(None)
         for _ in range(2):
@@ -168,19 +169,18 @@ async def check_through(tunnel: Tunnel, expected_country: str = "") -> NetflixRe
         country = ""
     region = ""
     if country:
-        region, first = await asyncio.gather(
-            visitor_country(), look(LICENSED_TITLES[0], country))
+        region, first = await asyncio.gather(visitor_country(), look(LICENSED_TITLES[0], country))
     if not country or region.lower() != country:
         country = ""
         first = await look(LICENSED_TITLES[0])
         region = first.region
     if first.available:
         return NetflixResult(FULL, region, first.clip)
-    others = await asyncio.gather(
-        *(look(title, country) for title in (*LICENSED_TITLES[1:], ORIGINAL_TITLE)))
+    others = await asyncio.gather(*(look(title, country) for title in (*LICENSED_TITLES[1:], ORIGINAL_TITLE)))
     region = region or next((page.region for page in others if page.region), "")
     result = _conclude(
-        [first.available, *(page.available for page in others[:-1])], others[-1].available, region)
+        [first.available, *(page.available for page in others[:-1])], others[-1].available, region
+    )
     return NetflixResult(result.status, region, next((p.clip for p in others if p.clip), ""))
 
 
@@ -199,8 +199,11 @@ class SignedOut(Exception):
 
 
 def _as_member(cookies: dict[str, str]) -> dict[str, str]:
-    return {**BROWSER, "Accept": "application/json",
-            "Cookie": "; ".join(f"{name}={cookies[name]}" for name in COOKIES)}
+    return {
+        **BROWSER,
+        "Accept": "application/json",
+        "Cookie": "; ".join(f"{name}={cookies[name]}" for name in COOKIES),
+    }
 
 
 def _question(title: int) -> str:
@@ -235,6 +238,7 @@ async def member_through(tunnel: Tunnel, cookies: dict[str, str]) -> bool | None
     answers: list[bool | None] = []
     connection = await tunnel.open(HOST)
     try:
+
         async def ask(title: int) -> bool | None:
             nonlocal connection
             if not connection.reusable:
@@ -257,6 +261,7 @@ async def member_through(tunnel: Tunnel, cookies: dict[str, str]) -> bool | None
 
 def member(cookies: dict[str, str]) -> bool | None:
     """The same over the computer's current internet connection."""
+
     def ask(title: int) -> bool | None:
         page = web.get(f"https://{HOST}{_question(title)}", _as_member(cookies), follow=False)
         return read_member(page.status, page.body)
@@ -277,9 +282,11 @@ def member(cookies: dict[str, str]) -> bool | None:
 
 def _plain(text: str) -> str:
     """A name as written in a script, where some characters are given by number."""
-    return re.sub(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|(.))",
-                  lambda found: chr(int(found[1] or found[2], 16)) if found[1] or found[2]
-                  else found[3], text)
+    return re.sub(
+        r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|(.))",
+        lambda found: chr(int(found[1] or found[2], 16)) if found[1] or found[2] else found[3],
+        text,
+    )
 
 
 def read_profiles(page: str) -> dict[str, str]:
@@ -290,8 +297,7 @@ def read_profiles(page: str) -> dict[str, str]:
 def profiles(cookies: dict[str, str]) -> dict[str, str]:
     for attempt in range(3):  # Large pages of Netflix's sometimes end too early.
         try:
-            page = web.get(f"https://{HOST}/browse", {**_as_member(cookies), "Accept": "*/*"},
-                           follow=False)
+            page = web.get(f"https://{HOST}/browse", {**_as_member(cookies), "Accept": "*/*"}, follow=False)
         except web.WebError:
             if attempt == 2:
                 raise
@@ -307,10 +313,15 @@ def profile_of(cookies: dict[str, str]) -> str:
 
 def enter(cookies: dict[str, str], number: str) -> dict[str, str]:
     """The same session, in another profile. The website does this when one is chosen."""
-    page = web.get(f"https://{HOST}{_MEMBER}profiles/switch?switchProfileGuid={number}",
-                   _as_member(cookies), follow=False)
-    changed = {**cookies, **{name: value for name, value in page.cookies.items()
-                             if name in COOKIES and value}}
+    page = web.get(
+        f"https://{HOST}{_MEMBER}profiles/switch?switchProfileGuid={number}",
+        _as_member(cookies),
+        follow=False,
+    )
+    changed = {
+        **cookies,
+        **{name: value for name, value in page.cookies.items() if name in COOKIES and value},
+    }
     if page.status != 200 or profile_of(changed) != number:
         raise web.WebError("the profile could not be chosen")
     return changed

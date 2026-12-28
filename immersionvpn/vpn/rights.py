@@ -4,6 +4,7 @@
 needed. An app that has the rights anyway, because the user started it that way, does the
 same work itself.
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -28,11 +29,17 @@ from .engine import CONNECTED, CONNECTING, DISCONNECTED, FAILED, LOST
 
 log = logging.getLogger(__name__)
 
-DECLINED = N_("Connecting needs permission to make changes in Windows. Try again and choose Yes.") if system.WINDOWS else N_(
-    "Permission to connect was not given. Try again and enter your password.")
+DECLINED = (
+    N_("Connecting needs permission to make changes in Windows. Try again and choose Yes.")
+    if system.WINDOWS
+    else N_("Permission to connect was not given. Try again and enter your password.")
+)
 NO_HELPER = N_("The app's connection helper could not be started. Restart the app and try again.")
-ASKING = N_("Windows asks for permission. Choose Yes.") if system.WINDOWS else N_(
-    "Enter your password in the system's window.")
+ASKING = (
+    N_("Windows asks for permission. Choose Yes.")
+    if system.WINDOWS
+    else N_("Enter your password in the system's window.")
+)
 # See packaging/linux.py.
 INSTALLED = Path("/opt/immersion-vpn")
 POLICY = Path("/usr/share/polkit-1/actions/com.immersionvpn.helper.policy")
@@ -48,9 +55,15 @@ class Connection:
 
     _numbers = itertools.count(1)
 
-    def __init__(self, rights: Rights, config: ServerConfig,
-                 on_state: Callable[[str, str], None], on_log: Callable[[str], None],
-                 on_traffic: Callable[[int, int], None], options: dict):
+    def __init__(
+        self,
+        rights: Rights,
+        config: ServerConfig,
+        on_state: Callable[[str, str], None],
+        on_log: Callable[[str], None],
+        on_traffic: Callable[[int, int], None],
+        options: dict,
+    ):
         self.number = next(self._numbers)
         self.started = False
         self.address = ""  # Ours inside the VPN, once connected.
@@ -68,8 +81,7 @@ class Connection:
         if not self._rights.quiet():
             self.told(CONNECTING, ASKING)
         try:
-            self._rights.ask("connect", number=self.number, server=to_plain(self._config),
-                             **self._options)
+            self._rights.ask("connect", number=self.number, server=to_plain(self._config), **self._options)
             if self._stopping:
                 self._rights.ask("disconnect")
         except Exception as error:
@@ -132,10 +144,10 @@ class Rights:
     def vpn(self, config: ServerConfig, on_state, on_log, on_traffic, **options) -> Connection:
         return Connection(self, config, on_state, on_log, on_traffic, options)
 
-    def block(self, servers: list[str], tunnel: str = "", programs: list[str] = (),
-              around: bool = False) -> None:
-        self.ask("block", servers=list(servers), tunnel=tunnel, programs=list(programs),
-                 around=around)
+    def block(
+        self, servers: list[str], tunnel: str = "", programs: list[str] = (), around: bool = False
+    ) -> None:
+        self.ask("block", servers=list(servers), tunnel=tunnel, programs=list(programs), around=around)
 
     def unblock(self) -> None:
         self.ask("unblock")
@@ -190,8 +202,7 @@ class Rights:
         with self._opening:
             if not self._pipe:
                 self._pipe = _start_helper()
-                threading.Thread(target=self._listen, args=(self._pipe,), name="helper",
-                                 daemon=True).start()
+                threading.Thread(target=self._listen, args=(self._pipe,), name="helper", daemon=True).start()
             return self._pipe
 
     def _listen(self, pipe) -> None:
@@ -243,6 +254,7 @@ def service_installed() -> bool:
 def _start_helper():
     """Start the helper, connect to it, and make sure that it is the real one."""
     if not system.WINDOWS:
+
         def words(path: str) -> list[str]:
             program, rest, folder = system.command("--helper", path, str(os.getpid()))
             # A copy run from the source code: root starts elsewhere, and would not find it.
@@ -250,7 +262,8 @@ def _start_helper():
 
         try:
             line = unix.start_helper(
-                words, tr("{app} needs your password to connect.", app=APP_NAME), HELPER_SECONDS)
+                words, tr("{app} needs your password to connect.", app=APP_NAME), HELPER_SECONDS
+            )
         except OSError as error:
             log.warning("The helper did not start: %r", error)
             raise RightsError(NO_HELPER) from error
@@ -292,8 +305,16 @@ def owner_of(handle: int) -> str:
     advapi, kernel = ctypes.WinDLL("advapi32"), ctypes.WinDLL("kernel32")
     owner, descriptor, text = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_wchar_p()
     kernel_object, only_owner = 6, 1
-    if advapi.GetSecurityInfo(ctypes.c_void_p(handle), kernel_object, only_owner,
-                              ctypes.byref(owner), None, None, None, ctypes.byref(descriptor)):
+    if advapi.GetSecurityInfo(
+        ctypes.c_void_p(handle),
+        kernel_object,
+        only_owner,
+        ctypes.byref(owner),
+        None,
+        None,
+        None,
+        ctypes.byref(descriptor),
+    ):
         return ""
     try:
         if not advapi.ConvertSidToStringSidW(owner, ctypes.byref(text)):

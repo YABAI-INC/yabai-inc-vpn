@@ -1,11 +1,22 @@
 """The first screen: pick a country, then pick one of its best servers."""
+
 from __future__ import annotations
 
 from PyQt6.QtCore import Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
-    QBoxLayout, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QProgressBar, QPushButton,
-    QStackedWidget, QStyledItemDelegate, QVBoxLayout, QWidget,
+    QBoxLayout,
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QProgressBar,
+    QPushButton,
+    QStackedWidget,
+    QStyledItemDelegate,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..core import countries
@@ -28,8 +39,7 @@ SMALL, LARGE = 148, 270  # The globe beside servers, and while there are none to
 def speed_text(result: TestResult) -> str:
     if not result.speed:
         return ""
-    return tr("{speed} Mbps", speed=f"{result.speed:.0f}" if result.speed >= 10
-              else f"{result.speed:.1f}")
+    return tr("{speed} Mbps", speed=f"{result.speed:.0f}" if result.speed >= 10 else f"{result.speed:.1f}")
 
 
 class ServerCard(QFrame):
@@ -59,20 +69,36 @@ class ServerCard(QFrame):
         row.addWidget(self.star)
         row.addWidget(self.button)
 
-    def show_server(self, server: Server, result: TestResult, wanted: list[services.Service],
-                    ready: bool, favourite: bool, seen: list[tuple[str, bool | None]] = ()) -> None:
+    def show_server(
+        self,
+        server: Server,
+        result: TestResult,
+        wanted: list[services.Service],
+        ready: bool,
+        favourite: bool,
+        seen: list[tuple[str, bool | None]] = (),
+    ) -> None:
         self.server = server
         show_star(self.star, favourite)
         speed = speed_text(result)
         if speed:
-            quality = (tr("Very fast") if result.speed >= 25 else tr("Fast")
-                       if result.speed >= 10 else tr("Usable") if result.speed >= 4 else tr("Slow"))
+            quality = (
+                tr("Very fast")
+                if result.speed >= 25
+                else tr("Fast")
+                if result.speed >= 10
+                else tr("Usable")
+                if result.speed >= 4
+                else tr("Slow")
+            )
             self.title.setText(f"{quality} · {speed}")
         else:
             self.title.setText(tr("Measuring speed…") if not ready else tr("Speed not measured"))
         self.services.show_results(
             {s.key: result.services[s.key] for s in wanted if s.key in result.services},
-            server.country_code, seen)
+            server.country_code,
+            seen,
+        )
         details = [tr("{ping} ms", ping=result.ping), server.hostname]
         if server.sessions > CROWDED:
             details.append(tr("busy"))
@@ -134,7 +160,8 @@ class SimplePage(QWidget):
         self.country_box.setIconSize(FLAG)
         self.country_box.setItemDelegate(QStyledItemDelegate(self.country_box))  # With more room.
         self.country_box.activated.connect(
-            lambda: self.country_chosen.emit(self.country_box.currentData() or ""))
+            lambda: self.country_chosen.emit(self.country_box.currentData() or "")
+        )
         self.service_boxes: dict[str, QCheckBox] = {}
         self._offered = QWidget()
         self._ticks = ticks = QGridLayout(self._offered)
@@ -145,8 +172,7 @@ class SimplePage(QWidget):
             ticks.addWidget(label(tr("Streaming services"), "muted"), 0, 1)
         for number, service in enumerate(self._shown):
             self.service_boxes[service.key] = box = QCheckBox(service.name)
-            box.clicked.connect(
-                lambda on, key=service.key: self.service_ticked.emit(key, on))
+            box.clicked.connect(lambda on, key=service.key: self.service_ticked.emit(key, on))
             ticks.addWidget(box, number // 3, 2 + number % 3)
         edit = QPushButton(tr("Edit…"), objectName="small")
         edit.setToolTip(tr("Streaming services"))
@@ -162,11 +188,11 @@ class SimplePage(QWidget):
         self.progress.setSizePolicy(keep)
         self.message = label(name="muted", wrap=True)
         self.again_button = QPushButton(tr("Test again"))
-        self.again_button.clicked.connect(
-            lambda: (self.stop if self._testing else self.again).emit())
+        self.again_button.clicked.connect(lambda: (self.stop if self._testing else self.again).emit())
         self.accuracy_button = QPushButton()
-        self.accuracy_button.setToolTip(tr(
-            "Checks the best servers with your Netflix account for more accurate results"))
+        self.accuracy_button.setToolTip(
+            tr("Checks the best servers with your Netflix account for more accurate results")
+        )
         self.accuracy_button.clicked.connect(self.accuracy_asked)
         self.accuracy_button.hide()
         self.profile_menu = ProfileMenu(self._confirmed)
@@ -179,8 +205,7 @@ class SimplePage(QWidget):
         line.addWidget(self.again_button)
         self.cards = [ServerCard() for _ in range(CHOICES)]
         self.choose_button = QPushButton(tr("Choose for me"), objectName="choose")
-        self.choose_button.setToolTip(
-            tr("Connects to the best server, and tries the next one if it fails"))
+        self.choose_button.setToolTip(tr("Connects to the best server, and tries the next one if it fails"))
         self.choose_button.clicked.connect(self.choose_for_me)
 
         self.globe = Globe(LARGE)
@@ -236,18 +261,22 @@ class SimplePage(QWidget):
         self._compact = compact
         middle = Qt.AlignmentFlag.AlignCenter
         self.globe.grow(SMALL if compact else LARGE)
-        self._top.setDirection(QBoxLayout.Direction.LeftToRight if compact
-                               else QBoxLayout.Direction.TopToBottom)
+        self._top.setDirection(
+            QBoxLayout.Direction.LeftToRight if compact else QBoxLayout.Direction.TopToBottom
+        )
         self._top.setAlignment(self.globe, Qt.AlignmentFlag(0) if compact else middle)
-        self._top.setAlignment(self._controls, Qt.AlignmentFlag(0) if compact else
-                               Qt.AlignmentFlag.AlignHCenter)
+        self._top.setAlignment(
+            self._controls, Qt.AlignmentFlag(0) if compact else Qt.AlignmentFlag.AlignHCenter
+        )
         self._top.setStretch(1, int(compact))
         self._controls.setMinimumWidth(0 if compact else 440)
         self.title.setAlignment(Qt.AlignmentFlag.AlignLeft if compact else middle)
-        self.message.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-                                  if compact else middle)
-        self._line.setDirection(QBoxLayout.Direction.LeftToRight if compact
-                                else QBoxLayout.Direction.TopToBottom)
+        self.message.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter if compact else middle
+        )
+        self._line.setDirection(
+            QBoxLayout.Direction.LeftToRight if compact else QBoxLayout.Direction.TopToBottom
+        )
         for button in (self.accuracy_button, self.profile_menu, self.again_button):
             self._line.setAlignment(button, Qt.AlignmentFlag(0) if compact else middle)
         self._ticks.setColumnStretch(0, int(not compact))
@@ -320,9 +349,16 @@ class SimplePage(QWidget):
     def _scene(self) -> motion.Scene:
         if self.pages.currentIndex():
             return motion.Scene(self, self.connected_globe, {"card": self._card})
-        return motion.Scene(self, self.globe, {
-            "controls": self._controls, "offered": self._offered, "known": self.known,
-            "results": self._results})
+        return motion.Scene(
+            self,
+            self.globe,
+            {
+                "controls": self._controls,
+                "offered": self._offered,
+                "known": self.known,
+                "results": self._results,
+            },
+        )
 
     def _before(self, picture: str) -> motion.Scene | None:
         """Called before something changes: what is shown now, if ``picture`` is another one."""
@@ -335,8 +371,9 @@ class SimplePage(QWidget):
         if not before:
             return
         page = self.pages.currentWidget()
-        inside = [part.layout() for part in (self._controls, self._offered, self.known,
-                                             self._results, self._card)]
+        inside = [
+            part.layout() for part in (self._controls, self._offered, self.known, self._results, self._card)
+        ]
         # Everything has to be in its new place already: the parts tell the page what they
         # need, and then share out what they were given.
         for layout in (*inside, self._top, page.layout(), *inside):
@@ -354,15 +391,14 @@ class SimplePage(QWidget):
             button.clicked.connect(lambda *_, b=button: self.server_chosen.emit(b.server))
             self.known_buttons.append(button)
             self._known.addWidget(button)
-        for button in self.known_buttons[len(known):]:
+        for button in self.known_buttons[len(known) :]:
             button.hide()
         for button, (server, favourite) in zip(self.known_buttons, known):
             button.server = server
             place = countries.name(server.country_code, server.country)
             button.setIcon(flag(server.country_code))
             button.setIconSize(FLAG)
-            button.setText(f"{'★ ' if favourite else ''}{place} · {server.hostname}"
-                           .replace("&", "&&"))
+            button.setText(f"{'★ ' if favourite else ''}{place} · {server.hostname}".replace("&", "&&"))
             button.setToolTip(tr("One of your favourites") if favourite else tr("The last server"))
             button.setEnabled(ready)
             button.show()
@@ -372,16 +408,13 @@ class SimplePage(QWidget):
         """``counts`` maps a code to the feed's own name and how many servers it has."""
         if self.country_box.view().isVisible():  # Do not take the list away from a reader.
             later = QTimer(self, singleShot=True)
-            later.timeout.connect(lambda: self.set_countries(
-                counts, self.country_box.currentData() or ""))
+            later.timeout.connect(lambda: self.set_countries(counts, self.country_box.currentData() or ""))
             later.start(500)
             return
         self.country_box.clear()
         self.country_box.addItem(tr("Choose a country"), "")
-        for code, (fallback, count) in sorted(
-                counts.items(), key=lambda item: (-item[1][1], item[0])):
-            self.country_box.addItem(
-                flag(code), f"{countries.name(code, fallback)}   ({count})", code)
+        for code, (fallback, count) in sorted(counts.items(), key=lambda item: (-item[1][1], item[0])):
+            self.country_box.addItem(flag(code), f"{countries.name(code, fallback)}   ({count})", code)
         if chosen and chosen not in counts:  # Still chosen, even while it has no servers.
             self.country_box.addItem(flag(chosen), f"{countries.name(chosen)}   (0)", chosen)
         self.country_box.setCurrentIndex(max(0, self.country_box.findData(chosen)))
@@ -394,10 +427,20 @@ class SimplePage(QWidget):
             box.setEnabled(usable)
             box.setToolTip("" if usable else tr("Not available in the selected country"))
 
-    def show_choices(self, choices: list[tuple[Server, TestResult]],
-                     wanted: list[services.Service], favourites: list[str], *, message: str,
-                     testing: bool, done: int, total: int, can_test: bool,
-                     can_choose: bool, accuracy: str = "") -> None:
+    def show_choices(
+        self,
+        choices: list[tuple[Server, TestResult]],
+        wanted: list[services.Service],
+        favourites: list[str],
+        *,
+        message: str,
+        testing: bool,
+        done: int,
+        total: int,
+        can_test: bool,
+        can_choose: bool,
+        accuracy: str = "",
+    ) -> None:
         """``accuracy`` is what to call the button for signing in, if it is of use."""
         before = self._before("servers" if choices else "waiting" if testing else "empty")
         self.pages.setCurrentIndex(0)
@@ -414,24 +457,41 @@ class SimplePage(QWidget):
         self.accuracy_button.setText(accuracy)
         self.accuracy_button.setVisible(bool(accuracy) and (can_test or testing))
         self.profile_menu.show_account()
-        self.profile_menu.setVisible(services.NETFLIX in wanted and (can_test or testing)
-                                     and bool(self._confirmed.account("netflix")))
+        self.profile_menu.setVisible(
+            services.NETFLIX in wanted and (can_test or testing) and bool(self._confirmed.account("netflix"))
+        )
         for number, card in enumerate(self.cards):
             card.setVisible(number < len(choices))
             if number < len(choices):
-                card.show_server(*choices[number], wanted, ready=not testing,
-                                 favourite=choices[number][0].key in favourites,
-                                 seen=self._confirmed.seen_by("netflix", choices[number][1].address))
+                card.show_server(
+                    *choices[number],
+                    wanted,
+                    ready=not testing,
+                    favourite=choices[number][0].key in favourites,
+                    seen=self._confirmed.seen_by("netflix", choices[number][1].address),
+                )
         for number, card in enumerate(self.waiting):
             card.setVisible(testing and number >= len(choices))
         self.choose_button.setEnabled(can_choose)
         self._results.setVisible(testing or bool(message) or can_test)
         self._after(before)
 
-    def show_connection(self, state: str, country: str, code: str, detail: str, server: Server,
-                        found: dict[str, list[str]], *, problem: bool, busy: bool,
-                        can_check: bool, usage: str, favourite: bool,
-                        seen: list[tuple[str, bool | None]] = ()) -> None:
+    def show_connection(
+        self,
+        state: str,
+        country: str,
+        code: str,
+        detail: str,
+        server: Server,
+        found: dict[str, list[str]],
+        *,
+        problem: bool,
+        busy: bool,
+        can_check: bool,
+        usage: str,
+        favourite: bool,
+        seen: list[tuple[str, bool | None]] = (),
+    ) -> None:
         before = self._before("connection")
         if self.pages.currentIndex() != 1:
             self.pages.setCurrentIndex(1)
@@ -451,13 +511,19 @@ class SimplePage(QWidget):
         self.services.show_results(found, code, seen)
         self.connected_profile_menu.show_account()
         self.connected_profile_menu.setVisible(
-            can_check and "netflix" in found and bool(self._confirmed.account("netflix")))
+            can_check and "netflix" in found and bool(self._confirmed.account("netflix"))
+        )
         self._server = server
         self.server_line.setText(server.hostname)
         show_star(self.star, favourite)
         self.show_usage(usage)
-        self._sites = [] if problem else [key for key, answer in found.items() if services.works(
-            services.ALL[key], answer, code)][:len(self.open_buttons)]
+        self._sites = (
+            []
+            if problem
+            else [key for key, answer in found.items() if services.works(services.ALL[key], answer, code)][
+                : len(self.open_buttons)
+            ]
+        )
         for number, button in enumerate(self.open_buttons):
             button.setVisible(number < len(self._sites))
             if number < len(self._sites):

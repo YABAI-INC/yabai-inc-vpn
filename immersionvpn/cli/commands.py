@@ -5,6 +5,7 @@ while is a generator: it yields nothing while it waits, and Say, Show or Ask to 
 All of them run where the window does, so they can use everything it has, and must never block
 or open a dialog. The answer is a text, and the same as data for ``--json``.
 """
+
 from __future__ import annotations
 
 from .connection import ConnectionCommands

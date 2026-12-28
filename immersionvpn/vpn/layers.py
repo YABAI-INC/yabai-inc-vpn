@@ -10,6 +10,7 @@ Without a kill switch, what was open before the VPN is held back here as well; s
 Nothing here is written to disk. It outlives this program, but not a restart of the computer.
 Windows only, with administrator rights.
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -21,17 +22,23 @@ from collections.abc import Iterable, Iterator
 log = logging.getLogger(__name__)
 
 # Fixed names: what a crash leaves is used again next time.
-APPS, NAMES = (uuid.UUID("5c0d9e5a-7f6b-4c1e-9b0e-3a4f1d2c6b71"),
-               uuid.UUID("5c0d9e5a-7f6b-4c1e-9b0e-3a4f1d2c6b72"))
+APPS, NAMES = (
+    uuid.UUID("5c0d9e5a-7f6b-4c1e-9b0e-3a4f1d2c6b71"),
+    uuid.UUID("5c0d9e5a-7f6b-4c1e-9b0e-3a4f1d2c6b72"),
+)
 KEYS = APPS.bytes_le + NAMES.bytes_le  # As the driver wants them.
 _WALL = [uuid.uuid5(APPS, f"wall {number}") for number in range(6)]
 
-_CONNECT_V4, _PACKET_V4, _PACKET_V6 = (uuid.UUID("c38d57d1-05a7-4c33-904f-7fbceee60e82"),
-                                       uuid.UUID("09e61aea-d214-46e2-9b21-b26b0b2f28c8"),
-                                       uuid.UUID("e1735bde-013f-4655-b351-a49e15762df0"))
-LOCAL, REMOTE, PORT = (uuid.UUID("d9ee00de-c1ef-4617-bfe3-ffd8f5a08957"),
-                       uuid.UUID("b235ae9a-1d64-49b8-a44c-5ff3d9095045"),
-                       uuid.UUID("c35a604d-d22b-4e1a-91b4-68f674ee674b"))
+_CONNECT_V4, _PACKET_V4, _PACKET_V6 = (
+    uuid.UUID("c38d57d1-05a7-4c33-904f-7fbceee60e82"),
+    uuid.UUID("09e61aea-d214-46e2-9b21-b26b0b2f28c8"),
+    uuid.UUID("e1735bde-013f-4655-b351-a49e15762df0"),
+)
+LOCAL, REMOTE, PORT = (
+    uuid.UUID("d9ee00de-c1ef-4617-bfe3-ffd8f5a08957"),
+    uuid.UUID("b235ae9a-1d64-49b8-a44c-5ff3d9095045"),
+    uuid.UUID("c35a604d-d22b-4e1a-91b4-68f674ee674b"),
+)
 _BLOCK, _PERMIT = 0x1001, 0x1002
 _EXISTS, _NO_FILTER, _NO_LAYER, _IN_USE = 0x80320009, 0x80320003, 0x80320007, 0x8032000A
 
@@ -45,9 +52,16 @@ class _Text(ctypes.Structure):
 
 
 class _Session(ctypes.Structure):
-    _fields_ = [("key", _Guid), ("text", _Text), ("flags", ctypes.c_uint32),
-                ("wait", ctypes.c_uint32), ("process", ctypes.c_uint32),
-                ("sid", ctypes.c_void_p), ("user", ctypes.c_wchar_p), ("kernel", ctypes.c_int)]
+    _fields_ = [
+        ("key", _Guid),
+        ("text", _Text),
+        ("flags", ctypes.c_uint32),
+        ("wait", ctypes.c_uint32),
+        ("process", ctypes.c_uint32),
+        ("sid", ctypes.c_void_p),
+        ("user", ctypes.c_wchar_p),
+        ("kernel", ctypes.c_int),
+    ]
 
 
 class _Blob(ctypes.Structure):
@@ -55,8 +69,14 @@ class _Blob(ctypes.Structure):
 
 
 class _Sublayer(ctypes.Structure):
-    _fields_ = [("key", _Guid), ("text", _Text), ("flags", ctypes.c_uint32),
-                ("provider", ctypes.c_void_p), ("data", _Blob), ("weight", ctypes.c_uint16)]
+    _fields_ = [
+        ("key", _Guid),
+        ("text", _Text),
+        ("flags", ctypes.c_uint32),
+        ("provider", ctypes.c_void_p),
+        ("data", _Blob),
+        ("weight", ctypes.c_uint16),
+    ]
 
 
 class _Network(ctypes.Structure):
@@ -69,6 +89,7 @@ class _Network6(ctypes.Structure):
 
 class _Value(ctypes.Structure):
     """``value`` is a small number, or where a larger thing is."""
+
     _fields_ = [("kind", ctypes.c_uint32), ("value", ctypes.c_uint64)]
 
 
@@ -77,13 +98,24 @@ class _Condition(ctypes.Structure):
 
 
 class _Filter(ctypes.Structure):
-    _fields_ = [("key", _Guid), ("text", _Text), ("flags", ctypes.c_uint32),
-                ("provider", ctypes.c_void_p), ("data", _Blob), ("layer", _Guid),
-                ("sublayer", _Guid), ("weight", _Value), ("count", ctypes.c_uint32),
-                ("conditions", ctypes.POINTER(_Condition)), ("action", ctypes.c_uint32),
-                ("callout", _Guid), ("context", ctypes.c_uint64 * 2),
-                ("reserved", ctypes.c_void_p), ("number", ctypes.c_uint64),
-                ("effective", _Value)]
+    _fields_ = [
+        ("key", _Guid),
+        ("text", _Text),
+        ("flags", ctypes.c_uint32),
+        ("provider", ctypes.c_void_p),
+        ("data", _Blob),
+        ("layer", _Guid),
+        ("sublayer", _Guid),
+        ("weight", _Value),
+        ("count", ctypes.c_uint32),
+        ("conditions", ctypes.POINTER(_Condition)),
+        ("action", ctypes.c_uint32),
+        ("callout", _Guid),
+        ("context", ctypes.c_uint64 * 2),
+        ("reserved", ctypes.c_void_p),
+        ("number", ctypes.c_uint64),
+        ("effective", _Value),
+    ]
 
 
 def _guid(key: uuid.UUID) -> _Guid:
@@ -129,8 +161,11 @@ class Layers:
         self._engine = ctypes.c_void_p()
         by_windows = 10
         session = _Session(text=_Text("Immersion VPN", None), flags=int(temporary))
-        self._check(self._api.FwpmEngineOpen0(
-            None, by_windows, None, ctypes.byref(session), ctypes.byref(self._engine)))
+        self._check(
+            self._api.FwpmEngineOpen0(
+                None, by_windows, None, ctypes.byref(session), ctypes.byref(self._engine)
+            )
+        )
 
     @staticmethod
     def _check(code: int, *fine: int) -> None:
@@ -147,25 +182,29 @@ class Layers:
         self._api.FwpmEngineClose0(self._engine)
 
     def add(self) -> None:
-        for key, name in [(self._packets, "Immersion VPN packets")] if self._packets else [
-                (APPS, "Immersion VPN apps"), (NAMES, "Immersion VPN apps, names")]:
+        for key, name in (
+            [(self._packets, "Immersion VPN packets")]
+            if self._packets
+            else [(APPS, "Immersion VPN apps"), (NAMES, "Immersion VPN apps, names")]
+        ):
             layer = _Sublayer(key=_guid(key), text=_Text(name, None), weight=0xFFFF)
-            self._check(self._api.FwpmSubLayerAdd0(self._engine, ctypes.byref(layer), None),
-                        _EXISTS)
+            self._check(self._api.FwpmSubLayerAdd0(self._engine, ctypes.byref(layer), None), _EXISTS)
 
     def remove(self) -> None:
         """Except what the driver or a wall still needs."""
         for key in APPS, NAMES:
-            self._check(self._api.FwpmSubLayerDeleteByKey0(
-                self._engine, ctypes.byref(_guid(key))), _NO_LAYER, _IN_USE)
+            self._check(
+                self._api.FwpmSubLayerDeleteByKey0(self._engine, ctypes.byref(_guid(key))), _NO_LAYER, _IN_USE
+            )
 
     def build(self, parts: Iterable[Part] = ()) -> None:
         """Put this wall in the place of any other, or nothing, without a moment in between."""
         self._check(self._api.FwpmTransactionBegin0(self._engine, 0))
         try:
             for key in () if self._packets else _WALL:
-                self._check(self._api.FwpmFilterDeleteByKey0(
-                    self._engine, ctypes.byref(_guid(key))), _NO_FILTER)
+                self._check(
+                    self._api.FwpmFilterDeleteByKey0(self._engine, ctypes.byref(_guid(key))), _NO_FILTER
+                )
             for number, (action, what) in enumerate(parts):
                 self._add(number, action, what)
             self._check(self._api.FwpmTransactionCommit0(self._engine))
@@ -190,9 +229,15 @@ class Layers:
                     kept.append(_Network6(raw, network.prefixlen))
                 else:
                     kept.append(_Network(int(network.network_address), int(network.netmask)))
-                condition.value = _Value(0x100 if network.version == 4 else 0x101,
-                                         ctypes.addressof(kept[-1]))
-        part = _Filter(key=_guid(key), text=_Text("Immersion VPN kill switch", None),
-                       layer=_guid(layer), sublayer=_guid(place), weight=_Value(1, number),
-                       count=len(what), conditions=conditions, action=action)
+                condition.value = _Value(0x100 if network.version == 4 else 0x101, ctypes.addressof(kept[-1]))
+        part = _Filter(
+            key=_guid(key),
+            text=_Text("Immersion VPN kill switch", None),
+            layer=_guid(layer),
+            sublayer=_guid(place),
+            weight=_Value(1, number),
+            count=len(what),
+            conditions=conditions,
+            action=action,
+        )
         self._check(self._api.FwpmFilterAdd0(self._engine, ctypes.byref(part), None, None))

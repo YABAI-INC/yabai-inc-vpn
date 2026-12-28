@@ -11,6 +11,7 @@ While chosen apps go around the VPN, most of it is a wall instead; see layers.py
 On Linux and Mac it is the system's own packet filter, with the same rules; see unix.py.
 Needs administrator rights.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -31,16 +32,30 @@ RULE = "Immersion VPN - block traffic outside the VPN"
 # Two names, so that a new rule is in place before the one it replaces is removed.
 RULES = (RULE, RULE + " (2)")
 # Never blocked: the home network, multicast and broadcast, and this computer itself.
-NEARBY = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10",
-          "224.0.0.0/4", "255.255.255.255/32", "127.0.0.0/8", "0.0.0.0/32")
+NEARBY = (
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "169.254.0.0/16",
+    "100.64.0.0/10",
+    "224.0.0.0/4",
+    "255.255.255.255/32",
+    "127.0.0.0/8",
+    "0.0.0.0/32",
+)
 GLOBAL_IPV6 = "2000::/3"  # Every public IPv6 address: blocked, as VPN Gate has no IPv6.
 _PROBE = ("1.1.1.1", 443)  # Any public address will do.
 
 
 NOT_ON = N_("The kill switch could not be turned on.")
-STILL_BLOCKED = N_("The internet could not be unblocked. Try again and choose Yes when Windows asks, "
-                   "or restart the computer.") if system.WINDOWS else N_(
-    "The internet could not be unblocked. Try again, or restart the computer.")
+STILL_BLOCKED = (
+    N_(
+        "The internet could not be unblocked. Try again and choose Yes when Windows asks, "
+        "or restart the computer."
+    )
+    if system.WINDOWS
+    else N_("The internet could not be unblocked. Try again, or restart the computer.")
+)
 
 
 class KillSwitchError(system.Told):
@@ -52,9 +67,17 @@ def everything_but(excluded: Iterable[str]) -> str:
     rest = [ipaddress.IPv4Network("0.0.0.0/0")]
     for text in excluded:
         cut = ipaddress.IPv4Network(text)
-        rest = [piece for network in rest for piece in (
-            network.address_exclude(cut) if cut.subnet_of(network) else
-            () if network.subnet_of(cut) else (network,))]
+        rest = [
+            piece
+            for network in rest
+            for piece in (
+                network.address_exclude(cut)
+                if cut.subnet_of(network)
+                else ()
+                if network.subnet_of(cut)
+                else (network,)
+            )
+        ]
     rest.sort()
     ranges: list[list[int]] = []
     for network in rest:
@@ -78,8 +101,14 @@ def local_address() -> str:
 
 
 def _run(program: str, *words: str) -> subprocess.CompletedProcess:
-    return subprocess.run([system.windows_program(program), *words], capture_output=True,
-                          text=True, errors="replace", timeout=30, creationflags=_NO_WINDOW)
+    return subprocess.run(
+        [system.windows_program(program), *words],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=30,
+        creationflags=_NO_WINDOW,
+    )
 
 
 def _netsh(*words: str) -> subprocess.CompletedProcess:
@@ -114,8 +143,10 @@ def _unblock_after_restart() -> None:
     path = folder / "task.xml"
     try:
         netsh = escape(system.windows_program("netsh.exe"))
-        path.write_text(_TASK.format(commands="".join(
-            _COMMAND.format(netsh=netsh, rule=escape(rule)) for rule in RULES)), encoding="utf-16")
+        path.write_text(
+            _TASK.format(commands="".join(_COMMAND.format(netsh=netsh, rule=escape(rule)) for rule in RULES)),
+            encoding="utf-16",
+        )
         done = _run("schtasks.exe", "/create", "/f", "/tn", TASK, "/xml", str(path))
         if done.returncode:
             log.warning("schtasks: %s", (done.stdout + done.stderr).strip())
@@ -160,8 +191,9 @@ def remove() -> None:
         log.exception("The kill switch could not be removed")
 
 
-def block(servers: Iterable[str], tunnel: str = "", programs: Iterable[str] = (),
-          around: bool = False) -> None:
+def block(
+    servers: Iterable[str], tunnel: str = "", programs: Iterable[str] = (), around: bool = False
+) -> None:
     """Block everything but the VPN servers, and the VPN's own address ``tunnel`` if known.
 
     With ``programs``, only those are kept from going around the VPN; everything else is left
@@ -196,11 +228,14 @@ def block(servers: Iterable[str], tunnel: str = "", programs: Iterable[str] = ()
     else:
         # Names looked up outside the VPN, even at the home router, which would pass them
         # on to the internet provider.
-        rules += [[f"localip={local}", "remoteip=any", f"protocol={kind}", "remoteport=53,853"]
-                  for kind in ("UDP", "TCP")]
+        rules += [
+            [f"localip={local}", "remoteip=any", f"protocol={kind}", "remoteport=53,853"]
+            for kind in ("UDP", "TCP")
+        ]
     for words in rules:
-        done = _netsh("add", "rule", f"name={new}", "dir=out", "action=block", "enable=yes",
-                      "profile=any", *words)
+        done = _netsh(
+            "add", "rule", f"name={new}", "dir=out", "action=block", "enable=yes", "profile=any", *words
+        )
         if done.returncode:
             log.warning("netsh: %s", (done.stdout + done.stderr).strip())
             remove()

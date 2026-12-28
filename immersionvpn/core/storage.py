@@ -1,4 +1,5 @@
 """Settings, saved test results and recently listed servers."""
+
 from __future__ import annotations
 
 import base64
@@ -19,8 +20,16 @@ from . import system
 log = logging.getLogger(__name__)
 
 LANGUAGES = {  # "" follows the computer.
-    "": "", "en": "English", "es": "Español", "fr": "Français", "de": "Deutsch",
-    "pt": "Português (Brasil)", "ja": "日本語", "ko": "한국어", "zh_CN": "简体中文", "zh_TW": "繁體中文",
+    "": "",
+    "en": "English",
+    "es": "Español",
+    "fr": "Français",
+    "de": "Deutsch",
+    "pt": "Português (Brasil)",
+    "ja": "日本語",
+    "ko": "한국어",
+    "zh_CN": "简体中文",
+    "zh_TW": "繁體中文",
 }
 OURS = frozenset(LANGUAGES)  # Those that come with the app.
 ADDED: dict[str, Path] = {}  # The files of further ones the user has added. See languages.py.
@@ -92,9 +101,13 @@ def find_languages(folder: Path) -> None:
     """Offer the languages that were added."""
     for path in (folder / "languages").glob("*.json"):
         data = _read(path)
-        if (path.stem not in OURS and LANGUAGE_CODE.fullmatch(path.stem)
-                and isinstance(data.get("name"), str)
-                and isinstance(data.get("texts"), dict) and isinstance(data.get("countries"), dict)):
+        if (
+            path.stem not in OURS
+            and LANGUAGE_CODE.fullmatch(path.stem)
+            and isinstance(data.get("name"), str)
+            and isinstance(data.get("texts"), dict)
+            and isinstance(data.get("countries"), dict)
+        ):
             LANGUAGES[path.stem], ADDED[path.stem] = data["name"], path
 
 
@@ -162,20 +175,37 @@ class Settings:
     side_width: int = 0  # Of the panel on the right. 0 is as wide as it needs.
 
     RANGES = {  # Not a field: it has no annotation.
-        "speed_test_count": (1, 30), "parallel_tests": (4, 128), "test_seconds": (4, 30),
-        "full_retries": (0, 10), "account_checks": (1, 15), "connect_seconds": (15, 120),
+        "speed_test_count": (1, 30),
+        "parallel_tests": (4, 128),
+        "test_seconds": (4, 30),
+        "full_retries": (0, 10),
+        "account_checks": (1, 15),
+        "connect_seconds": (15, 120),
         "fallback_attempts": (1, 10),
-        "host_guests": (1, 20), "host_speed": (1, 200), "host_port": (0, 65535),
+        "host_guests": (1, 20),
+        "host_speed": (1, 200),
+        "host_port": (0, 65535),
     }
 
     def tidy(self) -> None:
         for name, (low, high) in self.RANGES.items():
             setattr(self, name, min(high, max(low, int(getattr(self, name)))))
-        for name in ("favourites", "hidden", "hidden_columns", "services",
-                     "extra_services", "removed_services", "sources", "split_apps"):
+        for name in (
+            "favourites",
+            "hidden",
+            "hidden_columns",
+            "services",
+            "extra_services",
+            "removed_services",
+            "sources",
+            "split_apps",
+        ):
             setattr(self, name, [item for item in getattr(self, name) if isinstance(item, str)])
-        self.column_widths = {key: min(1000, max(34, width)) for key, width in
-                              self.column_widths.items() if isinstance(width, int)}
+        self.column_widths = {
+            key: min(1000, max(34, width))
+            for key, width in self.column_widths.items()
+            if isinstance(width, int)
+        }
         if self.language not in LANGUAGES:
             self.language = ""
         if self.theme not in ("", "light", "dark"):
@@ -187,6 +217,7 @@ class Settings:
 @dataclass
 class Profile:
     """A VPN profile that the user added."""
+
     text: str = ""  # As it was in the file.
     country: str = ""  # Learned by testing it.
     username: str = ""
@@ -225,10 +256,11 @@ def _load(cls, data: object):
     if isinstance(data, dict):
         for each in fields(cls):
             value, default = data.get(each.name), getattr(item, each.name)
-            if type(value) is type(default) or (
-                default is None and type(value) is int
-            ) or (type(default) is float and type(value) is int) or (
-                each.name in ("time", "speed", "changed") and type(value) in (int, float)
+            if (
+                type(value) is type(default)
+                or (default is None and type(value) is int)
+                or (type(default) is float and type(value) is int)
+                or (each.name in ("time", "speed", "changed") and type(value) in (int, float))
             ):
                 setattr(item, each.name, value)
     return item
@@ -247,16 +279,18 @@ class Storage:
         self.saved: Callable[[], object] = lambda: None  # Called after saving the settings.
         self.folder = folder or data_dir()
         find_languages(self.folder)  # Before the settings, which may name one of them.
-        self.settings: Settings = _load(
-            Settings, modern(_read(self.folder / "settings.json")))
+        self.settings: Settings = _load(Settings, modern(_read(self.folder / "settings.json")))
         self.settings.tidy()
         self.results: dict[str, TestResult] = {}
         for key, data in _read(self.folder / "results.json").items():
             result = _load(TestResult, data)
             result.services = {
-                name: found for name, found in result.services.items()
-                if isinstance(found, list) and len(found) == 2
-                and all(isinstance(part, str) for part in found)}
+                name: found
+                for name, found in result.services.items()
+                if isinstance(found, list)
+                and len(found) == 2
+                and all(isinstance(part, str) for part in found)
+            }
             if result.status and younger(result.time, RESULT_LIFETIME):
                 self.results[key] = result
 
@@ -286,8 +320,9 @@ class Storage:
                 log.exception("Could not set the old profiles aside")
             self._unreadable = False
         data = json.dumps({name: asdict(item) for name, item in self.profiles.items()})
-        _write(self.folder / "profiles.json",
-               {"data": base64.b64encode(system.protect(data.encode())).decode()})
+        _write(
+            self.folder / "profiles.json", {"data": base64.b64encode(system.protect(data.encode())).decode()}
+        )
 
     def _load_secret(self, name: str) -> object:
         saved = _read(self.folder / name).get("data")
@@ -297,8 +332,9 @@ class Storage:
             return None  # Of another user or computer. A new one is made.
 
     def _save_secret(self, name: str, data: dict) -> None:
-        _write(self.folder / name, {"data": base64.b64encode(
-            system.protect(json.dumps(data).encode())).decode()})
+        _write(
+            self.folder / name, {"data": base64.b64encode(system.protect(json.dumps(data).encode())).decode()}
+        )
 
     # Whoever has this could take the server's place in the public list.
 
@@ -332,11 +368,17 @@ class Storage:
         saved = _read(self.folder / "mirrors.json")
         sites, rests = saved.get("sites"), saved.get("rests")
         now = time.time()
-        return ([site for site in sites if isinstance(site, str)] if isinstance(sites, list) else [],
-                # A clock that was wrong must not stop this for ever.
-                {name: until for name, until in rests.items()
-                 if isinstance(until, (int, float)) and 0 < until - now <= 86400}
-                if isinstance(rests, dict) else {})
+        return (
+            [site for site in sites if isinstance(site, str)] if isinstance(sites, list) else [],
+            # A clock that was wrong must not stop this for ever.
+            {
+                name: until
+                for name, until in rests.items()
+                if isinstance(until, (int, float)) and 0 < until - now <= 86400
+            }
+            if isinstance(rests, dict)
+            else {},
+        )
 
     def save_mirrors(self, sites: list[str], rests: dict[str, float]) -> None:
         _write(self.folder / "mirrors.json", {"sites": sites, "rests": rests})
@@ -359,8 +401,7 @@ class Storage:
         self.saved()
 
     def save_results(self) -> None:
-        _write(self.folder / "results.json",
-               {key: asdict(result) for key, result in self.results.items()})
+        _write(self.folder / "results.json", {key: asdict(result) for key, result in self.results.items()})
 
     # Each download of the list holds only about 100 of the servers that exist.
     # Remembering recent ones gives more to choose from, and an instant start.
@@ -376,14 +417,18 @@ class Storage:
         merged = {}
         kept = self.kept()
         for key, item in (known if isinstance(known, dict) else {}).items():
-            if (isinstance(item, list) and len(item) == 2 and isinstance(item[1], str)
-                    and isinstance(item[0], (int, float)) and younger(
-                        item[0], KEPT_LIFETIME if key in kept else LISTED_LIFETIME)):
+            if (
+                isinstance(item, list)
+                and len(item) == 2
+                and isinstance(item[1], str)
+                and isinstance(item[0], (int, float))
+                and younger(item[0], KEPT_LIFETIME if key in kept else LISTED_LIFETIME)
+            ):
                 merged[key] = item
-        merged.update({key: [now, row if replace or key not in merged else merged[key][1]]
-                       for key, row in rows.items()})
-        newest = sorted(merged.items(),
-                        key=lambda item: (item[0] not in kept, -item[1][0]))[:MAX_LISTED]
+        merged.update(
+            {key: [now, row if replace or key not in merged else merged[key][1]] for key, row in rows.items()}
+        )
+        newest = sorted(merged.items(), key=lambda item: (item[0] not in kept, -item[1][0]))[:MAX_LISTED]
         _write(self.folder / "servers.json", {"header": header, "rows": dict(newest)})
         return "\n".join([header, *(item[1] for _, item in newest)])
 
@@ -397,14 +442,24 @@ class Storage:
         rows, header = saved.get("rows"), saved.get("header")
         if not isinstance(rows, dict) or not isinstance(header, str):
             return "", {}
-        return header, {key: item[1] for key, item in rows.items() if key in kept
-                        and isinstance(item, list) and len(item) == 2 and isinstance(item[1], str)}
+        return header, {
+            key: item[1]
+            for key, item in rows.items()
+            if key in kept and isinstance(item, list) and len(item) == 2 and isinstance(item[1], str)
+        }
 
     def load_listed(self) -> str:
         saved = _read(self.folder / "servers.json")
         rows = saved.get("rows")
         if not isinstance(rows, dict) or not isinstance(saved.get("header"), str):
             return ""
-        return "\n".join([saved["header"], *(
-            item[1] for item in rows.values()
-            if isinstance(item, list) and len(item) == 2 and isinstance(item[1], str))])
+        return "\n".join(
+            [
+                saved["header"],
+                *(
+                    item[1]
+                    for item in rows.values()
+                    if isinstance(item, list) and len(item) == 2 and isinstance(item[1], str)
+                ),
+            ]
+        )

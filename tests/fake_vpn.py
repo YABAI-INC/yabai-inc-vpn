@@ -3,6 +3,7 @@
 It speaks real TLS and real encrypted packets, so it checks the client's whole
 path. ``lose`` decides which packets to the client disappear.
 """
+
 import asyncio
 import datetime
 import hmac
@@ -37,19 +38,23 @@ class Authority:
     def _sign(self, name, public_key, authority=False, host=None):
         now = datetime.datetime.now(datetime.timezone.utc)
         builder = (
-            x509.CertificateBuilder().subject_name(name).issuer_name(self.name)
-            .public_key(public_key).serial_number(x509.random_serial_number())
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(self.name)
+            .public_key(public_key)
+            .serial_number(x509.random_serial_number())
             .not_valid_before(now - datetime.timedelta(days=1))
             .not_valid_after(now + datetime.timedelta(days=1))
-            .add_extension(x509.BasicConstraints(ca=authority, path_length=None), critical=True))
+            .add_extension(x509.BasicConstraints(ca=authority, path_length=None), critical=True)
+        )
         if host:
-            builder = builder.add_extension(
-                x509.SubjectAlternativeName([x509.DNSName(host)]), critical=False
-            ).add_extension(
-                x509.KeyUsage(True, False, False, False, False, False, False, False, False),
-                critical=True
-            ).add_extension(
-                x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+            builder = (
+                builder.add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), critical=False)
+                .add_extension(
+                    x509.KeyUsage(True, False, False, False, False, False, False, False, False), critical=True
+                )
+                .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+            )
         return builder.sign(self.key, hashes.SHA256())
 
     def server_context(self, host):
@@ -59,9 +64,10 @@ class Authority:
         path = self.folder / f"{host}.pem"
         path.write_bytes(
             certificate.public_bytes(serialization.Encoding.PEM)
-            + key.private_bytes(serialization.Encoding.PEM,
-                                serialization.PrivateFormat.PKCS8,
-                                serialization.NoEncryption()))
+            + key.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+            )
+        )
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(path)
         return context
@@ -94,8 +100,17 @@ class _Site:
 
     def segment(self, flags, sequence, data=b"", options=b""):
         header = struct.pack(
-            "!HHIIBBHHH", 443, self.port, sequence & 0xFFFFFFFF, self.expected,
-            (20 + len(options)) // 4 << 4, flags, 65535, 0, 0)
+            "!HHIIBBHHH",
+            443,
+            self.port,
+            sequence & 0xFFFFFFFF,
+            self.expected,
+            (20 + len(options)) // 4 << 4,
+            flags,
+            65535,
+            0,
+            0,
+        )
         self.session.send_ip(6, header + options + data)
 
     def receive(self, sequence, ack, flags, data):
@@ -145,13 +160,13 @@ class _Site:
         base = len(self.sent)
         self.sent += data
         for at in range(base, len(self.sent), 1300):
-            self.segment(0x18, self.start + 1 + at, bytes(self.sent[at:at + 1300]))
+            self.segment(0x18, self.start + 1 + at, bytes(self.sent[at : at + 1300]))
         self.next = self.start + 1 + len(self.sent)
 
     def resend(self):
         at = (self.acked - self.start - 1) & 0xFFFFFFFF
         if at < len(self.sent):
-            self.segment(0x18, self.start + 1 + at, bytes(self.sent[at:at + 1300]))
+            self.segment(0x18, self.start + 1 + at, bytes(self.sent[at : at + 1300]))
 
 
 class _Session:
@@ -179,10 +194,10 @@ class _Session:
         elif opcode == 4:
             # Real clients attach acknowledgements, and their own number follows.
             at = 10 + (packet[9] * 4 + 8 if packet[9] else 0)
-            number = struct.unpack("!I", packet[at:at + 4])[0]
-            self._send(bytes([5 << 3]) + self.id + b"\1" + packet[at:at + 4] + self.client)
+            number = struct.unpack("!I", packet[at : at + 4])[0]
+            self._send(bytes([5 << 3]) + self.id + b"\1" + packet[at : at + 4] + self.client)
             if number >= self.expected:
-                self.early[number] = packet[at + 4:]
+                self.early[number] = packet[at + 4 :]
             while self.expected in self.early:
                 self.in_.write(self.early.pop(self.expected))
                 self.expected += 1
@@ -205,14 +220,12 @@ class _Session:
         if not self.keys and len(self.plain) >= 5 + 48 + 64 + 2:
             at = 5 + 112
             for _ in range(4):  # Options, user name, password, details.
-                at += 2 + int.from_bytes(self.plain[at:at + 2], "big")
-            secret, random1, random2 = (
-                self.plain[5:53], self.plain[53:85], self.plain[85:117])
+                at += 2 + int.from_bytes(self.plain[at : at + 2], "big")
+            secret, random1, random2 = (self.plain[5:53], self.plain[53:85], self.plain[85:117])
             self.plain = self.plain[at:]
             mine1, mine2 = os.urandom(32), os.urandom(32)
             master = prf(secret, b"OpenVPN master secret", random1 + mine1, 48)
-            self.keys = prf(master, b"OpenVPN key expansion",
-                            random2 + mine2 + self.client + self.id, 256)
+            self.keys = prf(master, b"OpenVPN key expansion", random2 + mine2 + self.client + self.id, 256)
             self.tls.write(b"\0\0\0\0\2" + mine1 + mine2 + b"\0\3V4\0")
         if b"PUSH_REQUEST\0" in self.plain:
             self.plain = b""
@@ -221,14 +234,13 @@ class _Session:
                 self.server.full_for -= 1
                 self.tls.write(b"AUTH_FAILED\0")
             else:
-                self.tls.write(b"PUSH_REPLY,ping 3,ifconfig 10.0.0.2 10.0.0.1,"
-                               b"dhcp-option DNS 10.0.0.1\0")
+                self.tls.write(b"PUSH_REPLY,ping 3,ifconfig 10.0.0.2 10.0.0.1,dhcp-option DNS 10.0.0.1\0")
         self.flush()
 
     def flush(self):
         data = self.out.read()
         for at in range(0, len(data), 1000):
-            self.control(4, data[at:at + 1000])
+            self.control(4, data[at : at + 1000])
 
     def data(self, packet):
         tag, body = packet[1:21], packet[21:]
@@ -236,7 +248,7 @@ class _Session:
             self.server.forged += 1
             return
         plain = Cipher(AES(self.keys[:16]), modes.CBC(body[:16])).decryptor().update(body[16:])
-        ip = plain[4:-plain[-1]]
+        ip = plain[4 : -plain[-1]]
         if ip[0] != 0x45 or not self.server.traffic:
             return
         assert checksum(ip[:20]) == 0
@@ -246,16 +258,20 @@ class _Session:
         self.target = ip[16:20]
         if ip[9] == 17:
             question = segment[8:]
-            answer = (question[:2] + b"\x81\x80\0\1\0\1\0\0\0\0" + question[12:]
-                      + b"\xc0\x0c\0\1\0\1\0\0\0\x3c\0\4" + SITE)
+            answer = (
+                question[:2]
+                + b"\x81\x80\0\1\0\1\0\0\0\0"
+                + question[12:]
+                + b"\xc0\x0c\0\1\0\1\0\0\0\x3c\0\4"
+                + SITE
+            )
             self.send_ip(17, struct.pack("!HHHH", 53, port, 8 + len(answer), 0) + answer)
         elif ip[9] == 6:
             sequence, ack = struct.unpack("!II", segment[4:12])
             if segment[13] & 2 and port not in self.sites:
                 self.sites[port] = _Site(self, port, sequence)
             if port in self.sites:
-                self.sites[port].receive(
-                    sequence, ack, segment[13], segment[(segment[12] >> 4) * 4:])
+                self.sites[port].receive(sequence, ack, segment[13], segment[(segment[12] >> 4) * 4 :])
 
     def send_ip(self, kind, segment):
         self.server.sent += 1
@@ -268,7 +284,8 @@ class _Session:
         pad = 16 - len(plain) % 16
         iv = os.urandom(16)
         body = iv + Cipher(AES(self.keys[128:144]), modes.CBC(iv)).encryptor().update(
-            plain + bytes([pad]) * pad)
+            plain + bytes([pad]) * pad
+        )
         packet = bytes([6 << 3]) + hmac.digest(self.keys[192:212], body, "sha1") + body
         if self.server.shuffle and self.server.sent % 5 == 0:
             asyncio.get_running_loop().call_later(0.01, self._send, packet)
@@ -296,8 +313,9 @@ class FakeVpn:
         lines = {"Content-Length": str(len(body)), **headers}
         if "Transfer-Encoding" in lines:
             del lines["Content-Length"]
-        return (f"HTTP/1.1 {status} X\r\n" + "".join(
-            f"{k}: {v}\r\n" for k, v in lines.items()) + "\r\n").encode() + body
+        return (
+            f"HTTP/1.1 {status} X\r\n" + "".join(f"{k}: {v}\r\n" for k, v in lines.items()) + "\r\n"
+        ).encode() + body
 
     async def start_tcp(self):
         async def serve(reader, writer):
@@ -325,10 +343,10 @@ class FakeVpn:
                     self.lost += 1
                     return
                 if address not in sessions:
-                    sessions[address] = _Session(
-                        server, lambda p: self.transport.sendto(p, address))
+                    sessions[address] = _Session(server, lambda p: self.transport.sendto(p, address))
                 sessions[address].packet(data)
 
         self.listener, _ = await asyncio.get_running_loop().create_datagram_endpoint(
-            Protocol, local_addr=("127.0.0.1", 0))
+            Protocol, local_addr=("127.0.0.1", 0)
+        )
         return self.listener.get_extra_info("sockname")[1]

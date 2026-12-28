@@ -13,6 +13,7 @@ It trusts nothing it is sent. A server's settings are checked value by value and
 into a profile of our own (see config.py), programs are only ever run from where only
 administrators can change them, and nothing it is sent is ever used as a command.
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -51,9 +52,14 @@ def _apps(paths: object) -> list[str]:
     if not isinstance(paths, list) or len(paths) > 200:
         raise Refused("programs")
     for path in paths:
-        if type(path) is not str or '"' in path or not path.isprintable() \
-                or not path.lower().endswith(".exe") or not Path(path).is_absolute() \
-                or path.startswith("\\\\"):
+        if (
+            type(path) is not str
+            or '"' in path
+            or not path.isprintable()
+            or not path.lower().endswith(".exe")
+            or not Path(path).is_absolute()
+            or path.startswith("\\\\")
+        ):
             raise Refused("program")
     return paths
 
@@ -70,8 +76,16 @@ class Tasks:
     The public methods are the whole list; see ``ALLOWED``.
     """
 
-    ALLOWED = ("connect", "disconnect", "block", "unblock", "install", "remove_driver",
-               "open_port", "close_port")
+    ALLOWED = (
+        "connect",
+        "disconnect",
+        "block",
+        "unblock",
+        "install",
+        "remove_driver",
+        "open_port",
+        "close_port",
+    )
 
     def __init__(self, tell: Callable[[dict], None]):
         self._tell = tell
@@ -87,9 +101,18 @@ class Tasks:
 
     # -- the connection -----------------------------------------------------
 
-    def connect(self, number: int, server: dict, *, leak_protection: bool = True,
-                dns: list[str] = (), seconds: float = 40, refusals: int = 0, mode: str = "",
-                apps: list[str] = ()) -> None:
+    def connect(
+        self,
+        number: int,
+        server: dict,
+        *,
+        leak_protection: bool = True,
+        dns: list[str] = (),
+        seconds: float = 40,
+        refusals: int = 0,
+        mode: str = "",
+        apps: list[str] = (),
+    ) -> None:
         """Start connecting. Everything after that is told as events with this number."""
         config = from_plain(server)
         dns = tuple(str(ipaddress.IPv4Address(address)) for address in dns)
@@ -113,8 +136,11 @@ class Tasks:
             def state(state: str, message: str) -> None:
                 nonlocal unnamed
                 if not system.WINDOWS:
-                    if state == engine.CONNECTED and not self._names_inside(
-                            dns or config.dns or DEFAULT_DNS, config, process) and leak_protection is True:
+                    if (
+                        state == engine.CONNECTED
+                        and not self._names_inside(dns or config.dns or DEFAULT_DNS, config, process)
+                        and leak_protection is True
+                    ):
                         unnamed = True
                         process.stop()
                         return
@@ -126,15 +152,21 @@ class Tasks:
                     message = self._start_split(mode, apps, home, config, process)
                 elif state == engine.CONNECTED and homes:
                     self._cut_older(homes, config, process)
-                elif state == engine.FAILED and not self._blocked \
-                        or state == engine.DISCONNECTED:
+                elif state == engine.FAILED and not self._blocked or state == engine.DISCONNECTED:
                     # While the kill switch blocks, chosen apps must keep their way out.
                     self._end_split()
                 if state != engine.CONNECTED:
                     self._end_cut()
                 self._state = state
-                self._tell({"event": "state", "number": number, "state": state,
-                            "message": message, "address": self._inside(config, process)})
+                self._tell(
+                    {
+                        "event": "state",
+                        "number": number,
+                        "state": state,
+                        "message": message,
+                        "address": self._inside(config, process),
+                    }
+                )
 
             def line(text: str) -> None:
                 self._tell({"event": "log", "number": number, "line": text})
@@ -145,20 +177,29 @@ class Tasks:
             ipv6 = system.WINDOWS or unix.has_ipv6()
             if config.proto == "wireguard":
                 binary = wireguard.find_wireguard()
-                text = build_wireguard(config, leak_protection=leak_protection is True, dns=dns,
-                                       only_apps=only, ipv6=ipv6)
+                text = build_wireguard(
+                    config, leak_protection=leak_protection is True, dns=dns, only_apps=only, ipv6=ipv6
+                )
                 if not system.WINDOWS:  # We do that ourselves; its way needs another program.
                     text = re.sub(r"(?m)^DNS = .*\n", "", text)
                 make = lambda: wireguard.WireGuardProcess(
-                    binary, text, state, line, seconds, on_traffic=traffic)
+                    binary, text, state, line, seconds, on_traffic=traffic
+                )
             else:
                 binary = engine.find_openvpn()
-                text = build_config(config, leak_protection=leak_protection is True,
-                                    windows=system.WINDOWS, dns=dns, only_apps=only, ipv6=ipv6)
+                text = build_config(
+                    config,
+                    leak_protection=leak_protection is True,
+                    windows=system.WINDOWS,
+                    dns=dns,
+                    only_apps=only,
+                    ipv6=ipv6,
+                )
                 if not system.WINDOWS:  # We do that ourselves, for every version of OpenVPN.
                     text += "setenv opt dns-updown disable\n"
                 make = lambda: engine.VpnProcess(
-                    binary, text, state, line, seconds, refusals, on_traffic=traffic)
+                    binary, text, state, line, seconds, refusals, on_traffic=traffic
+                )
             if not binary:
                 raise Refused("the VPN program is not installed")
             process = self._process = make()
@@ -255,8 +296,9 @@ class Tasks:
 
     # -- the kill switch ----------------------------------------------------
 
-    def block(self, servers: list[str], tunnel: str = "", programs: list[str] = (),
-              around: bool = False) -> None:
+    def block(
+        self, servers: list[str], tunnel: str = "", programs: list[str] = (), around: bool = False
+    ) -> None:
         if tunnel:
             tunnel = str(ipaddress.IPv4Address(tunnel))
         servers = [str(ipaddress.IPv4Address(server)) for server in servers]
@@ -325,15 +367,17 @@ def answer(tasks: Tasks, message: object) -> dict:
         return {"id": number, "problem": str(error)}
     except Exception as error:  # Whatever it was, the app must get an answer.
         log.warning("Helper: %r", error)
-        return {"id": number, "error": repr(error) if isinstance(
-            error, (Refused, ConfigError)) else type(error).__name__}
+        return {
+            "id": number,
+            "error": repr(error) if isinstance(error, (Refused, ConfigError)) else type(error).__name__,
+        }
 
 
 # -- the pipe ---------------------------------------------------------------
 
+
 class _Attributes(ctypes.Structure):
-    _fields_ = [("length", ctypes.c_uint32), ("descriptor", ctypes.c_void_p),
-                ("inherit", ctypes.c_int)]
+    _fields_ = [("length", ctypes.c_uint32), ("descriptor", ctypes.c_void_p), ("inherit", ctypes.c_int)]
 
 
 # Windows itself and administrators may do anything, people at this computer may talk to it,
@@ -346,15 +390,16 @@ def _listen(name: str) -> int:
     advapi, kernel = ctypes.WinDLL("advapi32"), ctypes.WinDLL("kernel32", use_last_error=True)
     descriptor = ctypes.c_void_p()
     if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            _WHO, 1, ctypes.byref(descriptor), None):
+        _WHO, 1, ctypes.byref(descriptor), None
+    ):
         raise OSError("the pipe could not be protected")
     attributes = _Attributes(ctypes.sizeof(_Attributes), descriptor, 0)
     both_ways, overlapped, only_one = 3, 0x40000000, 0x80000
     messages = 4 | 2
     kernel.CreateNamedPipeW.restype = ctypes.c_void_p
     handle = kernel.CreateNamedPipeW(
-        PIPE + name, both_ways | overlapped | only_one, messages, 1, 65536, 65536, 0,
-        ctypes.byref(attributes))
+        PIPE + name, both_ways | overlapped | only_one, messages, 1, 65536, 65536, 0, ctypes.byref(attributes)
+    )
     if handle in (None, ctypes.c_void_p(-1).value):
         raise ctypes.WinError(ctypes.get_last_error())
     return handle
@@ -375,8 +420,7 @@ def hang_up(pipe) -> None:
 
 def visitor(handle: int) -> int:
     number = ctypes.c_uint32()
-    ctypes.windll.kernel32.GetNamedPipeClientProcessId(
-        ctypes.c_void_p(handle), ctypes.byref(number))
+    ctypes.windll.kernel32.GetNamedPipeClientProcessId(ctypes.c_void_p(handle), ctypes.byref(number))
     return number.value
 
 
@@ -420,7 +464,8 @@ def serve(name: str, expected: int = 0, stop: threading.Event | None = None) -> 
     pipe = PipeConnection(handle)
     who = visitor(handle)
     if (expected and who != expected) or (
-            system.FROZEN and program_of(who).lower() != system.own_program().lower()):
+        system.FROZEN and program_of(who).lower() != system.own_program().lower()
+    ):
         log.warning("Helper: another program (%s) was turned away", program_of(who))
         hang_up(pipe)
         return
@@ -455,9 +500,12 @@ def _work(pipe, stop: threading.Event | None = None) -> None:
 
 # -- as a Windows service ---------------------------------------------------
 
+
 class _Status(ctypes.Structure):
-    _fields_ = [(name, ctypes.c_uint32) for name in (
-        "kind", "state", "accepts", "code", "own_code", "step", "patience")]
+    _fields_ = [
+        (name, ctypes.c_uint32)
+        for name in ("kind", "state", "accepts", "code", "own_code", "step", "patience")
+    ]
 
 
 def run_service() -> int:
@@ -469,8 +517,9 @@ def run_service() -> int:
     own_process, stopped, running = 0x10, 1, 4
     accept_stop_and_shutdown = 1 | 4
     stop = threading.Event()
-    Handler = ctypes.WINFUNCTYPE(wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
-                                 ctypes.c_void_p, ctypes.c_void_p)
+    Handler = ctypes.WINFUNCTYPE(
+        wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p
+    )
     Main = ctypes.WINFUNCTYPE(None, wintypes.DWORD, ctypes.POINTER(wintypes.LPWSTR))
 
     @Handler
@@ -484,8 +533,12 @@ def run_service() -> int:
         handle = wintypes.HANDLE(api.RegisterServiceCtrlHandlerExW(SERVICE, control, None))
 
         def say(state: int) -> None:
-            api.SetServiceStatus(handle, ctypes.byref(_Status(
-                own_process, state, accept_stop_and_shutdown if state == running else 0)))
+            api.SetServiceStatus(
+                handle,
+                ctypes.byref(
+                    _Status(own_process, state, accept_stop_and_shutdown if state == running else 0)
+                ),
+            )
 
         say(running)
         try:
@@ -502,8 +555,7 @@ def run_service() -> int:
 
 
 # People at this computer may start it and ask about it; only administrators may change it.
-_SERVICE_RIGHTS = ("D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)"
-                   "(A;;CCLCSWRPLOCRRC;;;IU)")
+_SERVICE_RIGHTS = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPLOCRRC;;;IU)"
 
 
 def install_service() -> int:
@@ -511,11 +563,24 @@ def install_service() -> int:
     run = splittunnel._sc
     run("stop", SERVICE)
     run("delete", SERVICE)
-    done = run("create", SERVICE, "type=", "own", "start=", "demand",
-               "binPath=", f'"{system.own_program()}" --service',
-               "DisplayName=", f"{APP_NAME} helper")
-    run("description", SERVICE, f"Connects and disconnects the VPN for {APP_NAME}, so that "
-                                "the app itself needs no administrator rights.")
+    done = run(
+        "create",
+        SERVICE,
+        "type=",
+        "own",
+        "start=",
+        "demand",
+        "binPath=",
+        f'"{system.own_program()}" --service',
+        "DisplayName=",
+        f"{APP_NAME} helper",
+    )
+    run(
+        "description",
+        SERVICE,
+        f"Connects and disconnects the VPN for {APP_NAME}, so that "
+        "the app itself needs no administrator rights.",
+    )
     run("sdset", SERVICE, _SERVICE_RIGHTS)
     return done.returncode
 
@@ -541,10 +606,11 @@ def _set_up_logging() -> None:
     try:
         folder = system.windows_folder() / "Temp" if system.WINDOWS else Path("/var/log")
         handler = RotatingFileHandler(
-            folder / "ImmersionVPN-helper.log", maxBytes=500_000,
-            backupCount=1, encoding="utf-8")
-        logging.basicConfig(level=logging.INFO, handlers=[handler],
-                            format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+            folder / "ImmersionVPN-helper.log", maxBytes=500_000, backupCount=1, encoding="utf-8"
+        )
+        logging.basicConfig(
+            level=logging.INFO, handlers=[handler], format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+        )
     except OSError:
         pass
 

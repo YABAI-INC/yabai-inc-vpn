@@ -1,4 +1,5 @@
 """Country names by two-letter code."""
+
 from __future__ import annotations
 
 from . import i18n

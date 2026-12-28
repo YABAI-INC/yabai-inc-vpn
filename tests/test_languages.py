@@ -1,4 +1,5 @@
 """Further languages, from the project's page on GitHub."""
+
 import json
 from pathlib import Path
 
@@ -19,8 +20,13 @@ FILES = Path(__file__).parent.parent / "languages"
 def github(monkeypatch):
     """The folder of this repository, as GitHub would serve it."""
     pages = {path.name: path.read_bytes() for path in FILES.glob("*.json")}
-    monkeypatch.setattr(web, "get", lambda url, *a, **k: web.Page(
-        200 if url.rsplit("/")[-1] in pages else 404, url, pages.get(url.rsplit("/")[-1], b"")))
+    monkeypatch.setattr(
+        web,
+        "get",
+        lambda url, *a, **k: web.Page(
+            200 if url.rsplit("/")[-1] in pages else 404, url, pages.get(url.rsplit("/")[-1], b"")
+        ),
+    )
     monkeypatch.setattr(languages, "URL", "https://example.com/")
     yield pages
     for code in list(storage.ADDED):
@@ -53,18 +59,30 @@ def test_an_added_language_is_there_after_a_restart(github, tmp_path):
 
 
 def test_harmful_or_broken_texts_are_left_out(github, tmp_path):
-    github["it.json"] = json.dumps({"countries": {"JP": "Giappone", "DE": 5}, "texts": {
-        "Connect": "Connetti", "Cancel": "<img src='http://x'>", "Save": "Salva {", "Close": 3,
-        "{n} min": "{n.__class__} min", "{n} h": "{m} h", "{n} days": "{n} giorni"}}).encode()
+    github["it.json"] = json.dumps(
+        {
+            "countries": {"JP": "Giappone", "DE": 5},
+            "texts": {
+                "Connect": "Connetti",
+                "Cancel": "<img src='http://x'>",
+                "Save": "Salva {",
+                "Close": 3,
+                "{n} min": "{n.__class__} min",
+                "{n} h": "{m} h",
+                "{n} days": "{n} giorni",
+            },
+        }
+    ).encode()
     languages.add(Storage(tmp_path), "it", "Italiano")
     assert i18n.load("it") == {
-        **i18n.load("it"), "texts": {"Connect": "Connetti", "{n} days": "{n} giorni"},
-        "countries": {"JP": "Giappone"}}
+        **i18n.load("it"),
+        "texts": {"Connect": "Connetti", "{n} days": "{n} giorni"},
+        "countries": {"JP": "Giappone"},
+    }
 
 
 def test_the_list_cannot_name_other_files(github):
-    github["index.json"] = json.dumps(
-        {"../it": "A", "de": "B", "it": "", "xx": "C", "yy": 3}).encode()
+    github["index.json"] = json.dumps({"../it": "A", "de": "B", "it": "", "xx": "C", "yy": 3}).encode()
     assert languages.available() == {"xx": "C"}
 
 

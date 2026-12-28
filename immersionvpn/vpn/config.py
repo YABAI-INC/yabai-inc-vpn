@@ -5,6 +5,7 @@ OpenVPN runs as administrator, and a profile can make it start other programs
 passed on: the few values we need are read, validated, and written into a
 profile of our own.
 """
+
 from __future__ import annotations
 
 import base64
@@ -14,24 +15,26 @@ import re
 from dataclasses import asdict, dataclass, fields, replace
 
 CIPHERS = {
-    "AES-128-CBC", "AES-192-CBC", "AES-256-CBC",
-    "AES-128-GCM", "AES-192-GCM", "AES-256-GCM", "CHACHA20-POLY1305",
+    "AES-128-CBC",
+    "AES-192-CBC",
+    "AES-256-CBC",
+    "AES-128-GCM",
+    "AES-192-GCM",
+    "AES-256-GCM",
+    "CHACHA20-POLY1305",
 }
 DIGESTS = {"SHA1", "SHA256", "SHA384", "SHA512"}
 DEFAULT_DNS = ("8.8.8.8", "1.1.1.1")
 MODERN_CIPHERS = ("AES-256-GCM", "AES-128-GCM")
 
 _HOSTNAME = re.compile(r"(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\Z")
-_PEM = re.compile(
-    r"-----BEGIN ([A-Z ]+)-----\n(?:[A-Za-z0-9+/=]+\n)+-----END \1-----\Z"
-)
+_PEM = re.compile(r"-----BEGIN ([A-Z ]+)-----\n(?:[A-Za-z0-9+/=]+\n)+-----END \1-----\Z")
 _PEM_IN_TEXT = re.compile(r"-----BEGIN ([A-Z ]+)-----.*?-----END \1-----", re.S)
 
 
 def parse_dns(text: str) -> tuple[str, ...]:
     """Up to two IPv4 addresses. Raises ValueError for anything else."""
-    addresses = tuple(str(ipaddress.IPv4Address(part))
-                      for part in text.replace(",", " ").split())
+    addresses = tuple(str(ipaddress.IPv4Address(part)) for part in text.replace(",", " ").split())
     if len(addresses) > 2:
         raise ValueError("too many addresses")
     return addresses
@@ -129,8 +132,7 @@ def parse_config(text: str, personal: bool = False) -> ServerConfig:
         cipher=choice("cipher", "AES-128-CBC", CIPHERS),
         auth=choice("auth", "SHA1", DIGESTS),
         ca=_pem(text, "ca"),
-        **(_login(text, options) if personal else
-           {"cert": _pem(text, "cert"), "key": _pem(text, "key")}),
+        **(_login(text, options) if personal else {"cert": _pem(text, "cert"), "key": _pem(text, "key")}),
     )
 
 
@@ -144,8 +146,9 @@ def _tidy_options(options: dict[str, list[str]]) -> None:
     proto = remote[2] if len(remote) > 2 else (options.get("proto") or ["udp"])[0]
     options["proto"] = [re.sub(r"[46]?(-client)?\Z", "", proto.lower())]
     listed = (options.get("data-ciphers") or options.get("ncp-ciphers") or [""])[0].split(":")
-    options["cipher"] = [next(name for name in (
-        *listed, *options.get("cipher", []), "AES-256-GCM") if name.upper() in CIPHERS)]
+    options["cipher"] = [
+        next(name for name in (*listed, *options.get("cipher", []), "AES-256-GCM") if name.upper() in CIPHERS)
+    ]
 
 
 def _login(text: str, options: dict[str, list[str]]) -> dict:
@@ -181,8 +184,9 @@ def _login(text: str, options: dict[str, list[str]]) -> dict:
 
 def _check_login(*texts: str) -> None:
     # A line break, or the end of the block it is written in, could add options to the profile.
-    if any(not 0 < len(text) <= 256 or not text.isprintable() or text.strip().startswith("<")
-           for text in texts):
+    if any(
+        not 0 < len(text) <= 256 or not text.isprintable() or text.strip().startswith("<") for text in texts
+    ):
         raise ConfigError("invalid user name or password")
 
 
@@ -220,8 +224,7 @@ def parse_wireguard(text: str) -> ServerConfig:
     if peers != 1:
         raise ConfigError("needs exactly one server")
     host, _, port = values.get("peer.endpoint", "").rpartition(":")
-    if not (_HOSTNAME.match(host) and port.isascii() and port.isdigit()
-            and 1 <= int(port) <= 65535):
+    if not (_HOSTNAME.match(host) and port.isascii() and port.isdigit() and 1 <= int(port) <= 65535):
         raise ConfigError("invalid endpoint")
     if "0.0.0.0/0" not in many("peer.allowedips"):
         raise ConfigError("not made for all traffic")
@@ -239,10 +242,17 @@ def parse_wireguard(text: str) -> ServerConfig:
             pass  # A search domain.
     psk = values.get("peer.presharedkey", "")
     return ServerConfig(
-        host=host, port=int(port), proto="wireguard", cipher="CHACHA20-POLY1305", auth="",
+        host=host,
+        port=int(port),
+        proto="wireguard",
+        cipher="CHACHA20-POLY1305",
+        auth="",
         ca=_wg_key(values.get("peer.publickey", "")),
         key=_wg_key(values.get("interface.privatekey", "")),
-        addresses=addresses, dns=tuple(resolvers), psk=_wg_key(psk) if psk else "")
+        addresses=addresses,
+        dns=tuple(resolvers),
+        psk=_wg_key(psk) if psk else "",
+    )
 
 
 def to_plain(config: ServerConfig) -> dict:
@@ -259,17 +269,23 @@ def from_plain(data: dict) -> ServerConfig:
     known = {field.name: field for field in fields(ServerConfig)}
     if not isinstance(data, dict) or set(data) - set(known):
         raise ConfigError("unknown setting")
-    values = {name: tuple(value) if isinstance(value, list) else value
-              for name, value in data.items()}
+    values = {name: tuple(value) if isinstance(value, list) else value for name, value in data.items()}
     try:
         config = ServerConfig(**values)
     except TypeError:
         raise ConfigError("missing setting") from None
     texts = [getattr(config, name) for name, field in known.items() if field.type == "str"]
-    lists = [*config.addresses, *config.dns] if (
-        type(config.addresses) is tuple and type(config.dns) is tuple) else [None]
-    if any(type(text) is not str for text in (*texts, *lists)) or type(config.port) is not int \
-            or type(config.negotiate) is not bool or type(config.needs_login) is not bool:
+    lists = (
+        [*config.addresses, *config.dns]
+        if (type(config.addresses) is tuple and type(config.dns) is tuple)
+        else [None]
+    )
+    if (
+        any(type(text) is not str for text in (*texts, *lists))
+        or type(config.port) is not int
+        or type(config.negotiate) is not bool
+        or type(config.needs_login) is not bool
+    ):
         raise ConfigError("wrong kind of value")
 
     def need(right: object, what: str) -> None:
@@ -283,8 +299,11 @@ def from_plain(data: dict) -> ServerConfig:
         for key in (config.ca, config.key, *([config.psk] if config.psk else [])):
             _wg_key(key)
         try:
-            need(config.addresses and all(
-                str(ipaddress.ip_interface(part)) == part for part in config.addresses), "address")
+            need(
+                config.addresses
+                and all(str(ipaddress.ip_interface(part)) == part for part in config.addresses),
+                "address",
+            )
             need(all(str(ipaddress.ip_address(part)) == part for part in config.dns), "dns")
         except ValueError:
             raise ConfigError("invalid address") from None
@@ -292,8 +311,10 @@ def from_plain(data: dict) -> ServerConfig:
     need(config.proto in ("tcp", "udp"), "proto")
     need(config.auth in DIGESTS, "auth")
     for block in (config.ca, config.cert, config.key):
-        need(not block or all(
-            _PEM.match(item) for item in re.split(r"(?<=-----)\n(?=-----BEGIN)", block)), "key")
+        need(
+            not block or all(_PEM.match(item) for item in re.split(r"(?<=-----)\n(?=-----BEGIN)", block)),
+            "key",
+        )
     need(config.ca, "ca")
     if config.username or config.password:
         _check_login(config.username, config.password)
@@ -309,32 +330,50 @@ def from_plain(data: dict) -> ServerConfig:
 APPS_METRIC = 9000
 
 
-def build_wireguard(config: ServerConfig, *, leak_protection: bool = True,
-                    dns: tuple[str, ...] = (), only_apps: bool = False,
-                    ipv6: bool = True) -> str:
+def build_wireguard(
+    config: ServerConfig,
+    *,
+    leak_protection: bool = True,
+    dns: tuple[str, ...] = (),
+    only_apps: bool = False,
+    ipv6: bool = True,
+) -> str:
     """With all traffic allowed, WireGuard for Windows also blocks everything outside.
 
     ``only_apps`` leaves the computer's routes alone; see splittunnel.py. Without ``ipv6``
     this computer has none, and could not be given an address of that kind.
     """
-    allowed = "0.0.0.0/0, ::/0" if leak_protection and not only_apps \
-        else "0.0.0.0/1, 128.0.0.0/1"
+    allowed = "0.0.0.0/0, ::/0" if leak_protection and not only_apps else "0.0.0.0/1, 128.0.0.0/1"
     addresses = config.addresses
     if not ipv6:
         allowed = allowed.removesuffix(", ::/0")
         addresses = [address for address in addresses if ":" not in address]
-    return "\n".join([
-        "[Interface]", f"PrivateKey = {config.key}", f"Address = {', '.join(addresses)}",
-        "Table = off" if only_apps else f"DNS = {', '.join(dns or config.dns or DEFAULT_DNS)}", "",
-        "[Peer]", f"PublicKey = {config.ca}",
-        *([f"PresharedKey = {config.psk}"] if config.psk else []),
-        f"AllowedIPs = {allowed}", f"Endpoint = {config.host}:{config.port}",
-        "PersistentKeepalive = 25", ""])
+    return "\n".join(
+        [
+            "[Interface]",
+            f"PrivateKey = {config.key}",
+            f"Address = {', '.join(addresses)}",
+            "Table = off" if only_apps else f"DNS = {', '.join(dns or config.dns or DEFAULT_DNS)}",
+            "",
+            "[Peer]",
+            f"PublicKey = {config.ca}",
+            *([f"PresharedKey = {config.psk}"] if config.psk else []),
+            f"AllowedIPs = {allowed}",
+            f"Endpoint = {config.host}:{config.port}",
+            "PersistentKeepalive = 25",
+            "",
+        ]
+    )
 
 
 def build_config(
-    config: ServerConfig, *, leak_protection: bool = True, windows: bool = True,
-    handshake_only: bool = False, dns: tuple[str, ...] = (), only_apps: bool = False,
+    config: ServerConfig,
+    *,
+    leak_protection: bool = True,
+    windows: bool = True,
+    handshake_only: bool = False,
+    dns: tuple[str, ...] = (),
+    only_apps: bool = False,
     ipv6: bool = True,
 ) -> str:
     """Write the profile OpenVPN will actually run.
@@ -372,7 +411,9 @@ def build_config(
     ]
     if handshake_only:
         lines += [
-            "dev null", "ifconfig-noexec", "route-noexec",
+            "dev null",
+            "ifconfig-noexec",
+            "route-noexec",
             # OpenVPN 2.7 would otherwise wait for the server's address and
             # routes to appear on an adapter that does not exist.
             'pull-filter ignore "ifconfig"',
@@ -386,21 +427,25 @@ def build_config(
             "dev tun",
             # Servers usually ask for this too; ours replaces theirs.
             'pull-filter ignore "redirect-gateway"',
-            *([f"route 0.0.0.0 0.0.0.0 vpn_gateway {APPS_METRIC}",
-               'pull-filter ignore "dhcp-option"', 'pull-filter ignore "block-outside-dns"',
-               *(["redirect-gateway ipv6 !ipv4"] if leaves_ipv6 else [])] if only_apps else [
-                f"redirect-gateway def1{' ipv6' if leaves_ipv6 else ''}",
-                # Used in addition to any resolver the server announces.
-                *(f"dhcp-option DNS {ipaddress.IPv4Address(address)}"
-                  for address in dns or DEFAULT_DNS)]),
+            *(
+                [
+                    f"route 0.0.0.0 0.0.0.0 vpn_gateway {APPS_METRIC}",
+                    'pull-filter ignore "dhcp-option"',
+                    'pull-filter ignore "block-outside-dns"',
+                    *(["redirect-gateway ipv6 !ipv4"] if leaves_ipv6 else []),
+                ]
+                if only_apps
+                else [
+                    f"redirect-gateway def1{' ipv6' if leaves_ipv6 else ''}",
+                    # Used in addition to any resolver the server announces.
+                    *(f"dhcp-option DNS {ipaddress.IPv4Address(address)}" for address in dns or DEFAULT_DNS),
+                ]
+            ),
         ]
         if leak_protection:
             # VPN Gate tunnels are IPv4 only. Without this, IPv6 traffic would
             # go around the VPN and show the user's real location.
-            lines += [
-                'pull-filter ignore "ifconfig-ipv6"',
-                'pull-filter ignore "route-ipv6"',
-            ]
+            lines += ['pull-filter ignore "ifconfig-ipv6"', 'pull-filter ignore "route-ipv6"']
             if ipv6:
                 lines += ["ifconfig-ipv6 fd15:53b6:dead::2/64 fd15:53b6:dead::1", "block-ipv6"]
             if windows and not only_apps:
@@ -419,7 +464,11 @@ def build_config(
         digits = config.static_key
         if config.key_direction:
             lines.append(f"key-direction {config.key_direction}")
-        lines += [f"<{config.static_kind}>", "-----BEGIN OpenVPN Static key V1-----",
-                  *(digits[at:at + 32] for at in range(0, len(digits), 32)),
-                  "-----END OpenVPN Static key V1-----", f"</{config.static_kind}>"]
+        lines += [
+            f"<{config.static_kind}>",
+            "-----BEGIN OpenVPN Static key V1-----",
+            *(digits[at : at + 32] for at in range(0, len(digits), 32)),
+            "-----END OpenVPN Static key V1-----",
+            f"</{config.static_kind}>",
+        ]
     return "\n".join(lines) + "\n"

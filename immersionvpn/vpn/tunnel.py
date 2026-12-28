@@ -9,6 +9,7 @@ Supported: what VPN Gate servers use, which is a TLS control channel without
 tls-auth, AES-CBC data packets with an HMAC, and IPv4. For other servers also a
 login, tls-auth, tls-crypt and the newer ciphers. wireguard.py builds on this.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -36,14 +37,24 @@ _CLIENT_RESET, _SERVER_RESET = 7, 8
 _PING = bytes.fromhex("2a187bf3641eb4cb07ed2d0a981fc748")
 _GOODBYE = bytes.fromhex("287f346bd4ef7a812d56b8d3afc5459c06")
 _CONNECT_SECONDS, _ANSWER_SECONDS = 3, 3
-_KEY_SIZES = {"AES-128-CBC": 16, "AES-192-CBC": 24, "AES-256-CBC": 32,
-              "AES-128-GCM": 16, "AES-192-GCM": 24, "AES-256-GCM": 32, "CHACHA20-POLY1305": 32}
+_KEY_SIZES = {
+    "AES-128-CBC": 16,
+    "AES-192-CBC": 24,
+    "AES-256-CBC": 32,
+    "AES-128-GCM": 16,
+    "AES-192-GCM": 24,
+    "AES-256-GCM": 32,
+    "CHACHA20-POLY1305": 32,
+}
 _NO_PEER = 0xFFFFFF
-_ABOUT_US = ("IV_VER=2.6.0\nIV_PROTO=2\nIV_NCP=2\n"
-             "IV_CIPHERS=AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305:AES-256-CBC:AES-128-CBC\n")
+_ABOUT_US = (
+    "IV_VER=2.6.0\nIV_PROTO=2\nIV_NCP=2\n"
+    "IV_CIPHERS=AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305:AES-256-CBC:AES-128-CBC\n"
+)
 
 
 # -- key exchange -----------------------------------------------------------
+
 
 def _p_hash(digest: str, secret: bytes, seed: bytes, length: int) -> bytes:
     output, block = b"", seed
@@ -97,7 +108,7 @@ class Wrapping:
 
     def __init__(self, config: ServerConfig, client: bool = True):
         raw = bytes.fromhex(config.static_key)
-        halves = [(raw[at:at + 64], raw[at + 64:at + 128]) for at in (0, 128)]  # Cipher, HMAC.
+        halves = [(raw[at : at + 64], raw[at + 64 : at + 128]) for at in (0, 128)]  # Cipher, HMAC.
         self.crypt = config.static_kind == "tls-crypt"
         self.digest = "sha256" if self.crypt else config.auth.lower()
         self.size = hashlib.new(self.digest).digest_size
@@ -109,7 +120,7 @@ class Wrapping:
         self._number = 0
 
     def _mac(self, key: bytes, data: bytes) -> bytes:
-        return hmac.digest(key[:self.size], data, self.digest)
+        return hmac.digest(key[: self.size], data, self.digest)
 
     @staticmethod
     def _cipher(key: bytes, tag: bytes, data: bytes) -> bytes:
@@ -130,11 +141,11 @@ class Wrapping:
         if len(packet) < 18 + size:
             return b""
         if self.crypt:
-            stamp, tag = packet[9:17], packet[17:17 + size]
-            body = self._cipher(self._in[0], tag, packet[17 + size:])
+            stamp, tag = packet[9:17], packet[17 : 17 + size]
+            body = self._cipher(self._in[0], tag, packet[17 + size :])
             good = self._mac(self._in[1], head + stamp + body)
         else:
-            tag, stamp, body = packet[9:9 + size], packet[9 + size:17 + size], packet[17 + size:]
+            tag, stamp, body = packet[9 : 9 + size], packet[9 + size : 17 + size], packet[17 + size :]
             good = self._mac(self._in[1], stamp + head + body)
         return head + body if hmac.compare_digest(tag, good) else b""
 
@@ -145,6 +156,7 @@ def warm_up() -> None:
 
 
 # -- transports -------------------------------------------------------------
+
 
 class _Udp(asyncio.DatagramProtocol):
     def __init__(self, tunnel: Tunnel):
@@ -175,7 +187,7 @@ class _Tcp(asyncio.Protocol):
             end = at + 2 + (buffer[at] << 8 | buffer[at + 1])
             if len(buffer) < end:
                 break
-            packets.append(bytes(buffer[at + 2:end]))
+            packets.append(bytes(buffer[at + 2 : end]))
             at = end
         del buffer[:at]
         if packets:
@@ -193,6 +205,7 @@ def _hang_up(task: asyncio.Task) -> None:
 
 
 # -- the tunnel -------------------------------------------------------------
+
 
 class Tunnel:
     """``async with Tunnel(config) as tunnel`` gives a logged-in session.
@@ -249,8 +262,10 @@ class Tunnel:
         if self._transport:
             if self._keys:
                 self._send_data(_GOODBYE)  # So the server frees our place at once.
-            if (isinstance(self._transport, asyncio.DatagramTransport)
-                    and self._transport.get_write_buffer_size()):
+            if (
+                isinstance(self._transport, asyncio.DatagramTransport)
+                and self._transport.get_write_buffer_size()
+            ):
                 # On Windows, asyncio forgets what still waits to be sent, such as the goodbye.
                 asyncio.get_running_loop().call_later(0.1, self._transport.close)
             else:
@@ -294,7 +309,8 @@ class Tunnel:
         host, port = self.config.host, self.config.port
         if self.config.proto == "udp":
             self._transport, _ = await loop.create_datagram_endpoint(
-                lambda: _Udp(self), remote_addr=(host, port))
+                lambda: _Udp(self), remote_addr=(host, port)
+            )
             return
 
         async def dial(delay: float):
@@ -333,21 +349,37 @@ class Tunnel:
         secret, random1, random2 = os.urandom(48), os.urandom(32), os.urandom(32)
         bits = _KEY_SIZES[cipher] * 8
         proto = "TCPv4_CLIENT" if self.config.proto == "tcp" else "UDPv4"
-        options = (f"V4,dev-type tun,link-mtu 1559,tun-mtu 1500,proto {proto},cipher {cipher},"
-                   f"auth {auth},keysize {bits},key-method 2,tls-client").encode() + b"\0"
+        options = (
+            f"V4,dev-type tun,link-mtu 1559,tun-mtu 1500,proto {proto},cipher {cipher},"
+            f"auth {auth},keysize {bits},key-method 2,tls-client"
+        ).encode() + b"\0"
         self._tls.write(
-            b"\0\0\0\0\2" + secret + random1 + random2
-            + struct.pack("!H", len(options)) + options
-            + (_text(config.username) + _text(config.password) + _text(_ABOUT_US)
-               if config.negotiate else b"\0\0" * 3))  # VPN Gate wants none of these.
+            b"\0\0\0\0\2"
+            + secret
+            + random1
+            + random2
+            + struct.pack("!H", len(options))
+            + options
+            + (
+                _text(config.username) + _text(config.password) + _text(_ABOUT_US)
+                if config.negotiate
+                else b"\0\0" * 3
+            )
+        )  # VPN Gate wants none of these.
         self._flush_tls()
-        await self._until(lambda: self._read_tls() and len(self._plain) >= 71 and
-                          len(self._plain) >= 71 + int.from_bytes(self._plain[69:71], "big"))
+        await self._until(
+            lambda: (
+                self._read_tls()
+                and len(self._plain) >= 71
+                and len(self._plain) >= 71 + int.from_bytes(self._plain[69:71], "big")
+            )
+        )
         server1, server2 = self._plain[5:37], self._plain[37:69]
         self._plain = b""
         master = prf(secret, b"OpenVPN master secret", random1 + server1, 48)
-        self._secrets = prf(master, b"OpenVPN key expansion",
-                            random2 + server2 + self._session + self._remote, 256)
+        self._secrets = prf(
+            master, b"OpenVPN key expansion", random2 + server2 + self._session + self._remote, 256
+        )
         if not config.negotiate:
             self._use_cipher(cipher)
 
@@ -356,13 +388,15 @@ class Tunnel:
         self._sealed = not cipher.endswith("CBC")
         if self._sealed:
             kind = AESGCM if cipher.startswith("AES") else ChaCha20Poly1305
-            self._keys = (kind(keys[:size]), keys[64:72], kind(keys[128:128 + size]), keys[192:200])
+            self._keys = (kind(keys[:size]), keys[64:72], kind(keys[128 : 128 + size]), keys[192:200])
             return
         self._digest = self.config.auth.lower()
         self._tag = hashlib.new(self._digest).digest_size
         self._keys = (
-            algorithms.AES(keys[:size]), keys[64:64 + self._tag],
-            algorithms.AES(keys[128:128 + size]), keys[192:192 + self._tag],
+            algorithms.AES(keys[:size]),
+            keys[64 : 64 + self._tag],
+            algorithms.AES(keys[128 : 128 + size]),
+            keys[192 : 192 + self._tag],
         )
 
     async def _log_in(self) -> None:
@@ -432,7 +466,7 @@ class Tunnel:
     def _flush_tls(self) -> None:
         data = self._outgoing.read()
         for at in range(0, len(data), 1200):
-            self._send_control(_CONTROL, data[at:at + 1200])
+            self._send_control(_CONTROL, data[at : at + 1200])
 
     def _send(self, packet: bytes) -> None:
         if self._transport.is_closing():
@@ -445,8 +479,7 @@ class Tunnel:
     def _send_control(self, opcode: int, payload: bytes) -> None:
         number = self._next_id
         self._next_id += 1
-        packet = (bytes([opcode << 3]) + self._session + b"\0"
-                  + struct.pack("!I", number) + payload)
+        packet = bytes([opcode << 3]) + self._session + b"\0" + struct.pack("!I", number) + payload
         self._unacked[number] = (time.monotonic(), packet)
         self._send_wrapped(packet)
 
@@ -489,9 +522,10 @@ class Tunnel:
                 self._receive_control(opcode, packet, acks)
                 control = True
         for at in range(0, len(acks), 8):
-            part = acks[at:at + 8]
-            self._send_wrapped(bytes([_ACK << 3]) + self._session + bytes([len(part)])
-                               + b"".join(part) + self._remote)
+            part = acks[at : at + 8]
+            self._send_wrapped(
+                bytes([_ACK << 3]) + self._session + bytes([len(part)]) + b"".join(part) + self._remote
+            )
         for flow in list(self._flows.values()):
             flow.flush()
         if control:
@@ -501,7 +535,7 @@ class Tunnel:
         session, count = packet[1:9], packet[9]
         at = 10
         for _ in range(count):
-            self._unacked.pop(int.from_bytes(packet[at:at + 4], "big"), None)
+            self._unacked.pop(int.from_bytes(packet[at : at + 4], "big"), None)
             at += 4
         if count:
             at += 8
@@ -511,10 +545,10 @@ class Tunnel:
             self.latency = min(answer, self.latency or answer)
         if opcode == _ACK or session != self._remote or len(packet) < at + 4:
             return
-        acks.append(packet[at:at + 4])
-        number = int.from_bytes(packet[at:at + 4], "big")
+        acks.append(packet[at : at + 4])
+        number = int.from_bytes(packet[at : at + 4], "big")
         if self._expected <= number < self._expected + 64:
-            self._early[number] = packet[at + 4:]
+            self._early[number] = packet[at + 4 :]
         while self._expected in self._early:
             self._incoming.write(self._early.pop(self._expected))
             self._expected += 1
@@ -526,8 +560,7 @@ class Tunnel:
         self._data_id += 1
         if self._sealed:
             number = struct.pack("!I", self._data_id)
-            head = (b"" if self._peer == _NO_PEER else
-                    bytes([_DATA_V2 << 3]) + self._peer.to_bytes(3, "big"))
+            head = b"" if self._peer == _NO_PEER else bytes([_DATA_V2 << 3]) + self._peer.to_bytes(3, "big")
             sealed = key.encrypt(number + secret, payload, head + number)
             self._send((head or bytes([_DATA_V1 << 3])) + number + sealed[-16:] + sealed[:-16])
             return
@@ -543,27 +576,30 @@ class Tunnel:
             return
         _, _, key, secret = self._keys
         if self._sealed:
-            number, body = packet[start:start + 4], packet[start + 4:]
+            number, body = packet[start : start + 4], packet[start + 4 :]
             try:
-                self._arrived(key.decrypt(number + secret, body[16:] + body[:16],
-                                          (packet[:4] if start == 4 else b"") + number))
+                self._arrived(
+                    key.decrypt(
+                        number + secret, body[16:] + body[:16], (packet[:4] if start == 4 else b"") + number
+                    )
+                )
             except (InvalidTag, ValueError):
                 pass
             return
-        tag, body = packet[start:start + self._tag], packet[start + self._tag:]
+        tag, body = packet[start : start + self._tag], packet[start + self._tag :]
         if len(body) < 32 or len(body) % 16:
             return
         if not hmac.compare_digest(hmac.digest(secret, body, self._digest), tag):
             return
         plain = Cipher(key, modes.CBC(body[:16])).decryptor().update(body[16:])
-        self._arrived(plain[4:-plain[-1]])
+        self._arrived(plain[4 : -plain[-1]])
 
     def _arrived(self, ip: bytes) -> None:
         if len(ip) < 28 or ip[0] >> 4 != 4:
             return
         # Checksums are not checked: the HMAC covers the tunnel, and TLS covers
         # everything that matters beyond it.
-        segment = ip[(ip[0] & 15) * 4:int.from_bytes(ip[2:4], "big")]
+        segment = ip[(ip[0] & 15) * 4 : int.from_bytes(ip[2:4], "big")]
         if len(segment) >= 8:
             flow = self._flows.get((ip[9], int.from_bytes(segment[2:4], "big")))
             if flow:
@@ -572,9 +608,12 @@ class Tunnel:
     def _send_ip(self, kind: int, target: bytes, segment: bytes, checksum_at: int) -> None:
         pseudo = self._source + target + struct.pack("!BBH", 0, kind, len(segment))
         check = struct.pack("!H", checksum(pseudo + segment))
-        segment = segment[:checksum_at] + check + segment[checksum_at + 2:]
-        header = struct.pack("!BBHHHBBH", 0x45, 0, 20 + len(segment),
-                             random.getrandbits(16), 0x4000, 64, kind, 0) + self._source + target
+        segment = segment[:checksum_at] + check + segment[checksum_at + 2 :]
+        header = (
+            struct.pack("!BBHHHBBH", 0x45, 0, 20 + len(segment), random.getrandbits(16), 0x4000, 64, kind, 0)
+            + self._source
+            + target
+        )
         header = header[:10] + struct.pack("!H", checksum(header)) + header[12:]
         self._send_data(header + segment)
 

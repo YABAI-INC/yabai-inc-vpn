@@ -1,4 +1,5 @@
 """Which servers there are, testing them, and choosing among them. A part of the main window."""
+
 from __future__ import annotations
 
 import logging
@@ -33,8 +34,11 @@ class Choosing:
     def _fresh_results(self) -> dict[str, TestResult]:
         """By server: recent results that say everything the user wants to know."""
         wanted, results = self._wanted(), self.storage.results
-        return {s.key: r for s in self.servers if (r := results.get(s.key)) and r.fresh
-                and tester.answers_all(s, r, wanted)}
+        return {
+            s.key: r
+            for s in self.servers
+            if (r := results.get(s.key)) and r.fresh and tester.answers_all(s, r, wanted)
+        }
 
     def _wanted(self) -> list[services.Service]:
         return services.wanted(self.storage.settings)
@@ -48,22 +52,27 @@ class Choosing:
     def _count_good(self) -> int:
         """Servers in the chosen country that work with every service the user wants."""
         fresh, wanted = self._fresh_results(), self._wanted()
-        return sum(s.key in fresh and fresh[s.key].status == OK
-                   and not tester.missing(s, fresh[s.key], wanted)
-                   for s in self.in_country())
+        return sum(
+            s.key in fresh and fresh[s.key].status == OK and not tester.missing(s, fresh[s.key], wanted)
+            for s in self.in_country()
+        )
 
     def _known(self) -> list[tuple[Server, bool]]:
         """For connecting with one click: the last server and the user's favourites."""
         settings, by_key = self.storage.settings, {server.key: server for server in self.servers}
         keys = dict.fromkeys([settings.last_server, *settings.favourites])
-        return [(by_key[key], key in settings.favourites) for key in keys
-                if key in by_key and key not in settings.hidden][:KNOWN]
+        return [
+            (by_key[key], key in settings.favourites)
+            for key in keys
+            if key in by_key and key not in settings.hidden
+        ][:KNOWN]
 
     # -- the server list ----------------------------------------------------
 
     def start(self, connect: bool = True) -> None:
         """Begin with the remembered list, and fetch a new one meanwhile. Without ``connect``,
         "Connect when the app starts" does not count."""
+
         def remembered(_):
             tunnel.warm_up()
             text = self.storage.load_listed()
@@ -95,9 +104,15 @@ class Choosing:
     def _connect_at_start(self, all_asked: bool = False) -> None:
         """As soon as servers are known: the first time, none are remembered yet. The small
         sources often answer first, and may have none in the chosen country."""
-        if self._at_start and self.servers and (
-                all_asked or self.lists.get(sources.GATE)
-                or self.find_server(self.storage.settings.last_server)):
+        if (
+            self._at_start
+            and self.servers
+            and (
+                all_asked
+                or self.lists.get(sources.GATE)
+                or self.find_server(self.storage.settings.last_server)
+            )
+        ):
             self._at_start = False
             self.connect_again()
 
@@ -123,15 +138,17 @@ class Choosing:
     def _use_lists(self) -> None:
         chosen = {sources.GATE, sources.OWN, *self.storage.settings.sources}
         self._late = self.cancel is not None
-        self._set_servers([server for key in sources.NAMES if key in chosen
-                           for server in self.lists.get(key, ())])
+        self._set_servers(
+            [server for key in sources.NAMES if key in chosen for server in self.lists.get(key, ())]
+        )
 
     def _set_servers(self, servers: list[Server]) -> None:
         self.servers = servers
         country = self.storage.settings.country
         if len(country) > 2:  # Saved by an older version, which stored the name.
             self.storage.settings.country = next(
-                (s.country_code for s in servers if s.country == country), "")
+                (s.country_code for s in servers if s.country == country), ""
+            )
             self.advanced.set_country(self.storage.settings.country)
         self.fill()
         self._auto_test()
@@ -141,8 +158,7 @@ class Choosing:
         for server in self.servers:
             if not server.country_code:
                 continue  # A profile that has not been tested yet.
-            counts[server.country_code] = (
-                server.country, counts.get(server.country_code, ("", 0))[1] + 1)
+            counts[server.country_code] = (server.country, counts.get(server.country_code, ("", 0))[1] + 1)
         self.simple.set_countries(counts, self.storage.settings.country)
         self.advanced.set_servers(self.servers)
         self.refresh()
@@ -221,8 +237,8 @@ class Choosing:
         self.testing, self.tested = list(servers), set()
         self.attempted.update(server.key for server in servers)
         options = tester.Options.from_settings(
-            self.storage.settings, quick, () if quick else self.advanced.filters.wanted(),
-            self.confirmed)
+            self.storage.settings, quick, () if quick else self.advanced.filters.wanted(), self.confirmed
+        )
         if time_all:
             most = self.storage.settings.RANGES["speed_test_count"][1]
             options.speed_count = max(options.speed_count, min(most, len(servers)))
@@ -235,8 +251,12 @@ class Choosing:
                 return  # From a test that was abandoned, perhaps to connect.
             self.storage.add_result(server.key, outcome)
             profile = self.storage.profiles.get(server.hostname)
-            if server.source == sources.OWN and profile and outcome.country \
-                    and profile.country != outcome.country:
+            if (
+                server.source == sources.OWN
+                and profile
+                and outcome.country
+                and profile.country != outcome.country
+            ):
                 profile.country, self._moved = outcome.country, True
             self.tested.add(server.key)
             self._refresh_soon()
@@ -249,9 +269,12 @@ class Choosing:
         log.info("Testing %d servers", len(servers))
         Background(
             lambda report: tester.run(
-                servers, options, lambda server, outcome: report((server, outcome)), cancel),
+                servers, options, lambda server, outcome: report((server, outcome)), cancel
+            ),
             lambda _: (log.info("Test took %.1f s", time.monotonic() - started), finished(_)),
-            finished, result)
+            finished,
+            result,
+        )
         self.refresh()
 
     def _test_ended(self) -> None:
@@ -320,8 +343,9 @@ class Choosing:
             return self.in_country()
         # With no country chosen, anywhere but home is worth showing.
         home = self.home_address.country_code if self.home_address else ""
-        servers = [s for s in self.servers
-                   if s.country_code != home and s.key not in self.storage.settings.hidden]
+        servers = [
+            s for s in self.servers if s.country_code != home and s.key not in self.storage.settings.hidden
+        ]
         if not servers:
             return []
 
@@ -352,7 +376,7 @@ class Choosing:
     def _connect_best(self, servers: list[Server]) -> None:
         best = self.rank(self._connectable(servers), self._fresh_results())
         if best:
-            self._start_connection(best[:self.storage.settings.fallback_attempts])
+            self._start_connection(best[: self.storage.settings.fallback_attempts])
         else:
             self.problem = "No working server was found. Try again soon, or choose another country."
             self.refresh()

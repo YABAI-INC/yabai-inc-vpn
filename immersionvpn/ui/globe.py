@@ -1,4 +1,5 @@
 """The globe on the simple view: turns to the chosen country, and shows how things are going."""
+
 from __future__ import annotations
 
 import ctypes
@@ -34,8 +35,15 @@ def _world() -> tuple[list[tuple[float, float, float, float, bool]], dict[str, l
             east = (number + 0.5) * 360 / around
             row = land[south * len(land) // 180]
             longitude = radians(east - 180)
-            dots.append((sin(longitude), cos(longitude), sin(latitude), cos(latitude),
-                         row[int(east * len(row) / 360)] == "#"))
+            dots.append(
+                (
+                    sin(longitude),
+                    cos(longitude),
+                    sin(latitude),
+                    cos(latitude),
+                    row[int(east * len(row) / 360)] == "#",
+                )
+            )
     return dots, data["places"]
 
 
@@ -122,12 +130,17 @@ class Globe(QWidget):
             forward = cos_lat * (cos_long * ce + sin_long * se)
             depth = sin_lat * sn + forward * cn
             if depth > 0.08:
-                spot = QPointF(middle + out * cos_lat * (sin_long * ce - cos_long * se),
-                               middle - out * (sin_lat * cn - forward * sn))
+                spot = QPointF(
+                    middle + out * cos_lat * (sin_long * ce - cos_long * se),
+                    middle - out * (sin_lat * cn - forward * sn),
+                )
                 (sea if not land else near if depth > 0.45 else far).append(spot)
         wide = across / 48  # As coarse as the app's icon.
-        for spots, color, size in ((sea, "#39414f", wide * 0.5), (far, "#96772a", wide),
-                                   (near, theme.YELLOW, wide)):
+        for spots, color, size in (
+            (sea, "#39414f", wide * 0.5),
+            (far, "#96772a", wide),
+            (near, theme.YELLOW, wide),
+        ):
             painter.setPen(QPen(QColor(color), size, cap=Qt.PenCapStyle.SquareCap))
             painter.drawPoints(spots)
 
@@ -146,15 +159,16 @@ class Globe(QWidget):
             painter.setPen(QPen(QColor(c.good if self.state == DONE else c.bad), 3))
             painter.drawEllipse(ring)
 
-    def _draw_place(self, painter: QPainter, across: float, out: float, shade: QColor,
-                    moment: float) -> None:
+    def _draw_place(self, painter: QPainter, across: float, out: float, shade: QColor, moment: float) -> None:
         middle = across / 2
         east, north = map(radians, _world()[1][self.place])
         apart, up = east - radians(self.east), radians(self.north)
         if sin(north) * sin(up) + cos(north) * cos(apart) * cos(up) < 0.1:
             return  # Still on the other side.
-        spot = QPointF(middle + out * cos(north) * sin(apart),
-                       middle - out * (sin(north) * cos(up) - cos(north) * cos(apart) * sin(up)))
+        spot = QPointF(
+            middle + out * cos(north) * sin(apart),
+            middle - out * (sin(north) * cos(up) - cos(north) * cos(apart) * sin(up)),
+        )
         size = across / 30
         wave = moment * (1.4 if self.state == BUSY else 0.6) % 1
         faint = QColor(shade)

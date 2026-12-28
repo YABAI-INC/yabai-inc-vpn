@@ -3,6 +3,7 @@
 Only Windows blocks them at first. The rule is for one port of this program, and is there only
 while it hosts.
 """
+
 from __future__ import annotations
 
 import logging
@@ -29,8 +30,18 @@ def open_port(port: int) -> None:
     close_port()
     program = [f"program={system.own_program()}"] if system.FROZEN else []
     for kind in ("UDP", "TCP"):
-        done = _netsh("add", "rule", f"name={RULE}", "dir=in", "action=allow", "enable=yes",
-                      "profile=any", f"protocol={kind}", f"localport={port}", *program)
+        done = _netsh(
+            "add",
+            "rule",
+            f"name={RULE}",
+            "dir=in",
+            "action=allow",
+            "enable=yes",
+            "profile=any",
+            f"protocol={kind}",
+            f"localport={port}",
+            *program,
+        )
         if done.returncode:
             log.warning("netsh: %s", (done.stdout + done.stderr).strip())
             close_port()

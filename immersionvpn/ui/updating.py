@@ -1,4 +1,5 @@
 """New versions of the app and of OpenVPN. A part of the main window."""
+
 from __future__ import annotations
 
 import tempfile
@@ -24,8 +25,11 @@ class Updating:
         """For newer versions, and for a kill switch that a crash left blocking."""
         if self.storage.settings.check_updates:
             Background(lambda _: updates.check(), self.found_release, ignore)
-        Background(lambda _: languages.renew(self.storage),
-                   lambda changed: self._rebuild() if changed else None, ignore)
+        Background(
+            lambda _: languages.renew(self.storage),
+            lambda changed: self._rebuild() if changed else None,
+            ignore,
+        )
         Background(lambda _: self._clear_old_block(), self._found_old_block, ignore)
         if system.WINDOWS:  # Elsewhere the system keeps it up to date, or we bring it.
             if self.storage.settings.skipped_program != programs.OPENVPN.version:
@@ -39,8 +43,7 @@ class Updating:
 
     def _show_release(self) -> None:
         if self.release:
-            self.update_button.setText(tr("Version {version} is available",
-                                          version=self.release.version))
+            self.update_button.setText(tr("Version {version} is available", version=self.release.version))
             self.update_button.setToolTip(tr("Download and install it"))
         self.update_button.setVisible(bool(self.release))
 
@@ -58,7 +61,8 @@ class Updating:
         box.setText(tr("Install version {version}?", version=release.version))
         box.setInformativeText(
             tr("{app} closes, updates itself and starts again in about a minute.", app=APP_NAME)
-            + ("\n\n" + tr("This ends your VPN connection.") if self.process else ""))
+            + ("\n\n" + tr("This ends your VPN connection.") if self.process else "")
+        )
         if release.notes:
             box.setDetailedText(release.notes)
         install = box.addButton(tr("Update now"), QMessageBox.ButtonRole.AcceptRole)
@@ -66,8 +70,9 @@ class Updating:
         box.exec()
         if box.clickedButton() is not install:
             return
-        wait = QProgressDialog(tr("Downloading version {version}…", version=release.version),
-                               "", 0, max(asset.size, 1), self)
+        wait = QProgressDialog(
+            tr("Downloading version {version}…", version=release.version), "", 0, max(asset.size, 1), self
+        )
         wait.setCancelButton(None)
         wait.setWindowTitle(APP_NAME)
         wait.setWindowModality(Qt.WindowModality.WindowModal)
@@ -81,8 +86,12 @@ class Updating:
             wait.close()
             QMessageBox.warning(self, APP_NAME, told(error, updates.NOT_STARTED))
 
-        Background(lambda report: self.fetch_update(asset, report), done, failed,
-                   lambda done_bytes: wait.setValue(min(done_bytes, asset.size)))
+        Background(
+            lambda report: self.fetch_update(asset, report),
+            done,
+            failed,
+            lambda done_bytes: wait.setValue(min(done_bytes, asset.size)),
+        )
 
     @staticmethod
     def fetch_update(asset: updates.Asset, report) -> Path | None:
@@ -120,10 +129,14 @@ class Updating:
 
     def show_old_program(self, version: str) -> None:
         self.old_program = version or ""
-        self.program_text.setText(tr(
-            "Your OpenVPN ({old}) is out of date. The current version is {new}, and updates often fix "
-            "security problems.",
-            old=self.old_program, new=programs.OPENVPN.version))
+        self.program_text.setText(
+            tr(
+                "Your OpenVPN ({old}) is out of date. The current version is {new}, and updates often fix "
+                "security problems.",
+                old=self.old_program,
+                new=programs.OPENVPN.version,
+            )
+        )
         # Installing it would end a connection.
         self.program_bar.setVisible(bool(self.old_program) and not self.process)
 

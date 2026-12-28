@@ -4,6 +4,7 @@ It leaves them on its network adapter, where they stay until the computer restar
 adapter is used again, Windows tries them too, although nobody answers there any more: the
 connection is slow at first, and apps chosen to use the VPN may get none at all.
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -32,7 +33,7 @@ class Route(NamedTuple):
 
 
 def _number(data: bytes, at: int) -> int:
-    return int.from_bytes(data[at:at + 4], "little")
+    return int.from_bytes(data[at : at + 4], "little")
 
 
 def _address(data: bytes) -> str:
@@ -42,15 +43,20 @@ def _address(data: bytes) -> str:
 
 
 def _parse(row: bytes) -> Route:
-    return Route(_number(row, 8), f"{_address(row[12:40])}/{row[40]}", _address(row[44:72]),
-                 _number(row, 88), row)
+    return Route(
+        _number(row, 8), f"{_address(row[12:40])}/{row[40]}", _address(row[44:72]), _number(row, 88), row
+    )
 
 
 def old(routes: Iterable[Route], idle: set[int], host: str = "") -> list[Route]:
     """Those of ours on adapters no VPN is using now, and an old way to the server itself."""
-    return [route for route in routes if route.protocol == _BY_ADMINISTRATOR
-            and not ipaddress.ip_address(route.gateway).is_unspecified
-            and (route.target in _OURS and route.adapter in idle or route.target == f"{host}/32")]
+    return [
+        route
+        for route in routes
+        if route.protocol == _BY_ADMINISTRATOR
+        and not ipaddress.ip_address(route.gateway).is_unspecified
+        and (route.target in _OURS and route.adapter in idle or route.target == f"{host}/32")
+    ]
 
 
 def _rows(name: str, size: int, *options: int) -> list[bytes]:
@@ -62,7 +68,7 @@ def _rows(name: str, size: int, *options: int) -> list[bytes]:
         data = ctypes.string_at(table.value + _FIRST, count * size)
     finally:
         api.FreeMibTable(table)
-    return [data[at:at + size] for at in range(0, len(data), size)]
+    return [data[at : at + size] for at in range(0, len(data), size)]
 
 
 def current() -> list[Route]:
@@ -71,9 +77,11 @@ def current() -> list[Route]:
 
 def idle_adapters() -> set[int]:
     """OpenVPN's adapters without a connection."""
-    return {_number(row, 8) for row in _rows("GetIfTable2", _ADAPTER)
-            if row[542:1056].decode("utf-16-le", "replace").startswith(_ADAPTERS)
-            and _number(row, 1156) != _UP}
+    return {
+        _number(row, 8)
+        for row in _rows("GetIfTable2", _ADAPTER)
+        if row[542:1056].decode("utf-16-le", "replace").startswith(_ADAPTERS) and _number(row, 1156) != _UP
+    }
 
 
 def clean(host: str = "") -> None:

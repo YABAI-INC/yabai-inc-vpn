@@ -1,4 +1,5 @@
 """docs/FEATURES.md is the list all versions follow, so it must fit the program."""
+
 import re
 from dataclasses import fields
 from pathlib import Path
@@ -15,8 +16,11 @@ MARKS = {"Yes", "Planned", "Later", "System", "No"}
 
 def rows(text):
     """The cells of each table row, without titles and lines."""
-    found = [[cell.strip() for cell in line.strip("|").split("|")]
-             for line in text.splitlines() if line.startswith("|")]
+    found = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in text.splitlines()
+        if line.startswith("|")
+    ]
     return [row for row in found if row[0] not in ("Feature", "Files", "Mark", "---")]
 
 
@@ -66,8 +70,10 @@ def test_every_command_is_explained():
     assert known == {name for name in named if not name.startswith(("-", "yabaivpn"))}
     assert known == {name[3:] for name in dir(commands.Commands) if name.startswith("do_")} | {"folder"}
     for words in re.findall(r"`((?:%s)(?: [^`]+)?)`" % "|".join(known), text):
-        parser.parse_args(re.sub(r'"[^"]*"', "text", words).split() + (
-            {"server": ["x"], "open": ["x"], "install": ["openvpn"], "window": ["show"]}.get(words, [])))  # Ends the test if it is not understood.
+        parser.parse_args(
+            re.sub(r'"[^"]*"', "text", words).split()
+            + ({"server": ["x"], "open": ["x"], "install": ["openvpn"], "window": ["show"]}.get(words, []))
+        )  # Ends the test if it is not understood.
 
 
 def test_links_and_pictures_in_the_documents_exist():

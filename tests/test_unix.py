@@ -1,4 +1,5 @@
 """What Linux and Mac do in their own way. Nothing here changes the computer."""
+
 import os
 import re
 import socket
@@ -42,8 +43,10 @@ class Programs:
 @pytest.fixture
 def linux(tmp_path, monkeypatch):
     fake = Programs()
-    fake.answers["ip", "addr"] = (f"2: eth0    inet {HOME}/24 brd 192.168.1.255 scope global\n"
-                                  f"3: tun0    inet {TUNNEL} peer 10.211.1.10/32 scope global\n")
+    fake.answers["ip", "addr"] = (
+        f"2: eth0    inet {HOME}/24 brd 192.168.1.255 scope global\n"
+        f"3: tun0    inet {TUNNEL} peer 10.211.1.10/32 scope global\n"
+    )
     monkeypatch.setattr(unix, "run", fake)
     monkeypatch.setattr(unix, "MARK", tmp_path / "blocked")
     monkeypatch.setattr(unix, "_NAMES", tmp_path / "names")
@@ -57,7 +60,8 @@ def mac(linux, monkeypatch):
     monkeypatch.setattr(unix.system, "MAC", True)
     linux.answers["ifconfig", ""] = (
         f"en0: flags=8863<UP>\n\tether aa:bb\n\tinet {HOME} netmask 0xffffff00\n"
-        f"utun4: flags=8051<UP>\n\tinet {TUNNEL} --> 10.211.1.10 netmask 0xffffffff\n")
+        f"utun4: flags=8051<UP>\n\tinet {TUNNEL} --> 10.211.1.10 netmask 0xffffffff\n"
+    )
     linux.answers["pfctl", "-E"] = "pf enabled\nToken : 1234567\n"
     linux.answers["pfctl", "-s"] = 'Status: Enabled for 0 days\nanchor "com.apple/*" all\n'
     return linux
@@ -74,9 +78,17 @@ def test_the_kill_switch_of_linux(linux):
     rules = linux.asked[-1][-1]
     # A table that replaces itself in one step, so that nothing gets out in between.
     assert rules.index("delete table inet immersionvpn") < rules.index("chain wall")
-    order = [rules.index(text) for text in (
-        'oifname "tun0" accept', f"ip daddr {{ {SERVER} }} accept", "dport { 53, 853 }",
-        "192.168.0.0/16", "2000::/3", "meta nfproto ipv4 reject")]
+    order = [
+        rules.index(text)
+        for text in (
+            'oifname "tun0" accept',
+            f"ip daddr {{ {SERVER} }} accept",
+            "dport { 53, 853 }",
+            "192.168.0.0/16",
+            "2000::/3",
+            "meta nfproto ipv4 reject",
+        )
+    ]
     assert order == sorted(order)
     killswitch.block([SERVER])
     assert "tun0" not in linux.asked[-1][-1]
@@ -112,7 +124,7 @@ def test_the_kill_switch_of_the_mac(mac):
     assert ("pfctl", "-X", "1234567", "") in mac.asked and not killswitch.exists()
 
 
-@pytest.mark.parametrize("said", ["Status: Disabled\nanchor \"com.apple/*\" all", "Status: Enabled"])
+@pytest.mark.parametrize("said", ['Status: Disabled\nanchor "com.apple/*" all', "Status: Enabled"])
 def test_a_firewall_of_the_mac_that_ignores_our_rules_is_noticed(mac, said):
     mac.answers["pfctl", "-s"] = said
     with pytest.raises(killswitch.KillSwitchError):
@@ -131,7 +143,8 @@ def test_names_on_a_mac_are_looked_up_as_before_afterwards(mac):
     unix.unset_dns()
     assert mac.asked[-1][-1].startswith(f"remove {key}\n")
     mac.answers["scutil", f"show {unix._BACKUP}"] = (
-        f"  ImmersionVPN : {key}\n  ServerAddresses : <array> {{\n")
+        f"  ImmersionVPN : {key}\n  ServerAddresses : <array> {{\n"
+    )
     unix.unset_dns()
     assert f"d.remove ImmersionVPN\nset {key}\n" in mac.asked[-1][-1]
 
@@ -159,13 +172,18 @@ def test_names_on_linux(linux, tmp_path, monkeypatch):
     assert linux.asked[-1][0] == "umount" and not (tmp_path / "names").exists()
 
 
-@pytest.mark.parametrize("dns, domain, kept", [
-    ("Link 5 (tun0): 8.8.8.8 1.1.1.1", "Link 5 (tun0): ~.", True),
-    ("Link 5 (tun0):", "Link 5 (tun0):", False), ("Link 5 (tun0): 8.8.8.8", "Link 5 (tun0):", False),
-    ("", "", False),
-])
+@pytest.mark.parametrize(
+    "dns, domain, kept",
+    [
+        ("Link 5 (tun0): 8.8.8.8 1.1.1.1", "Link 5 (tun0): ~.", True),
+        ("Link 5 (tun0):", "Link 5 (tun0):", False),
+        ("Link 5 (tun0): 8.8.8.8", "Link 5 (tun0):", False),
+        ("", "", False),
+    ],
+)
 def test_noticing_that_the_system_emptied_the_name_servers(monkeypatch, dns, domain, kept):
     import types
+
     said = {"dns": dns, "domain": domain}
     monkeypatch.setattr(unix, "run", lambda name, what, tunnel: types.SimpleNamespace(stdout=said[what]))
     assert unix._has_names("tun0") is kept
@@ -173,6 +191,7 @@ def test_noticing_that_the_system_emptied_the_name_servers(monkeypatch, dns, dom
 
 class Process:
     """A connection that says what it is told to say."""
+
     address = TUNNEL
 
     def __init__(self, binary, text, state, *rest, **more):
@@ -232,8 +251,7 @@ def test_the_password_is_asked_for_by_the_system(linux, monkeypatch):
     monkeypatch.setattr(unix, "find", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(unix.subprocess, "Popen", lambda words, **more: started.append(words))
     unix.ask_for_rights(["/opt/a b/App", "--helper", "x"], "why")
-    assert started[0] == ["/usr/bin/pkexec", "--disable-internal-agent", "/opt/a b/App",
-                          "--helper", "x"]
+    assert started[0] == ["/usr/bin/pkexec", "--disable-internal-agent", "/opt/a b/App", "--helper", "x"]
     monkeypatch.setattr(unix.system, "MAC", True)
     unix.ask_for_rights(['/Applications/A "b".app/x', "--helper", "y"], 'Say "yes"')
     script = started[1][2]
@@ -245,10 +263,19 @@ def test_the_password_is_asked_for_by_the_system(linux, monkeypatch):
 @unix_only
 def test_the_helper_calls_and_only_root_is_believed(monkeypatch):
     """Everything but the password: a real process calls over a real socket."""
+
     def ask(words, reason):
-        return subprocess.Popen([sys.executable, "-c", (
-            "import socket, sys\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(sys.argv[1])\n"
-            "link.recv(1)\n"), words[0]])
+        return subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import socket, sys\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(sys.argv[1])\n"
+                    "link.recv(1)\n"
+                ),
+                words[0],
+            ]
+        )
 
     monkeypatch.setattr(unix, "ask_for_rights", ask)
     monkeypatch.setattr(unix, "other_side", lambda link: (0, 0))
@@ -285,13 +312,18 @@ def test_who_is_at_the_other_end():
 def test_openvpn_comes_from_the_systems_package_manager(linux, monkeypatch):
     ran = []
     monkeypatch.setattr(unix, "find", lambda name: f"/usr/bin/{name}" if name == "apt-get" else None)
-    monkeypatch.setattr(unix.subprocess, "run", lambda words, **more: ran.append(words) or
-                        subprocess.CompletedProcess(words, 0, "", ""))
+    monkeypatch.setattr(
+        unix.subprocess,
+        "run",
+        lambda words, **more: ran.append(words) or subprocess.CompletedProcess(words, 0, "", ""),
+    )
     monkeypatch.setattr(programs, "find", lambda program: "/usr/sbin/openvpn")
     assert programs.installable()
     helper.Tasks(lambda event: None).install("openvpn")
-    assert ran == [["/usr/bin/apt-get", "update"],
-                   ["/usr/bin/apt-get", "install", "-y", "openvpn", "nftables"]]
+    assert ran == [
+        ["/usr/bin/apt-get", "update"],
+        ["/usr/bin/apt-get", "install", "-y", "openvpn", "nftables"],
+    ]
     monkeypatch.setattr(unix, "find", lambda name: None)
     assert not programs.installable()
     with pytest.raises(programs.SetupError):
@@ -307,7 +339,7 @@ def test_starting_with_the_computer(tmp_path, monkeypatch, is_mac):
     monkeypatch.setattr(tray.Path, "home", lambda: tmp_path)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     tray.set_start_with_system(True)
-    path, = [path for path in tmp_path.rglob("*") if path.is_file()]
+    (path,) = [path for path in tmp_path.rglob("*") if path.is_file()]
     text = path.read_text()
     assert "/opt/A b/App" in text and tray.HIDDEN in text
     assert path.name == ("com.immersionvpn.app.plist" if is_mac else "immersionvpn.desktop")

@@ -4,6 +4,7 @@ Runs once a week on GitHub (see .github/workflows/services.yml), because service
 websites without telling anyone. "Wrong country" is a good answer: the question still works.
 Bad are no clear answer, and a service that accepts a country where it does not exist.
 """
+
 from __future__ import annotations
 
 import sys
@@ -21,8 +22,13 @@ TRIES, PAUSE = 3, 20
 def reply(service: services.Service) -> str:
     """The beginning of what it says when asked once more, to see why it was misread."""
     try:
-        page = web.get(service.url, {**netflix.BROWSER, **service.headers}, data=service.data,
-                       enough=lambda body: len(body) > 2000, follow=False)
+        page = web.get(
+            service.url,
+            {**netflix.BROWSER, **service.headers},
+            data=service.data,
+            enough=lambda body: len(body) > 2000,
+            follow=False,
+        )
     except web.WebError as error:
         return f"`{error}`"
     text = " ".join(page.text[:600].replace("`", "'").split())
@@ -43,9 +49,14 @@ def main() -> int:
     for key, (status, country) in answers.items():
         print(f"| {services.ALL[key].name} | {status} | {country} |")
     seen = netcheck.current_address()
-    strange = [service for service in services.ALL.values() if seen and not service.names_country
-               and answers[service.key][0] in (netflix.FULL, services.COUNTRY)
-               and not services.offered_in(service, seen.country_code)]
+    strange = [
+        service
+        for service in services.ALL.values()
+        if seen
+        and not service.names_country
+        and answers[service.key][0] in (netflix.FULL, services.COUNTRY)
+        and not services.offered_in(service, seen.country_code)
+    ]
     for text, found in (("No clear answer", left), ("Accepts any country", strange)):
         if found:
             print(f"\n{text}: " + ", ".join(service.name for service in found))

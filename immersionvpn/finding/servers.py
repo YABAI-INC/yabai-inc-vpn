@@ -1,4 +1,5 @@
 """Download and parse the public VPN Gate server list."""
+
 from __future__ import annotations
 
 import base64
@@ -59,7 +60,7 @@ def parse_feed(text: str) -> list[Server]:
         raise FeedError("The server list was not in the expected format.") from None
 
     headers = lines[header_at][1:].split(",")
-    rows = (line for line in lines[header_at + 1:] if line and line[0] not in "*#")
+    rows = (line for line in lines[header_at + 1 :] if line and line[0] not in "*#")
     servers: dict[str, Server] = {}
     for row in csv.reader(rows):
         if len(row) != len(headers):

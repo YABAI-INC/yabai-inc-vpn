@@ -4,6 +4,7 @@ Any guest may come in who knows the server's public key, which the list publishe
 makes a key of its own. See https://www.wireguard.com/protocol/ for the messages, and
 wireguard.py for the other end.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -82,14 +83,21 @@ class _Guest:
         number = struct.pack("<Q", self.keys.count)
         self.keys.count += 1
         packet += bytes(-len(packet) % 16)
-        self.server.transport.sendto(DATA + self.keys.theirs + number + self.keys.go.encrypt(
-            bytes(4) + number, packet, None), self.address)
+        self.server.transport.sendto(
+            DATA + self.keys.theirs + number + self.keys.go.encrypt(bytes(4) + number, packet, None),
+            self.address,
+        )
 
 
 class GuestServer(asyncio.DatagramProtocol):
-    def __init__(self, key: str, most: int, speed: float,
-                 allowed: Callable[[bytes, int, int], bool],
-                 note: Callable[[str], None] = lambda text: None):
+    def __init__(
+        self,
+        key: str,
+        most: int,
+        speed: float,
+        allowed: Callable[[bytes, int, int], bool],
+        note: Callable[[str], None] = lambda text: None,
+    ):
         """``key`` is the private one. ``note`` is told who came and left."""
         self._key = X25519PrivateKey.from_private_bytes(base64.b64decode(key))
         self._public = self._key.public_key().public_bytes_raw()
@@ -144,10 +152,8 @@ class GuestServer(asyncio.DatagramProtocol):
     def _leave(self, key: bytes) -> None:
         guest = self.guests.pop(key)
         guest.relay.close()
-        self._known = {number: keys for number, keys in self._known.items()
-                       if keys.guest is not guest}
-        self._note(f"{guest.address[0]}:{guest.address[1]} left, {guest.down} bytes down, "
-                   f"{guest.up} up")
+        self._known = {number: keys for number, keys in self._known.items() if keys.guest is not guest}
+        self._note(f"{guest.address[0]}:{guest.address[1]} left, {guest.down} bytes down, {guest.up} up")
 
     def _has_room(self, key: bytes, address: str, now: float) -> bool:
         if key in self.guests:
@@ -165,12 +171,14 @@ class GuestServer(asyncio.DatagramProtocol):
             self._greeting(data, address)
 
     def _greeting(self, data: bytes, address: tuple[str, int]) -> None:
-        if not secrets.compare_digest(
-                mac(digest(b"mac1----" + self._public), data[:116]), data[116:132]):
+        if not secrets.compare_digest(mac(digest(b"mac1----" + self._public), data[:116]), data[116:132]):
             return  # Does not even know whom it is talking to.
         now = time.monotonic()
-        if len(self._greetings) == self._greetings.maxlen and now - self._greetings[0] < 1 \
-                or len(self._waiting) >= _WAITING:
+        if (
+            len(self._greetings) == self._greetings.maxlen
+            and now - self._greetings[0] < 1
+            or len(self._waiting) >= _WAITING
+        ):
             return
         self._greetings.append(now)
         noise = Handshake(self._public)
@@ -260,6 +268,14 @@ def _ignore_unreachable(transport) -> None:
     off, size, code = ctypes.c_uint32(0), ctypes.c_uint32(), 0x9800000C  # SIO_UDP_CONNRESET
     socket = transport.get_extra_info("socket")
     if ctypes.WinDLL("ws2_32").WSAIoctl(
-            ctypes.c_void_p(socket.fileno()), ctypes.c_uint32(code), ctypes.byref(off), 4, None, 0,
-            ctypes.byref(size), None, None):
+        ctypes.c_void_p(socket.fileno()),
+        ctypes.c_uint32(code),
+        ctypes.byref(off),
+        4,
+        None,
+        0,
+        ctypes.byref(size),
+        None,
+        None,
+    ):
         log.warning("Hosting: guests that are gone may stop the server")

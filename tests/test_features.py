@@ -1,4 +1,5 @@
 """Watching, favourites, the icon beside the clock, chosen apps, and settings on two computers."""
+
 import dataclasses
 import json
 import os
@@ -40,11 +41,15 @@ def press(monkeypatch, *texts):
 
 # -- starting from what to watch ----------------------------------------------
 
+
 def test_services_can_be_opened_once_they_work(win, monkeypatch):
     opened = []
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
-    monkeypatch.setattr(services, "ask_all", lambda wanted: {
-        "netflix": ("full", "JP"), "disney": ("blocked", "JP"), "prime": ("country", "JP")})
+    monkeypatch.setattr(
+        services,
+        "ask_all",
+        lambda wanted: {"netflix": ("full", "JP"), "disney": ("blocked", "JP"), "prime": ("country", "JP")},
+    )
     connect(win).on_state(engine.CONNECTED, "")
     until(lambda: win.services)
     shown = [b for b in win.simple.open_buttons if b.isVisible()]
@@ -55,6 +60,7 @@ def test_services_can_be_opened_once_they_work(win, monkeypatch):
 
 
 # -- servers from before ------------------------------------------------------
+
 
 def test_the_last_server_and_favourites_are_one_click_away(win, servers, tmp_path):
     assert not win.simple.known.isVisible()
@@ -101,8 +107,9 @@ def test_connecting_at_the_start_waits_for_the_main_list(win, servers, monkeypat
     """The small sources answer first, and have nothing in the chosen country."""
     settings, gate = win.storage.settings, threading.Event()
     settings.connect_at_start, settings.country = True, "JP" if gate_answers else ""
-    paris = dataclasses.replace(servers[0], hostname="paris", ip="198.51.100.77", country="France",
-                                country_code="FR", source="riseup")
+    paris = dataclasses.replace(
+        servers[0], hostname="paris", ip="198.51.100.77", country="France", country_code="FR", source="riseup"
+    )
 
     def collect(storage, report):
         report(("riseup", [paris]))
@@ -114,9 +121,24 @@ def test_connecting_at_the_start_waits_for_the_main_list(win, servers, monkeypat
     win.servers = []
     monkeypatch.setattr(sources, "collect", collect)
     monkeypatch.setattr(win, "_check_at_start", lambda: None)
-    monkeypatch.setattr(tester, "run", lambda some, options, report, cancel: [
-        report(s, TestResult(time=time.time(), status=OK, ping=9, speed=9, country=s.country_code,
-                             services=seen_in(s.country_code))) for s in some])
+    monkeypatch.setattr(
+        tester,
+        "run",
+        lambda some, options, report, cancel: [
+            report(
+                s,
+                TestResult(
+                    time=time.time(),
+                    status=OK,
+                    ping=9,
+                    speed=9,
+                    country=s.country_code,
+                    services=seen_in(s.country_code),
+                ),
+            )
+            for s in some
+        ],
+    )
     win.start()
     until(lambda: [s.hostname for s in win.servers] == ["paris"])
     QTest.qWait(50)
@@ -165,6 +187,7 @@ def test_a_country_saved_by_name_becomes_a_code_everywhere(win, servers):
 
 # -- time and data ------------------------------------------------------------
 
+
 def test_time_and_data_are_shown(win):
     process = connect(win)
     process.on_state(engine.CONNECTED, "")
@@ -174,11 +197,11 @@ def test_time_and_data_are_shown(win):
     win._show_usage()
     assert win.simple.usage.text().startswith("1:02:0")
     assert "5.0 GB down, 12 MB up" in win.simple.usage.text()
-    assert [size(n) for n in (0, 999_999, 1_500_000, 123_456_789)] == [
-        "0 KB", "1000 KB", "1.5 MB", "123 MB"]
+    assert [size(n) for n in (0, 999_999, 1_500_000, 123_456_789)] == ["0 KB", "1000 KB", "1.5 MB", "123 MB"]
 
 
 # -- the icon beside the clock ------------------------------------------------
+
 
 @pytest.fixture
 def clock(win, monkeypatch):
@@ -242,6 +265,7 @@ def test_a_second_start_brings_the_window_back(win, monkeypatch):
 
 
 # -- choosing which apps use the VPN ------------------------------------------
+
 
 @pytest.fixture
 def chooser(win, monkeypatch):
@@ -366,6 +390,7 @@ def test_the_kill_switch_leaves_room_for_apps_that_go_around_it(chooser, firewal
 
 # -- programs that are out of date --------------------------------------------
 
+
 def test_an_old_openvpn_can_be_updated_or_left_alone(win, monkeypatch):
     installed = []
     monkeypatch.setattr(win.rights, "install", installed.append)
@@ -380,17 +405,25 @@ def test_an_old_openvpn_can_be_updated_or_left_alone(win, monkeypatch):
     assert not win.program_bar.isVisible()
 
 
-@pytest.mark.parametrize("said, old", [
-    ("OpenVPN 2.6.12 [git:v2.6.12] Windows", "2.6.12"), ("OpenVPN 2.7.10 x", ""),
-    ("OpenVPN 2.10.0 x", ""), ("something else", "")])
+@pytest.mark.parametrize(
+    "said, old",
+    [
+        ("OpenVPN 2.6.12 [git:v2.6.12] Windows", "2.6.12"),
+        ("OpenVPN 2.7.10 x", ""),
+        ("OpenVPN 2.10.0 x", ""),
+        ("something else", ""),
+    ],
+)
 def test_which_openvpn_is_out_of_date(monkeypatch, said, old):
     monkeypatch.setattr(programs, "find", lambda program: "openvpn.exe")
-    monkeypatch.setattr(programs.subprocess, "run", lambda *a, **k:
-                        programs.subprocess.CompletedProcess(a, 0, said, ""))
+    monkeypatch.setattr(
+        programs.subprocess, "run", lambda *a, **k: programs.subprocess.CompletedProcess(a, 0, said, "")
+    )
     assert programs.outdated() == old
 
 
 # -- unexpected errors --------------------------------------------------------
+
 
 def test_unexpected_errors_are_shown_once_and_can_be_reported(win, monkeypatch):
     opened = []
@@ -420,14 +453,26 @@ def test_reports_hold_nothing_that_identifies_the_user(monkeypatch):
     text = problems.clean(
         "2026-01-02 10:20:30 C:\\Users\\marie\\AppData x\n10.8.0.6 fe80::1c2:3d 2001:db8::7\n"
         "username: marie1\npassword=hunter2\nMarie Test\nme@example.org\nvpn7.opengw.net:443\n"
-        "https://site.test/a?token=abc\n-----BEGIN PRIVATE KEY-----\nQUJD\n-----END PRIVATE KEY-----")
-    for secret in ("marie", "Marie", "10.8.0.6", "fe80", "2001:db8", "hunter2", "example.org",
-                   "opengw", "abc", "QUJD"):
+        "https://site.test/a?token=abc\n-----BEGIN PRIVATE KEY-----\nQUJD\n-----END PRIVATE KEY-----"
+    )
+    for secret in (
+        "marie",
+        "Marie",
+        "10.8.0.6",
+        "fe80",
+        "2001:db8",
+        "hunter2",
+        "example.org",
+        "opengw",
+        "abc",
+        "QUJD",
+    ):
         assert secret not in text, secret
     assert "2026-01-02 10:20:30" in text
 
 
 # -- the same settings elsewhere ----------------------------------------------
+
 
 @pytest.fixture
 def two(tmp_path):
@@ -475,8 +520,14 @@ def test_other_files_are_refused(two, text):
 
 def test_odd_values_in_a_settings_file_are_left_out(two):
     data = json.loads(backup.pack(two[0]))
-    data["settings"].update(parallel_tests=100000, theme=7, kill_switch="yes", sync_folder="C:\\x",
-                            split_mode="only", favourites=["a", 5])
+    data["settings"].update(
+        parallel_tests=100000,
+        theme=7,
+        kill_switch="yes",
+        sync_folder="C:\\x",
+        split_mode="only",
+        favourites=["a", 5],
+    )
     data["changed"] = 9e99
     backup.unpack(two[1], json.dumps(data))
     settings = two[1].settings

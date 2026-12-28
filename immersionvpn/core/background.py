@@ -1,4 +1,5 @@
 """Work that takes a while, without freezing the window."""
+
 from __future__ import annotations
 
 import logging
@@ -18,8 +19,11 @@ class Background(QObject):
     _finished = pyqtSignal(object, object)
 
     def __init__(
-        self, work: Callable[[Callable], object], done: Callable[[object], None],
-        failed: Callable[[Exception], None], progress: Callable[[object], None] | None = None,
+        self,
+        work: Callable[[Callable], object],
+        done: Callable[[object], None],
+        failed: Callable[[Exception], None],
+        progress: Callable[[object], None] | None = None,
     ):
         super().__init__()
         self._done, self._failed = done, failed

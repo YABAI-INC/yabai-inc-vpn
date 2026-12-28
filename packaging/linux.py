@@ -5,6 +5,7 @@
 
 Build on the oldest system that should be supported: the app runs on that and on newer ones.
 """
+
 import shutil
 import subprocess
 import sys
@@ -16,8 +17,9 @@ sys.path.insert(0, str(ROOT))
 from immersionvpn import APP_NAME, FILE_NAME, __version__, release_file
 
 DIST, BUILD = ROOT / "dist", ROOT / "build" / "deb"
-KIND = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True,
-                      check=True).stdout.strip()  # "amd64" or "arm64", as in system.machine().
+KIND = subprocess.run(
+    ["dpkg", "--print-architecture"], capture_output=True, text=True, check=True
+).stdout.strip()  # "amd64" or "arm64", as in system.machine().
 
 CONTROL = f"""\
 Package: immersion-vpn
@@ -85,7 +87,8 @@ def main() -> None:
     shutil.rmtree(BUILD, ignore_errors=True)
     shutil.copytree(DIST / "ImmersionVPN", BUILD / "opt/immersion-vpn", symlinks=True)
     for name, text, mode in (
-        ("DEBIAN/control", CONTROL, 0o644), ("DEBIAN/prerm", BEFORE_REMOVAL, 0o755),
+        ("DEBIAN/control", CONTROL, 0o644),
+        ("DEBIAN/prerm", BEFORE_REMOVAL, 0o755),
         ("usr/bin/yabaivpn", TERMINAL, 0o755),
         ("usr/share/applications/immersionvpn.desktop", DESKTOP, 0o644),
         ("usr/share/polkit-1/actions/com.immersionvpn.helper.policy", POLICY, 0o644),
@@ -102,8 +105,16 @@ def main() -> None:
     for path in BUILD.rglob("*"):  # Nobody but root may change what runs as root.
         if not path.is_symlink():
             path.chmod(path.stat().st_mode & ~0o022 | 0o444 | (0o111 if path.is_dir() else 0))
-    subprocess.run(["dpkg-deb", "--build", "--root-owner-group", str(BUILD),
-                    str(DIST / release_file(f"linux-{KIND}.deb"))], check=True)
+    subprocess.run(
+        [
+            "dpkg-deb",
+            "--build",
+            "--root-owner-group",
+            str(BUILD),
+            str(DIST / release_file(f"linux-{KIND}.deb")),
+        ],
+        check=True,
+    )
     # Packed, because a downloaded file is not allowed to run and this one keeps that right.
     name = f"{FILE_NAME}-Portable"
     with tarfile.open(DIST / release_file(f"linux-{KIND}-portable.tar.gz"), "w:gz") as pack:

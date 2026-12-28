@@ -2,6 +2,7 @@
 
 Nothing here has administrator rights. What needs them is asked for through rights.py.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -44,8 +45,7 @@ class Connecting:
     # -- what connecting needs ----------------------------------------------
 
     def _ready_to_connect(self, server: Server | None = None) -> bool:
-        program = programs.WIREGUARD if server and server.config.proto == "wireguard" \
-            else programs.OPENVPN
+        program = programs.WIREGUARD if server and server.config.proto == "wireguard" else programs.OPENVPN
         if not programs.find(program):
             self.show_missing(program, then=server)
             return False
@@ -53,17 +53,24 @@ class Connecting:
 
     def show_missing(self, program: programs.Program, then: Server | None = None) -> None:
         if system.MAC and program is programs.WIREGUARD:  # Installing it would not help.
-            self.say(APP_NAME, tr("Connecting with a WireGuard profile is not possible on a Mac yet. "
-                                  "You can test it here, and connect with WireGuard's own app."))
+            self.say(
+                APP_NAME,
+                tr(
+                    "Connecting with a WireGuard profile is not possible on a Mac yet. "
+                    "You can test it here, and connect with WireGuard's own app."
+                ),
+            )
             return
         box = QMessageBox(self)
         box.setWindowTitle(tr("{name} is needed", name=program.name))
         box.setIconPixmap(QIcon(system.asset("openvpnwarning.png")).pixmap(QSize(72, 72)))
         box.setText(tr("{name} is not installed.", name=program.name))
-        box.setInformativeText(tr("This free program is needed to connect. You can test servers "
-                                  "without it."))
-        install = (box.addButton(tr("Install it now"), QMessageBox.ButtonRole.AcceptRole)
-                   if programs.installable() else None)
+        box.setInformativeText(tr("This free program is needed to connect. You can test servers without it."))
+        install = (
+            box.addButton(tr("Install it now"), QMessageBox.ButtonRole.AcceptRole)
+            if programs.installable()
+            else None
+        )
         website = box.addButton(tr("Open its website"), QMessageBox.ButtonRole.ActionRole)
         box.addButton(tr("Not now"), QMessageBox.ButtonRole.RejectRole)
         box.exec()
@@ -105,10 +112,10 @@ class Connecting:
         """The profile in full, to save it for another program."""
         settings = self.storage.settings
         if server.config.proto == "wireguard":
-            return build_wireguard(
-                server.config, leak_protection=settings.leak_protection, dns=self._dns())
-        return build_config(server.config, leak_protection=settings.leak_protection,
-                            windows=system.WINDOWS, dns=self._dns())
+            return build_wireguard(server.config, leak_protection=settings.leak_protection, dns=self._dns())
+        return build_config(
+            server.config, leak_protection=settings.leak_protection, windows=system.WINDOWS, dns=self._dns()
+        )
 
     def _dns(self) -> tuple[str, ...]:
         try:
@@ -142,8 +149,9 @@ class Connecting:
             return
         if last and self._connectable([last]) and self._ready_to_connect(last):
             others = [s for s in self.in_country(last.country_code) if s.key != last.key]
-            self._start_connection([last, *self.rank(
-                self._connectable(others), self.storage.results)][:self._attempts()])
+            self._start_connection(
+                [last, *self.rank(self._connectable(others), self.storage.results)][: self._attempts()]
+            )
         elif not last:
             self.choose_for_me()
 
@@ -196,14 +204,18 @@ class Connecting:
             lambda state, message: self._send(self._vpn_state, attempt, state, message),
             self._log_line,
             lambda down, up: self._send(self._vpn_traffic, attempt, down, up),
-            leak_protection=settings.leak_protection, dns=list(self._dns()),
-            seconds=min(settings.connect_seconds, QUICK_SECONDS) if self._fallbacks
-            else settings.connect_seconds, refusals=refusals,
-            mode=settings.split_mode if apps else "", apps=apps)
+            leak_protection=settings.leak_protection,
+            dns=list(self._dns()),
+            seconds=min(settings.connect_seconds, QUICK_SECONDS)
+            if self._fallbacks
+            else settings.connect_seconds,
+            refusals=refusals,
+            mode=settings.split_mode if apps else "",
+            apps=apps,
+        )
         self.refresh()
         # It rarely changes, and while the kill switch blocks nobody could be asked.
-        if self.walled or self.home_address and (
-                time.monotonic() - self._home_learned < HOME_LIFETIME):
+        if self.walled or self.home_address and (time.monotonic() - self._home_learned < HOME_LIFETIME):
             found(None)
         else:
             Background(lambda _: netcheck.current_address(4, 1), found, lambda error: found(None))
@@ -239,9 +251,15 @@ class Connecting:
             return
         self.state = state
         # Our own checks of the address and the services must go through the VPN as well.
-        web.source = self.process.address if state == engine.CONNECTED and self.process \
-            and not message and self.storage.settings.split_mode == splittunnel.ONLY \
-            and self._chosen_apps() else ""
+        web.source = (
+            self.process.address
+            if state == engine.CONNECTED
+            and self.process
+            and not message
+            and self.storage.settings.split_mode == splittunnel.ONLY
+            and self._chosen_apps()
+            else ""
+        )
         self.step = message if state == engine.CONNECTING else ""
         self.verified = self.checked = False
         if state in engine.ACTIVE:
@@ -254,8 +272,7 @@ class Connecting:
             self.refresh()
             return
         self.process = None
-        if state == engine.FAILED and \
-                message in (engine.REFUSED, engine.SILENT, engine.NO_ANSWER):
+        if state == engine.FAILED and message in (engine.REFUSED, engine.SILENT, engine.NO_ANSWER):
             self._server_failed(message)
         if self._fallbacks:  # None are left once the user ends it, or it works.
             self._connect(self._fallbacks.pop(0))
@@ -264,16 +281,18 @@ class Connecting:
             self.unblock()
         if state == engine.FAILED:
             refused = message == engine.REFUSED and self.connected_server.config.needs_login
-            self.problem = "The server did not accept the user name or password." if refused \
-                else message
+            self.problem = "The server did not accept the user name or password." if refused else message
             if refused and self.connected_server.source != sources.OWN:
                 self.load_servers()  # Published passwords change now and then.
             if message == engine.LOST:
                 self._connection_lost()
                 return
             # With the window hidden, nobody would see that there is no VPN.
-            self.say(tr("VPN disconnected"), self._lost_text() if self._dropped
-                     else tr(self.problem), only_hidden=True)
+            self.say(
+                tr("VPN disconnected"),
+                self._lost_text() if self._dropped else tr(self.problem),
+                only_hidden=True,
+            )
         self.refresh()
 
     def _server_failed(self, message: str) -> None:
@@ -295,21 +314,28 @@ class Connecting:
             others = [s for s in self.in_country(lost.country_code) if s.key != lost.key]
             best = self.rank(self._connectable(others), self.storage.results)
             # The lost one comes last: it is often gone, but perhaps only we were offline.
-            self.say(tr("VPN disconnected"), tr("The VPN connection was lost. Reconnecting…"),
-                     only_hidden=True)
-            self._start_connection([*best[:self._attempts() - 1], lost], dropped=True)
+            self.say(
+                tr("VPN disconnected"), tr("The VPN connection was lost. Reconnecting…"), only_hidden=True
+            )
+            self._start_connection([*best[: self._attempts() - 1], lost], dropped=True)
             return
         self.say(tr("VPN disconnected"), self._lost_text(), warning=True)
 
     def _lost_text(self) -> str:
-        return tr("The VPN connection was lost. The kill switch blocks the internet until you "
-                  "connect again or unblock it.") if self.walled else tr(
-            "The VPN connection was lost. Your traffic is no longer going through the VPN.")
+        return (
+            tr(
+                "The VPN connection was lost. The kill switch blocks the internet until you "
+                "connect again or unblock it."
+            )
+            if self.walled
+            else tr("The VPN connection was lost. Your traffic is no longer going through the VPN.")
+        )
 
     # -- once connected -----------------------------------------------------
 
     def _verify(self, attempt: int) -> None:
         """Confirm that websites really see the VPN's address."""
+
         def found(address) -> None:
             if attempt != self._attempt or self.state != engine.CONNECTED:
                 return
@@ -329,15 +355,24 @@ class Connecting:
                 self.verified = address.ip in (server.ip, tested and tested.address)
             if self.verified:
                 self._remember_server()
-                self.say(tr("Connected"), tr("Connected to {country}", country=countries.name(
-                    self.seen_country(), self.connected_server.country)), only_hidden=True)
+                self.say(
+                    tr("Connected"),
+                    tr(
+                        "Connected to {country}",
+                        country=countries.name(self.seen_country(), self.connected_server.country),
+                    ),
+                    only_hidden=True,
+                )
                 if self.storage.settings.check_after_connect:
                     self.check_services()
             self.refresh()
 
         if attempt == self._attempt and self.state == engine.CONNECTED and not self._closing:
-            Background(lambda _: netcheck.current_address(5 if self._fallbacks else 8), found,
-                       lambda error: found(None))
+            Background(
+                lambda _: netcheck.current_address(5 if self._fallbacks else 8),
+                found,
+                lambda error: found(None),
+            )
 
     def _remember_server(self) -> None:
         settings = self.storage.settings
@@ -351,9 +386,19 @@ class Connecting:
         wanted = [s for s in self._wanted() if services.offered_in(s, server.country_code)]
         if settings.advanced:
             extra = services.local_to(server.country_code) if settings.test_local else []
-            wanted = list({s.key: s for s in (*wanted, *(
-                s for s in (*services.shown(settings), *extra)
-                if services.offered_in(s, server.country_code)))}.values())
+            wanted = list(
+                {
+                    s.key: s
+                    for s in (
+                        *wanted,
+                        *(
+                            s
+                            for s in (*services.shown(settings), *extra)
+                            if services.offered_in(s, server.country_code)
+                        ),
+                    )
+                }.values()
+            )
         if not self.verified or self.checking_services or not wanted:
             return
         attempt = self._attempt
@@ -368,8 +413,9 @@ class Connecting:
                 self.services = {key: list(answer) for key, answer in found.items()}
                 result = self.storage.results.get(server.key)
                 if result:
-                    result.services.update({key: answer for key, answer in self.services.items()
-                                            if answer[0] != netflix.ERROR})
+                    result.services.update(
+                        {key: answer for key, answer in self.services.items() if answer[0] != netflix.ERROR}
+                    )
                     self.storage.save_results()
             self.refresh()
 
@@ -383,8 +429,10 @@ class Connecting:
                     return bool(now) and now.ip == address
 
                 status, region = found["netflix"]
-                found["netflix"] = self.confirmed.over_connection(
-                    "netflix", address, status, still_there), region
+                found["netflix"] = (
+                    self.confirmed.over_connection("netflix", address, status, still_there),
+                    region,
+                )
             return found
 
         seen = self.address
@@ -406,13 +454,17 @@ class Connecting:
             return tr("Websites still see your normal address."), True
         if self.checking_services:
             return tr("Checking streaming services…"), False
-        return tr("Websites see {address} ({country})", address=self.address.ip,
-                  country=countries.name(self.address.country_code, "?")), False
+        return tr(
+            "Websites see {address} ({country})",
+            address=self.address.ip,
+            country=countries.name(self.address.country_code, "?"),
+        ), False
 
     def is_busy(self) -> bool:
         """Whether something about the connection is still being worked on."""
         return self.process is not None and (
-            self.state != engine.CONNECTED or not self.checked or self.checking_services)
+            self.state != engine.CONNECTED or not self.checked or self.checking_services
+        )
 
     def seen_country(self) -> str:
         """Where we are, as websites see it if that is known."""
@@ -462,9 +514,11 @@ class Connecting:
         dropped = self.blocking and self.state not in engine.ACTIVE
         self.block_text.setText(
             tr("The internet is blocked by the kill switch of an earlier session.")
-            if self.blocked_before and not dropped else
-            tr("The internet is blocked so that nothing leaks outside the VPN. Connect again, "
-               "or unblock it."))
+            if self.blocked_before and not dropped
+            else tr(
+                "The internet is blocked so that nothing leaks outside the VPN. Connect again, or unblock it."
+            )
+        )
         self.block_bar.setVisible(dropped or self.blocked_before)
 
     def _kill_switch_wanted(self) -> bool:
@@ -517,9 +571,9 @@ class Connecting:
         def work(_):
             tunnel = inside or killswitch.local_address()
             if not home or not server or tunnel == home:
-                raise killswitch.KillSwitchError(N_(
-                    "The kill switch could not tell the VPN from your normal connection, so it "
-                    "is off."))
+                raise killswitch.KillSwitchError(
+                    N_("The kill switch could not tell the VPN from your normal connection, so it is off.")
+                )
             self.rights.block([server], tunnel, apps, around)
             if self._closing:  # Nobody will be here to remove it.
                 self.rights.unblock()
@@ -527,9 +581,12 @@ class Connecting:
             # If only chosen apps are blocked, this one is not among them and cannot try.
             if not apps and killswitch.leaks(home):
                 self.rights.unblock()
-                raise killswitch.KillSwitchError(N_(
-                    "The kill switch did not block your normal connection, so it is off. Your "
-                    "firewall may be turned off or managed by another program."))
+                raise killswitch.KillSwitchError(
+                    N_(
+                        "The kill switch did not block your normal connection, so it is off. Your "
+                        "firewall may be turned off or managed by another program."
+                    )
+                )
 
         def done(_) -> None:
             self._engaging = False

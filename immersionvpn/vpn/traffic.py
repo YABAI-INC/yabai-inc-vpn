@@ -1,4 +1,5 @@
 """Just enough TCP/IP and HTTPS to load web pages through a tunnel; see tunnel.py."""
+
 from __future__ import annotations
 
 import asyncio
@@ -42,6 +43,7 @@ def checksum(data: bytes) -> int:
 
 
 # -- just enough TCP/IP -----------------------------------------------------
+
 
 class Flow:
     def __init__(self, tunnel: Tunnel, kind: int):
@@ -93,8 +95,7 @@ class Lookup(Flow):
             self.asked = now
             header = struct.pack("!HHHH", self.port, 53, 8 + len(self.question), 0)
             for resolver in self.tunnel._resolvers[:3]:
-                self.tunnel._send_ip(17, ipaddress.IPv4Address(resolver).packed,
-                                     header + self.question, 6)
+                self.tunnel._send_ip(17, ipaddress.IPv4Address(resolver).packed, header + self.question, 6)
 
     def receive(self, source: bytes, segment: bytes) -> None:
         message = segment[8:]
@@ -107,11 +108,11 @@ class Lookup(Flow):
             at += 2 if at < len(message) and message[at] >= 192 else 1
             if len(message) < at + 10:
                 return
-            kind = int.from_bytes(message[at:at + 2], "big")
-            size = int.from_bytes(message[at + 8:at + 10], "big")
+            kind = int.from_bytes(message[at : at + 2], "big")
+            size = int.from_bytes(message[at + 8 : at + 10], "big")
             at += 10
             if kind == 1 and size == 4 and len(message) >= at + 4:
-                address = ipaddress.IPv4Address(message[at:at + 4])
+                address = ipaddress.IPv4Address(message[at : at + 4])
                 if address.is_global:
                     self.answer = str(address)
                     self.event.set()
@@ -157,14 +158,31 @@ class Stream(Flow):
             # Say what did arrive after a gap, so only the missing part is repeated.
             blocks = self.gaps[:3]
             options = struct.pack("!BBBB", 1, 1, 5, 2 + 8 * len(blocks)) + b"".join(
-                struct.pack("!II", *block) for block in blocks)
-        self.tunnel._send_ip(6, self.target, struct.pack(
-            "!HHIIBBHHH", self.port, self.remote_port, sequence, self.expected,
-            (20 + len(options)) // 4 << 4, flags, window, 0, 0) + options + data, 16)
+                struct.pack("!II", *block) for block in blocks
+            )
+        self.tunnel._send_ip(
+            6,
+            self.target,
+            struct.pack(
+                "!HHIIBBHHH",
+                self.port,
+                self.remote_port,
+                sequence,
+                self.expected,
+                (20 + len(options)) // 4 << 4,
+                flags,
+                window,
+                0,
+                0,
+            )
+            + options
+            + data,
+            16,
+        )
 
     def send(self, data: bytes) -> None:
         for at in range(0, len(data), _MSS):
-            self._queue(0x18, data[at:at + _MSS])
+            self._queue(0x18, data[at : at + _MSS])
 
     async def read(self) -> bytes:
         """The next data, or nothing at the end."""
@@ -201,7 +219,7 @@ class Stream(Flow):
         if flags & 2:
             if flags & 16 and ack == self.sequence and not self.open:
                 self.expected = sequence + 1 & 0xFFFFFFFF
-                self.selective = _allows_selective(segment[20:(offset >> 4) * 4])
+                self.selective = _allows_selective(segment[20 : (offset >> 4) * 4])
                 self.open = True
                 self.pending.clear()
                 self.event.set()
@@ -212,7 +230,7 @@ class Stream(Flow):
         if flags & 16:
             while self.pending and (ack - self.pending[0][0] & 0xFFFFFFFF) < 1 << 31:
                 self.pending.popleft()
-        data = segment[(offset >> 4) * 4:]
+        data = segment[(offset >> 4) * 4 :]
         if not data and not flags & 1:
             return
         skip = self.expected - sequence & 0xFFFFFFFF
@@ -227,8 +245,11 @@ class Stream(Flow):
         if not self._accept(data, flags, skip):
             return
         while self.early:
-            found = self.expected if self.expected in self.early else next(
-                (s for s in self.early if (self.expected - s & 0xFFFFFFFF) < 1 << 31), None)
+            found = (
+                self.expected
+                if self.expected in self.early
+                else next((s for s in self.early if (self.expected - s & 0xFFFFFFFF) < 1 << 31), None)
+            )
             if found is None:
                 break
             self._accept(*self.early.pop(found), self.expected - found & 0xFFFFFFFF)
@@ -239,8 +260,9 @@ class Stream(Flow):
         others = []
         for low, high in self.gaps:
             # Distances from "expected" compare correctly even when numbers wrap.
-            if ((low - self.expected & 0xFFFFFFFF) <= (end - self.expected & 0xFFFFFFFF)
-                    and (start - self.expected & 0xFFFFFFFF) <= (high - self.expected & 0xFFFFFFFF)):
+            if (low - self.expected & 0xFFFFFFFF) <= (end - self.expected & 0xFFFFFFFF) and (
+                start - self.expected & 0xFFFFFFFF
+            ) <= (high - self.expected & 0xFFFFFFFF):
                 if low - self.expected & 0xFFFFFFFF < start - self.expected & 0xFFFFFFFF:
                     start = low
                 if high - self.expected & 0xFFFFFFFF > end - self.expected & 0xFFFFFFFF:
@@ -276,6 +298,7 @@ def _allows_selective(options: bytes) -> bool:
 
 
 # -- web pages --------------------------------------------------------------
+
 
 @lru_cache(maxsize=1)
 def web_tls() -> ssl.SSLContext:
@@ -343,8 +366,11 @@ class WebConnection:
                 return b""
 
     async def get(
-        self, path: str, headers: dict[str, str] | None = None,
-        enough: Callable[[bytearray], object] | None = None, data: bytes | None = None,
+        self,
+        path: str,
+        headers: dict[str, str] | None = None,
+        enough: Callable[[bytearray], object] | None = None,
+        data: bytes | None = None,
     ) -> Response:
         """Fetch a page, or send ``data`` if there is any.
 
@@ -353,8 +379,14 @@ class WebConnection:
         lines = {"Host": self.host, "Accept": "*/*", "Accept-Encoding": "gzip", **(headers or {})}
         if data is not None:
             lines["Content-Length"] = str(len(data))
-        self._tls.write((f"{'GET' if data is None else 'POST'} {path} HTTP/1.1\r\n" + "".join(
-            f"{name}: {value}\r\n" for name, value in lines.items()) + "\r\n").encode() + (data or b""))
+        self._tls.write(
+            (
+                f"{'GET' if data is None else 'POST'} {path} HTTP/1.1\r\n"
+                + "".join(f"{name}: {value}\r\n" for name, value in lines.items())
+                + "\r\n"
+            ).encode()
+            + (data or b"")
+        )
         self._stream.send(self._out.read())
         self.reusable = False  # Until the whole answer has been read.
         raw = bytearray()
@@ -364,13 +396,14 @@ class WebConnection:
                 raise TunnelError("The website sent no answer.")
             raw += more
         first, *others = raw[:end].decode("latin-1").split("\r\n")
-        del raw[:end + 4]
+        del raw[: end + 4]
         try:
             status = int(first.split()[1])
         except (IndexError, ValueError):
             raise TunnelError("The website's answer made no sense.") from None
-        fields = {name.strip().lower(): value.strip()
-                  for name, _, value in (line.partition(":") for line in others)}
+        fields = {
+            name.strip().lower(): value.strip() for name, _, value in (line.partition(":") for line in others)
+        }
         chunked = "chunked" in fields.get("transfer-encoding", "").lower()
         length = fields.get("content-length", "")
         left = int(length) if length.isdigit() and not chunked else None
@@ -417,8 +450,8 @@ def _take_chunks(raw: bytearray) -> tuple[bytes, bool]:
             raise TunnelError("The website's answer was damaged.") from None
         if len(raw) < end + size + 4:
             break
-        pieces.append(bytes(raw[end + 2:end + 2 + size]))
-        del raw[:end + size + 4]
+        pieces.append(bytes(raw[end + 2 : end + 2 + size]))
+        del raw[: end + size + 4]
         if size == 0:
             return b"".join(pieces), True
     return b"".join(pieces), False

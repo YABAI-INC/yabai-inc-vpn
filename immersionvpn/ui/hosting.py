@@ -1,4 +1,5 @@
 """The part of the window that hosts a server for others. See hosting/host.py for how."""
+
 from __future__ import annotations
 
 import logging
@@ -22,8 +23,15 @@ class Hosting:
 
     def why_not_host(self) -> str:
         """In English, to be translated."""
-        return directory.NO_LIST if not directory.address() else \
-            DISCONNECT_FIRST if self.process else UNBLOCK_FIRST if self.walled else ""
+        return (
+            directory.NO_LIST
+            if not directory.address()
+            else DISCONNECT_FIRST
+            if self.process
+            else UNBLOCK_FIRST
+            if self.walled
+            else ""
+        )
 
     def host_status(self) -> Status:
         return self.host.count() if self.host else self.last_host
@@ -44,9 +52,17 @@ class Hosting:
             self.storage.save_settings()
             self.host_page.show_choices(settings)
         self.host_step = "" if not system.WINDOWS or self.rights.quiet() else rights.ASKING
-        host = Host(Plan(identity, settings.host_port, settings.host_guests, settings.host_speed,
-                         self.storage.folder / DIARY, self._firewall),
-                    lambda: self._send(self._host_state, host))
+        host = Host(
+            Plan(
+                identity,
+                settings.host_port,
+                settings.host_guests,
+                settings.host_speed,
+                self.storage.folder / DIARY,
+                self._firewall,
+            ),
+            lambda: self._send(self._host_state, host),
+        )
         self.host = host
         host.start()
         self._show_host()

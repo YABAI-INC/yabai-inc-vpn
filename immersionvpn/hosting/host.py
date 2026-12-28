@@ -1,4 +1,5 @@
 """Hosting a server: everything that has to be in place, in the right order, and gone afterwards."""
+
 from __future__ import annotations
 
 import asyncio
@@ -31,8 +32,7 @@ KEPT_DAYS = 90
 PORT_USED = N_("Another program on this computer uses this port. Choose another one.")
 PORT_REFUSED = N_("This computer does not let the app use this port. Choose another one.")
 PORT_USELESS = N_("The list cannot check this port because it is reserved for email. Choose another one.")
-PORT_ELSEWHERE = N_("Your router uses this port for another device. Stop hosting and choose another "
-                    "port.")
+PORT_ELSEWHERE = N_("Your router uses this port for another device. Stop hosting and choose another port.")
 NOT_STARTED = N_("The server could not be started.")
 PORTS = 20000, 49000  # Below those that programs get for a moment.
 EVERYWHERE = "0.0.0.0"
@@ -56,6 +56,7 @@ class Status:
 @dataclass(frozen=True)
 class Plan:
     """What the user has decided."""
+
     identity: directory.Identity
     port: int
     most: int
@@ -129,8 +130,7 @@ class Host:
     def count(self) -> Status:
         """The present numbers, with everything else."""
         if server := self._server:
-            self.status.guests, self.status.down, self.status.up = \
-                server.count, server.down, server.up
+            self.status.guests, self.status.down, self.status.up = server.count, server.down, server.up
         return self.status
 
     def _say(self, **values: object) -> None:
@@ -165,7 +165,8 @@ class Host:
         server = GuestServer(plan.identity.key, plan.most, plan.speed, self._allowed, diary.note)
         try:
             transport, _ = await self._loop.create_datagram_endpoint(
-                lambda: server, local_addr=(EVERYWHERE, plan.port))
+                lambda: server, local_addr=(EVERYWHERE, plan.port)
+            )
         except OSError as error:
             raise Told(_refusal(error)) from error
         door, way = None, None
@@ -226,15 +227,15 @@ class Host:
     def _join(self) -> int:
         plan, status = self._plan, self.count()
         try:
-            address = directory.join(plan.identity, plan.port, min(status.guests, plan.most),
-                                     plan.most, plan.speed)
+            address = directory.join(
+                plan.identity, plan.port, min(status.guests, plan.most), plan.most, plan.speed
+            )
         except ValueError:
             problem = directory.NO_ANSWER
         except directory.ListError as error:
             problem = str(error)
             if problem == directory.UNREACHABLE:
-                problem = PORT_ELSEWHERE if self._occupied else \
-                    directory.SHARED if status.shared else problem
+                problem = PORT_ELSEWHERE if self._occupied else directory.SHARED if status.shared else problem
             if problem in directory.FINAL or problem == directory.NO_LIST:
                 raise
         else:

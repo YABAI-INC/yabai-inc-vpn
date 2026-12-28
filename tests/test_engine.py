@@ -13,8 +13,7 @@ FAKE = str(Path(__file__).with_name("fake_openvpn.py"))
 @pytest.fixture
 def start(monkeypatch):
     real = subprocess.Popen
-    monkeypatch.setattr(engine.subprocess, "Popen",
-                        lambda command, **kw: real([sys.executable, FAKE], **kw))
+    monkeypatch.setattr(engine.subprocess, "Popen", lambda command, **kw: real([sys.executable, FAKE], **kw))
 
     def start(mode, timeout=10.0, wait_for=(engine.CONNECTED, engine.FAILED)):
         states, reached = [], threading.Event()
@@ -39,9 +38,7 @@ def test_connect_then_clean_stop(start):
     assert process.stop(wait=1)  # Stopping twice is harmless.
 
 
-@pytest.mark.parametrize("mode, text", [
-    ("refused", "refused"), ("errors", "could not be sent"),
-])
+@pytest.mark.parametrize("mode, text", [("refused", "refused"), ("errors", "could not be sent")])
 def test_failures_are_explained(start, mode, text):
     _, states = start(mode)
     assert states[-1][0] == "failed" and text in states[-1][1]

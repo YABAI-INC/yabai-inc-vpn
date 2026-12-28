@@ -3,6 +3,7 @@
 Each language is a file in the folder "languages", with the app's texts and the
 names of countries. The user can add more: see languages.py.
 """
+
 from __future__ import annotations
 
 import json

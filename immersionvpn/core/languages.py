@@ -3,6 +3,7 @@
 They are the files in the folder "languages" of the repository, beside the program and not in
 it. index.json names them: {"it": "Italiano"}. A missing text is shown in English.
 """
+
 from __future__ import annotations
 
 import json
@@ -32,9 +33,14 @@ def _fetch(name: str) -> dict:
 
 def available() -> dict[str, str]:
     """The languages that can be added, by their codes. Raises OSError or ValueError."""
-    return {code: name for code, name in _fetch("index.json").items()
-            if LANGUAGE_CODE.fullmatch(code) and code not in OURS
-            and isinstance(name, str) and 0 < len(name) <= 40}
+    return {
+        code: name
+        for code, name in _fetch("index.json").items()
+        if LANGUAGE_CODE.fullmatch(code)
+        and code not in OURS
+        and isinstance(name, str)
+        and 0 < len(name) <= 40
+    }
 
 
 def _blanks(text: str) -> set[tuple]:
@@ -45,8 +51,12 @@ def _fits(english: str, other: object) -> bool:
     """Whether a text can stand in for the English one. One with other blanks would fail when
     it is filled in, and one with tags would be shown as a web page."""
     try:
-        return (isinstance(other, str) and bool(other.strip()) and "<" not in other
-                and _blanks(english) == _blanks(other))
+        return (
+            isinstance(other, str)
+            and bool(other.strip())
+            and "<" not in other
+            and _blanks(english) == _blanks(other)
+        )
     except ValueError:  # A brace that is not closed.
         return False
 
@@ -59,11 +69,19 @@ def add(storage: Storage, code: str, name: str) -> None:
         raise ValueError(f"{code}.json has no texts")
     folder = storage.folder / "languages"
     folder.mkdir(exist_ok=True)
-    _write(folder / f"{code}.json", {
-        "name": name, "app": __version__,
-        "texts": {english: other for english, other in texts.items() if _fits(english, other)},
-        "countries": {each: called for each, called in countries.items()
-                      if isinstance(called, str) and called and "<" not in called}})
+    _write(
+        folder / f"{code}.json",
+        {
+            "name": name,
+            "app": __version__,
+            "texts": {english: other for english, other in texts.items() if _fits(english, other)},
+            "countries": {
+                each: called
+                for each, called in countries.items()
+                if isinstance(called, str) and called and "<" not in called
+            },
+        },
+    )
     find_languages(storage.folder)
     i18n.load.cache_clear()
     if code not in ADDED:

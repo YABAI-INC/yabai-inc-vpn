@@ -1,4 +1,5 @@
 """Commands about the connection."""
+
 from __future__ import annotations
 
 import time
@@ -22,31 +23,46 @@ class ConnectionCommands:
         window = self.window
         with i18n.in_english():
             active = window.process is not None
-            data: dict = {"running": True, "state": window.state if active else engine.DISCONNECTED,
-                          "country": self.storage.settings.country}
+            data: dict = {
+                "running": True,
+                "state": window.state if active else engine.DISCONNECTED,
+                "country": self.storage.settings.country,
+            }
             lines = []
             if active:
                 server, (detail, trouble) = window.connected_server, window.connection_detail()
                 seen = window.seen_country()
-                title = {engine.CONNECTING: "Connecting to", engine.RECONNECTING: "Reconnecting to",
-                         }.get(window.state, "Connected to")
+                title = {engine.CONNECTING: "Connecting to", engine.RECONNECTING: "Reconnecting to"}.get(
+                    window.state, "Connected to"
+                )
                 lines.append(f"{title} {countries.name(seen, server.country)} ({server.hostname})")
                 lines += [detail] if detail else []
                 lines += [usage] if (usage := window.usage()) else []
-                found = {key: status_text(services.verdict(
-                    services.ALL[key], answer, seen), answer[1])
-                    for key, answer in window.services.items()}
+                found = {
+                    key: status_text(services.verdict(services.ALL[key], answer, seen), answer[1])
+                    for key, answer in window.services.items()
+                }
                 lines += [f"{services.ALL[key].name}: {text}" for key, text in found.items()]
                 data.update(
-                    server=server.hostname, server_address=server.ip, server_country=seen,
+                    server=server.hostname,
+                    server_address=server.ip,
+                    server_country=seen,
                     seen_address=window.address.ip if window.address else None,
-                    verified=window.verified, busy=window.is_busy(),
+                    verified=window.verified,
+                    busy=window.is_busy(),
                     problem=detail if trouble else "",
                     seconds=int(time.monotonic() - window.since) if window.since else 0,
-                    received=window.traffic[0], sent=window.traffic[1],
-                    services={key: {"verdict": services.verdict(services.ALL[key], answer, seen),
-                                    "text": found[key]} for key, answer in window.services.items()},
-                    kill_switch=window.blocking)
+                    received=window.traffic[0],
+                    sent=window.traffic[1],
+                    services={
+                        key: {
+                            "verdict": services.verdict(services.ALL[key], answer, seen),
+                            "text": found[key],
+                        }
+                        for key, answer in window.services.items()
+                    },
+                    kill_switch=window.blocking,
+                )
             else:
                 lines.append("Not connected.")
                 data["problem"] = window.problem
@@ -55,16 +71,15 @@ class ConnectionCommands:
                     lines.append(f"Chosen country: {countries.name(self.storage.settings.country)}")
             data["blocked"] = window.blocked_before or window.blocking and not active
             if data["blocked"]:
-                lines.append("The kill switch blocks the internet. "
-                             f"“{terminal.NAME} unblock” ends that.")
+                lines.append(f"The kill switch blocks the internet. “{terminal.NAME} unblock” ends that.")
             if window.cancel:
                 data["testing"] = {"done": len(window.tested), "total": len(window.testing)}
-                lines.append(f"Testing: {len(window.tested)} of "
-                             f"{counted(len(window.testing), 'server')}")
+                lines.append(f"Testing: {len(window.tested)} of {counted(len(window.testing), 'server')}")
             if window.release:
                 data["new_version"] = window.release.version
-                lines.append(f"Version {window.release.version} is available: "
-                             f"“{terminal.NAME} update --install”")
+                lines.append(
+                    f"Version {window.release.version} is available: “{terminal.NAME} update --install”"
+                )
         return "\n".join(lines), data
 
     def do_status(self, watch: bool = False) -> tuple | Work:
@@ -75,8 +90,7 @@ class ConnectionCommands:
         before = None
         while True:
             text, data = self._status()
-            steady = {key: value for key, value in data.items()
-                      if key not in ("seconds", "received", "sent")}
+            steady = {key: value for key, value in data.items() if key not in ("seconds", "received", "sent")}
             if steady != before:
                 before = steady
                 yield Show(f"[{time.strftime('%H:%M:%S')}] {text}", data)
@@ -86,21 +100,22 @@ class ConnectionCommands:
         if system.MAC and program is programs.WIREGUARD:
             raise Refused("Connecting with a WireGuard profile is not possible on a Mac yet.")
         if not programs.find(program):
-            raise Refused(f"{program.name} is not installed. “{terminal.NAME} install "
-                          f"{program.key}” does that.")
+            raise Refused(
+                f"{program.name} is not installed. “{terminal.NAME} install {program.key}” does that."
+            )
 
     def _choose_country(self, code: str) -> None:
         self.window.choose_country(code)
         self.window.fill()  # The window shows it, too.
 
-    def do_connect(self, where: str | None = None, last: bool = False, filtered: bool = False,
-                   no_wait: bool = False) -> Work:
+    def do_connect(
+        self, where: str | None = None, last: bool = False, filtered: bool = False, no_wait: bool = False
+    ) -> Work:
         window = self.window
         if bool(where) + last + filtered > 1:
             raise Refused("Choose one: a country or server, --last or --filtered.")
         self._need(programs.OPENVPN)
-        yield from self._loaded(lambda: not where or self._server(where)
-                                or self._listed(country_of(where)))
+        yield from self._loaded(lambda: not where or self._server(where) or self._listed(country_of(where)))
         server = self._server(where) if where else None
         code = "" if server or not where else country_of(where)
         if where and not server and not code:
@@ -205,8 +220,9 @@ class ConnectionCommands:
         window = self.window
         if window.process:
             raise Refused("You are connected. Disconnecting ends the kill switch, too.")
-        yield from self._background(lambda _: window.rights.unblock()
-                                    if window.walled or killswitch.exists() else None)
+        yield from self._background(
+            lambda _: window.rights.unblock() if window.walled or killswitch.exists() else None
+        )
         window.blocking = window.blocked_before = False
         window.refresh()
         return "The internet is not blocked.", {"blocked": False}

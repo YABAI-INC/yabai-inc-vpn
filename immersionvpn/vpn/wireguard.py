@@ -4,6 +4,7 @@ Like tunnel.py, the client lives inside this program and changes nothing on the
 computer. It knows the one handshake that WireGuard has, as described at
 https://www.wireguard.com/protocol/, and leaves the rest to Tunnel.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -54,6 +55,7 @@ BYE = _FAREWELL[:10] + struct.pack("!H", checksum(_FAREWELL[:20])) + _FAREWELL[1
 
 # -- testing ----------------------------------------------------------------
 
+
 def digest(data: bytes) -> bytes:
     return hashlib.blake2s(data).digest()
 
@@ -83,7 +85,7 @@ class Handshake:
         self.hash = digest(self.hash + data)
 
     def mix(self, data: bytes) -> None:
-        self.chain, = derive(self.chain, data, 1)
+        (self.chain,) = derive(self.chain, data, 1)
 
     def mix_key(self, data: bytes) -> bytes:
         self.chain, key = derive(self.chain, data, 2)
@@ -111,8 +113,7 @@ class WireGuardTunnel(Tunnel):
     def __init__(self, config: ServerConfig, *, on_answer: Callable[[float], None] | None = None):
         self.config = config
         self.latency = None
-        self.address = next(
-            str(ipaddress.ip_interface(a).ip) for a in config.addresses if "." in a)
+        self.address = next(str(ipaddress.ip_interface(a).ip) for a in config.addresses if "." in a)
         self._source = ipaddress.IPv4Address(self.address).packed
         self._on_answer = on_answer
         self._transport = self._timer = self._error = self._keys = None
@@ -130,7 +131,8 @@ class WireGuardTunnel(Tunnel):
             async with asyncio.timeout(_ANSWER_SECONDS * 2):
                 loop = asyncio.get_running_loop()
                 self._transport, _ = await loop.create_datagram_endpoint(
-                    lambda: _Udp(self), remote_addr=(self.config.host, self.config.port))
+                    lambda: _Udp(self), remote_addr=(self.config.host, self.config.port)
+                )
                 while not self._keys:
                     # The server accepts each greeting only once, so a lost one is made anew.
                     try:
@@ -170,8 +172,7 @@ class WireGuardTunnel(Tunnel):
         noise.mix_hash(answer[12:44])
         noise.mix(once.exchange(theirs))
         noise.mix(own.exchange(theirs))
-        key = noise.mix_shared(
-            base64.b64decode(self.config.psk) if self.config.psk else bytes(32))
+        key = noise.mix_shared(base64.b64decode(self.config.psk) if self.config.psk else bytes(32))
         try:
             noise.unseal(key, answer[44:60])
         except InvalidTag as error:
@@ -206,25 +207,26 @@ class WireGuardTunnel(Tunnel):
         self._counter += 1
         payload += bytes(-len(payload) % 16)
         self._transport.sendto(
-            DATA + self._there + counter
-            + self._keys[0].encrypt(bytes(4) + counter, payload, None))
+            DATA + self._there + counter + self._keys[0].encrypt(bytes(4) + counter, payload, None)
+        )
 
 
 # -- connecting -------------------------------------------------------------
+
 
 def find_wireguard() -> str | None:
     """Path to WireGuard for Windows, or to its tool for Linux, or None if it is not installed."""
     if not system.WINDOWS:
         return None if system.MAC else unix.find("wg-quick")
     candidates = [system.override("WIREGUARD_BIN")]
-    candidates += [os.path.join(folder, "WireGuard", "wireguard.exe")
-                   for folder in system.program_folders()]
+    candidates += [os.path.join(folder, "WireGuard", "wireguard.exe") for folder in system.program_folders()]
     return next((path for path in candidates if path and Path(path).is_file()), None)
 
 
 def _run(*command: str) -> subprocess.CompletedProcess:
-    return subprocess.run(command, capture_output=True, text=True, errors="replace",
-                          timeout=30, creationflags=_NO_WINDOW)
+    return subprocess.run(
+        command, capture_output=True, text=True, errors="replace", timeout=30, creationflags=_NO_WINDOW
+    )
 
 
 def remove_tunnel(binary: str) -> None:
@@ -244,8 +246,10 @@ def clean_up() -> None:
     try:
         if binary and not system.WINDOWS:
             remove_tunnel(binary)
-        elif binary and _run(system.windows_program("sc.exe"), "query",
-                           f"WireGuardTunnel${TUNNEL}").returncode == 0:
+        elif (
+            binary
+            and _run(system.windows_program("sc.exe"), "query", f"WireGuardTunnel${TUNNEL}").returncode == 0
+        ):
             remove_tunnel(binary)
     except (OSError, subprocess.SubprocessError):
         log.exception("An old WireGuard connection could not be ended")
@@ -257,10 +261,15 @@ class WireGuardProcess:
     POLL = 0.5
     SILENT = 200  # A live connection renews its keys every two minutes.
 
-    def __init__(self, binary: str, config_text: str,
-                 on_state: Callable[[str, str], None],
-                 on_log: Callable[[str], None] = lambda line: None, timeout: float = 40,
-                 on_traffic: Callable[[int, int], None] = lambda down, up: None):
+    def __init__(
+        self,
+        binary: str,
+        config_text: str,
+        on_state: Callable[[str, str], None],
+        on_log: Callable[[str], None] = lambda line: None,
+        timeout: float = 40,
+        on_traffic: Callable[[int, int], None] = lambda down, up: None,
+    ):
         self._binary, self._config = binary, config_text
         self._on_state, self._on_log, self._timeout = on_state, on_log, timeout
         self._on_traffic = on_traffic
@@ -292,14 +301,22 @@ class WireGuardProcess:
             private.mkdir(mode=0o700, exist_ok=True)
             path = private / f"{TUNNEL}.conf"  # The tunnel is named after the file.
             path.write_text(self._config, encoding="utf-8")
-            done = _run(self._binary, "/installtunnelservice", str(path)) if system.WINDOWS \
+            done = (
+                _run(self._binary, "/installtunnelservice", str(path))
+                if system.WINDOWS
                 else unix.run("wg-quick", "up", str(path))
+            )
             if done.returncode:
                 self._on_log(f"wireguard: {done.stderr.strip() or done.returncode}")
             else:
                 if sys.platform == "win32":  # Never by itself when the computer starts.
-                    _run(system.windows_program("sc.exe"), "config", f"WireGuardTunnel${TUNNEL}",
-                         "start=", "demand")
+                    _run(
+                        system.windows_program("sc.exe"),
+                        "config",
+                        f"WireGuardTunnel${TUNNEL}",
+                        "start=",
+                        "demand",
+                    )
                 reason = self._watch(path)
         except (OSError, subprocess.SubprocessError) as error:
             log.warning("WireGuard: %s", error)
@@ -333,8 +350,17 @@ class WireGuardProcess:
             if now != state:
                 if state == CONNECTING and "Table = off" in self._config:
                     # Only chosen apps use the VPN: a way for them that nothing else prefers.
-                    _run(system.windows_program("netsh.exe"), "interface", "ipv4", "add", "route",
-                         "0.0.0.0/0", TUNNEL, f"metric={APPS_METRIC}", "store=active")
+                    _run(
+                        system.windows_program("netsh.exe"),
+                        "interface",
+                        "ipv4",
+                        "add",
+                        "route",
+                        "0.0.0.0/0",
+                        TUNNEL,
+                        f"metric={APPS_METRIC}",
+                        "store=active",
+                    )
                 state = now
                 self._on_log(f"wireguard: {state}")
                 self._on_state(state, "")

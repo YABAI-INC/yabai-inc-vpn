@@ -6,6 +6,7 @@
 Then offer them to https://github.com/microsoft/winget-pkgs, in the folder
 manifests/s/SevenStop/YabaiIncVPN/1.0.0. Once accepted: winget install SevenStop.YabaiIncVPN
 """
+
 from __future__ import annotations
 
 import json
@@ -17,11 +18,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from immersionvpn import release_file
 
 NAME, REPO, SCHEMA = "SevenStop.YabaiIncVPN", "YABAI-INC/yabai-inc-vpn", "1.9.0"
-HEAD = "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.{schema}.schema.json\n\n" \
-       "PackageIdentifier: {name}\nPackageVersion: {version}\n"
+HEAD = (
+    "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.{schema}.schema.json\n\n"
+    "PackageIdentifier: {name}\nPackageVersion: {version}\n"
+)
 FILES = {
     "": ("version", "DefaultLocale: en-US\n"),
-    ".installer": ("installer", """\
+    ".installer": (
+        "installer",
+        """\
 InstallerType: inno
 Scope: machine
 MinimumOSVersion: 10.0.0.0
@@ -36,8 +41,11 @@ Installers:
 - Architecture: x64
   InstallerUrl: {url}
   InstallerSha256: {sha}
-"""),
-    ".locale.en-US": ("defaultLocale", """\
+""",
+    ),
+    ".locale.en-US": (
+        "defaultLocale",
+        """\
 PackageLocale: en-US
 Publisher: SevenStop
 PublisherUrl: https://github.com/YABAI-INC
@@ -54,23 +62,29 @@ Tags:
 - vpngate
 - wireguard
 ReleaseNotesUrl: https://github.com/{repo}/releases/tag/v{version}
-"""),
+""",
+    ),
 }
 
 
 def main() -> None:
     version, folder = sys.argv[1], Path(sys.argv[2])
     with urllib.request.urlopen(
-            f"https://api.github.com/repos/{REPO}/releases/tags/v{version}", timeout=20) as page:
+        f"https://api.github.com/repos/{REPO}/releases/tags/v{version}", timeout=20
+    ) as page:
         release = json.load(page)
     setup = next(a for a in release["assets"] if a["name"] == release_file("windows-setup.exe", version))
     folder.mkdir(parents=True, exist_ok=True)
-    values = dict(name=NAME, version=version, repo=REPO, schema=SCHEMA,
-                  url=setup["browser_download_url"],
-                  sha=setup["digest"].removeprefix("sha256:").upper())
+    values = dict(
+        name=NAME,
+        version=version,
+        repo=REPO,
+        schema=SCHEMA,
+        url=setup["browser_download_url"],
+        sha=setup["digest"].removeprefix("sha256:").upper(),
+    )
     for part, (kind, body) in FILES.items():
-        text = (HEAD + body + "ManifestType: {kind}\nManifestVersion: {schema}\n").format(
-            kind=kind, **values)
+        text = (HEAD + body + "ManifestType: {kind}\nManifestVersion: {schema}\n").format(kind=kind, **values)
         (folder / f"{NAME}{part}.yaml").write_text(text, encoding="utf-8", newline="\n")
 
 

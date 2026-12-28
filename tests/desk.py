@@ -1,4 +1,5 @@
 """What the tests of the window share: a window with nothing real behind it."""
+
 import threading
 import time
 
@@ -19,8 +20,11 @@ def seen_in(country):
     """The answers of services that all see this country."""
     if not country:
         return {}
-    return {"netflix": [netflix.FULL, country], "disney": [netflix.FULL, country],
-            "prime": [services.COUNTRY, country]}
+    return {
+        "netflix": [netflix.FULL, country],
+        "disney": [netflix.FULL, country],
+        "prime": [services.COUNTRY, country],
+    }
 
 
 @pytest.fixture(scope="session")
@@ -33,8 +37,7 @@ class FakeProcess:
 
     address = ""
 
-    def __init__(self, binary, config, on_state, on_log=None, timeout=0, refusals=0,
-                 on_traffic=None):
+    def __init__(self, binary, config, on_state, on_log=None, timeout=0, refusals=0, on_traffic=None):
         self.on_traffic = on_traffic
         self.refusals = refusals
         self.config, self.on_state, self.started = config, on_state, False
@@ -65,13 +68,25 @@ class FakeTester:
                 return
         for server in servers:
             status, ping, speed, seen = self.answers.get(server.hostname, (OFFLINE, None, 0, ""))
-            report(server, TestResult(
-                time=time.time(), status=status, ping=ping, speed=speed, country=seen,
-                services={**seen_in(seen), **self.also}))
+            report(
+                server,
+                TestResult(
+                    time=time.time(),
+                    status=status,
+                    ping=ping,
+                    speed=speed,
+                    country=seen,
+                    services={**seen_in(seen), **self.also},
+                ),
+            )
 
 
-GOOD = {"vpn1": (OK, 130, 12, "JP"), "vpn2": (OK, 140, 50, "KR"), "vpn3": (OK, 150, 60, "JP"),
-        "vpn4": (OK, 100, 1, "JP")}
+GOOD = {
+    "vpn1": (OK, 130, 12, "JP"),
+    "vpn2": (OK, 140, 50, "KR"),
+    "vpn3": (OK, 150, 60, "JP"),
+    "vpn4": (OK, 100, 1, "JP"),
+}
 
 
 @pytest.fixture
@@ -95,11 +110,14 @@ def win(app, tmp_path, servers, monkeypatch, fake):
     monkeypatch.setattr(motion, "RESIZING", 0)  # The window has its new size at once.
     for name in ("set_dns", "unset_dns"):  # No test may change this computer.
         monkeypatch.setattr(unix, name, lambda *a: None)
-    monkeypatch.setattr(netcheck, "current_address",
-                        lambda *a: netcheck.PublicAddress(
-                            "192.0.2.9" if made[0].state == engine.CONNECTED else "192.0.2.1", "JP"))
-    monkeypatch.setattr(services, "ask_all",
-                        lambda wanted: {s.key: (netflix.FULL, "JP") for s in wanted})
+    monkeypatch.setattr(
+        netcheck,
+        "current_address",
+        lambda *a: netcheck.PublicAddress(
+            "192.0.2.9" if made[0].state == engine.CONNECTED else "192.0.2.1", "JP"
+        ),
+    )
+    monkeypatch.setattr(services, "ask_all", lambda wanted: {s.key: (netflix.FULL, "JP") for s in wanted})
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: None)
     kept = Storage(tmp_path)
     kept.settings.language = "en"
@@ -181,8 +199,7 @@ def firewall(win, monkeypatch):
     for name in ("block", "remove"):
         monkeypatch.setattr(killswitch, name, getattr(wall, name))
     monkeypatch.setattr(killswitch, "local_address", lambda: wall.address)
-    monkeypatch.setattr(killswitch, "leaks", lambda home: wall.calls.append(
-        ("leaks", home)) or wall.leaky)
+    monkeypatch.setattr(killswitch, "leaks", lambda home: wall.calls.append(("leaks", home)) or wall.leaky)
     monkeypatch.setattr(killswitch, "exists", lambda: wall.rule)
     win.storage.settings.kill_switch = True
     return wall

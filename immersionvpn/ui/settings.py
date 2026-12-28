@@ -1,4 +1,5 @@
 """The settings, on several pages."""
+
 from __future__ import annotations
 
 import os
@@ -9,9 +10,25 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout,
-    QHBoxLayout, QLineEdit, QListWidget, QMenu, QMessageBox, QPushButton, QScrollArea, QSpinBox,
-    QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLineEdit,
+    QListWidget,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..core import backup, countries, system
@@ -30,8 +47,7 @@ _OTHER = "?"  # A folder that is still to be chosen.
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, storage: Storage, parent: QWidget, page: str = "",
-                 confirmed: Confirmed | None = None):
+    def __init__(self, storage: Storage, parent: QWidget, page: str = "", confirmed: Confirmed | None = None):
         """``page`` is the one to open first, such as "services"."""
         super().__init__(parent)
         self.setWindowTitle(tr("Settings"))
@@ -143,23 +159,34 @@ class SettingsDialog(QDialog):
         line.setContentsMargins(0, 0, 0, 0)
         line.addWidget(self.language, 1)
         line.addWidget(more)
-        self.theme = self._choice(
-            settings.theme, ((same, ""), (tr("Light"), "light"), (tr("Dark"), "dark")))
+        self.theme = self._choice(settings.theme, ((same, ""), (tr("Light"), "light"), (tr("Dark"), "dark")))
         form = self._tab("general", tr("General"))
         self._row(form, tr("Language"), language)
         self._row(form, tr("Appearance"), self.theme)
-        form.addRow(self._check(
-            "test_on_start", tr("Test servers automatically when you choose a country")))
-        form.addRow(self._check(
-            "check_after_connect", tr("Check streaming services after connecting")))
+        form.addRow(self._check("test_on_start", tr("Test servers automatically when you choose a country")))
+        form.addRow(self._check("check_after_connect", tr("Check streaming services after connecting")))
         form.addRow(self._check("check_updates", tr("Tell me when a new version is available")))
-        form.addRow(self._check("keep_in_tray", tr("While connected, closing the window only hides it"),
-                                tr("Reopen it with the icon beside the clock")))
+        form.addRow(
+            self._check(
+                "keep_in_tray",
+                tr("While connected, closing the window only hides it"),
+                tr("Reopen it with the icon beside the clock"),
+            )
+        )
         if system.FROZEN:
-            form.addRow(self._check("start_with_system", tr("Start with Windows")
-                                    if system.WINDOWS else tr("Start with the computer")))
-        form.addRow(self._check("connect_at_start", tr("Connect when the app starts"),
-                                tr("Connects to the last server, or to the best one if there is none")))
+            form.addRow(
+                self._check(
+                    "start_with_system",
+                    tr("Start with Windows") if system.WINDOWS else tr("Start with the computer"),
+                )
+            )
+        form.addRow(
+            self._check(
+                "connect_at_start",
+                tr("Connect when the app starts"),
+                tr("Connects to the last server, or to the best one if there is none"),
+            )
+        )
 
     @staticmethod
     def _languages() -> list[tuple[str, str]]:
@@ -177,11 +204,19 @@ class SettingsDialog(QDialog):
     def _build_testing(self) -> None:
         seconds = " " + tr("seconds")
         form = self._tab("testing", tr("Testing"), scrolls=True)
-        form.addRow(self._check("test_speed", tr("Measure real speed"),
-                                tr("Downloads a few megabytes through each of the best servers")))
+        form.addRow(
+            self._check(
+                "test_speed",
+                tr("Measure real speed"),
+                tr("Downloads a few megabytes through each of the best servers"),
+            )
+        )
         self._row(form, tr("Servers to measure (maximum)"), self._number("speed_test_count"))
-        self._row(form, tr("Servers to test at once"), self._number(
-            "parallel_tests", tip=tr("Lower this if testing slows down your internet")))
+        self._row(
+            form,
+            tr("Servers to test at once"),
+            self._number("parallel_tests", tip=tr("Lower this if testing slows down your internet")),
+        )
         self._row(form, tr("Time limit per server"), self._number("test_seconds", seconds))
         self._row(form, tr("Retries when a server is full"), self._number("full_retries"))
         form.addRow(label("Netflix", "cardTitle"))
@@ -196,38 +231,64 @@ class SettingsDialog(QDialog):
         buttons.addWidget(self.account_button)
         buttons.addStretch(1)
         form.addRow(buttons)
-        self._row(form, tr("Servers to check with your account (maximum)"), self._number(
-            "account_checks", tip=tr("Per test. The daily limit is five times this number.")))
-        form.addRow(self._check(
-            "first_profile_only", tr("Profile cycling: stop at the first profile that works"),
-            tr("Turn this off to check every selected profile on each server. This sends more "
-               "requests from your account.")))
-        form.addRow(self._check(
-            "account_on_connect", tr("Also check with your account after connecting"),
-            tr("Checks each selected profile with Netflix again every time you connect. This "
-               "sends more requests from your account.")))
-        form.addRow(self._check(
-            "share_checks", tr("Share the results with other users"),
-            tr("Only the servers' addresses and whether they work are shared, nothing about you "
-               "or your account.")))
+        self._row(
+            form,
+            tr("Servers to check with your account (maximum)"),
+            self._number("account_checks", tip=tr("Per test. The daily limit is five times this number.")),
+        )
+        form.addRow(
+            self._check(
+                "first_profile_only",
+                tr("Profile cycling: stop at the first profile that works"),
+                tr(
+                    "Turn this off to check every selected profile on each server. This sends more "
+                    "requests from your account."
+                ),
+            )
+        )
+        form.addRow(
+            self._check(
+                "account_on_connect",
+                tr("Also check with your account after connecting"),
+                tr(
+                    "Checks each selected profile with Netflix again every time you connect. This "
+                    "sends more requests from your account."
+                ),
+            )
+        )
+        form.addRow(
+            self._check(
+                "share_checks",
+                tr("Share the results with other users"),
+                tr(
+                    "Only the servers' addresses and whether they work are shared, nothing about you "
+                    "or your account."
+                ),
+            )
+        )
         self._show_account()
 
     def _show_account(self) -> None:
         account = self._confirmed.accounts.get("netflix")
         if self._confirmed.account("netflix"):
-            text = tr("Signed in. Profile: {name}",
-                      name=", ".join(map(account.name, account.asked())))
+            text = tr("Signed in. Profile: {name}", name=", ".join(map(account.name, account.asked())))
         elif account:
             text = tr("Netflix has ended the session.")
         else:
-            text = tr("Netflix refuses many VPN servers only once you are signed in. The usual "
-                      "tests run without an account, so they cannot detect this.")
+            text = tr(
+                "Netflix refuses many VPN servers only once you are signed in. The usual "
+                "tests run without an account, so they cannot detect this."
+            )
         self.account.setText(text)
         self.profile_menu.show_account()
         self.profile_menu.setVisible(bool(self._confirmed.account("netflix")))
         self.account_button.setText(
-            tr("Sign out") if self._confirmed.account("netflix") else
-            tr("Sign in to Netflix again") if account else tr("Increase test accuracy"))
+            tr("Sign out")
+            if self._confirmed.account("netflix")
+            else tr("Sign in to Netflix again")
+            if account
+            else tr("Increase test accuracy")
+        )
 
     def _account_clicked(self) -> None:
         if self._confirmed.account("netflix"):
@@ -241,16 +302,27 @@ class SettingsDialog(QDialog):
     def _build_services(self) -> None:
         settings = self._storage.settings
         form = self._tab("services", tr("Streaming services"), scrolls=True)
-        form.addRow(label(tr(
-            "Services to show on the main screen and as columns in the advanced view:"), wrap=True))
+        form.addRow(
+            label(tr("Services to show on the main screen and as columns in the advanced view:"), wrap=True)
+        )
         self.services: dict[str, QCheckBox] = {}
         self._groups: list[tuple[QPushButton, str, list[str]]] = []
         shown = {service.key for service in services.shown(settings)}
-        groups = sorted(services.by_country(), key=lambda group: (
-            len(group[0]) > 1, countries.name(min(group[0]))))
-        for title, offered in ((tr("In many countries"), list(services.MAJOR)), *(
-                (sorted(countries.name(code) for code in places)[0] if len(places) == 1
-                 else tr("Several countries"), offered) for places, offered in groups)):
+        groups = sorted(
+            services.by_country(), key=lambda group: (len(group[0]) > 1, countries.name(min(group[0])))
+        )
+        for title, offered in (
+            (tr("In many countries"), list(services.MAJOR)),
+            *(
+                (
+                    sorted(countries.name(code) for code in places)[0]
+                    if len(places) == 1
+                    else tr("Several countries"),
+                    offered,
+                )
+                for places, offered in groups
+            ),
+        ):
             grid = QGridLayout()
             grid.setHorizontalSpacing(20)
             grid.setVerticalSpacing(12)
@@ -265,15 +337,15 @@ class SettingsDialog(QDialog):
             grid.setColumnStretch(3, 1)
             form.addRow(self._group_title(title, [service.key for service in offered]), grid)
         self._show_groups()
-        form.addRow(self._check("test_local", tr(
-            "In the advanced view, test all services of the server's country")))
+        form.addRow(
+            self._check("test_local", tr("In the advanced view, test all services of the server's country"))
+        )
 
     def _build_sources(self) -> None:
         settings = self._storage.settings
         form = self._tab("sources", tr("Server sources"), scrolls=True)
 
-        form.addRow(self._check(
-            "use_mirrors", tr("Find more VPN Gate servers through its mirror sites")))
+        form.addRow(self._check("use_mirrors", tr("Find more VPN Gate servers through its mirror sites")))
         self.sources: dict[str, QCheckBox] = {}
         for item in sources.optional():
             self.sources[item.key] = box = QCheckBox(item.name)
@@ -290,10 +362,16 @@ class SettingsDialog(QDialog):
         inside.addWidget(warning, 1)
         self._source(form, line, sources.TOR)
         form.addRow(label(tr("My profiles"), "cardTitle"))
-        form.addRow(label(tr(
-            "Have an account with a VPN service? Get an OpenVPN or WireGuard file from its "
-            "website and import it here. These services offer one with a free account:"),
-            "muted", wrap=True))
+        form.addRow(
+            label(
+                tr(
+                    "Have an account with a VPN service? Get an OpenVPN or WireGuard file from its "
+                    "website and import it here. These services offer one with a free account:"
+                ),
+                "muted",
+                wrap=True,
+            )
+        )
         for item in sources.WITH_ACCOUNT:
             self._source(form, label(item.name), item)
         bring = QPushButton(tr("Import VPN profiles…"))
@@ -308,23 +386,44 @@ class SettingsDialog(QDialog):
         settings = self._storage.settings
         self.dns = QLineEdit(settings.dns)
         self.dns.setPlaceholderText("8.8.8.8, 1.1.1.1")
-        self.dns.setToolTip(tr(
-            "They translate website names into addresses, inside the VPN. Some also block ads, "
-            "such as AdGuard's: 94.140.14.14, 94.140.15.15"))
+        self.dns.setToolTip(
+            tr(
+                "They translate website names into addresses, inside the VPN. Some also block ads, "
+                "such as AdGuard's: 94.140.14.14, 94.140.15.15"
+            )
+        )
         seconds = " " + tr("seconds")
         form = self._tab("connection", tr("Connection"))
-        form.addRow(self._check(
-            "leak_protection", tr("Prevent location leaks (recommended)"),
-            tr("Blocks IPv6 and outside DNS while connected, because either can show websites "
-               "your real location. Turn off only if connections do not work.")))
-        form.addRow(self._check("reconnect", tr("If a connection is lost, try the next best server"),
-                                tr("Until then, your normal connection is used, unless the kill "
-                                   "switch is on")))
-        form.addRow(self._check(
-            "kill_switch", tr("Kill switch: block the internet if the VPN connection drops")))
-        form.addRow(label(tr(
-            "No traffic then leaves outside the VPN until you reconnect or unblock the internet. "
-            "Your home network stays reachable."), "muted", wrap=True))
+        form.addRow(
+            self._check(
+                "leak_protection",
+                tr("Prevent location leaks (recommended)"),
+                tr(
+                    "Blocks IPv6 and outside DNS while connected, because either can show websites "
+                    "your real location. Turn off only if connections do not work."
+                ),
+            )
+        )
+        form.addRow(
+            self._check(
+                "reconnect",
+                tr("If a connection is lost, try the next best server"),
+                tr("Until then, your normal connection is used, unless the kill switch is on"),
+            )
+        )
+        form.addRow(
+            self._check("kill_switch", tr("Kill switch: block the internet if the VPN connection drops"))
+        )
+        form.addRow(
+            label(
+                tr(
+                    "No traffic then leaves outside the VPN until you reconnect or unblock the internet. "
+                    "Your home network stays reachable."
+                ),
+                "muted",
+                wrap=True,
+            )
+        )
         self._row(form, tr("Servers to try with “Choose for me”"), self._number("fallback_attempts"))
         self._row(form, tr("Connection timeout"), self._number("connect_seconds", seconds))
         self._row(form, tr("DNS servers"), self.dns)
@@ -333,37 +432,46 @@ class SettingsDialog(QDialog):
         settings = self._storage.settings
         form = self._tab("data", tr("Data"))
         form.addRow(label(tr("Sync settings across devices"), "cardTitle"))
-        form.addRow(label(tr(
-            "Choose a folder that OneDrive, Google Drive, Dropbox or iCloud Drive syncs between "
-            "your devices. The app syncs your settings and favourites through it. This uses your "
-            "own account with that service; the app itself has no accounts."), "muted", wrap=True))
+        form.addRow(
+            label(
+                tr(
+                    "Choose a folder that OneDrive, Google Drive, Dropbox or iCloud Drive syncs between "
+                    "your devices. The app syncs your settings and favourites through it. This uses your "
+                    "own account with that service; the app itself has no accounts."
+                ),
+                "muted",
+                wrap=True,
+            )
+        )
         folders = [(name, path) for name, path in backup.cloud_folders()]
         if settings.sync_folder and settings.sync_folder not in [path for _, path in folders]:
             folders.append((settings.sync_folder, settings.sync_folder))
-        self.sync = self._choice(settings.sync_folder, (
-            (tr("Only on this computer"), ""), *folders, (tr("Another folder…"), _OTHER)))
+        self.sync = self._choice(
+            settings.sync_folder,
+            ((tr("Only on this computer"), ""), *folders, (tr("Another folder…"), _OTHER)),
+        )
         self.sync.activated.connect(self._sync_chosen)
         self.sync_password = QLineEdit(backup.load_password(self._storage))
         self.sync_password.setEchoMode(QLineEdit.EchoMode.Password)
         self.sync_password.setPlaceholderText(tr("Leave empty to exclude profiles"))
-        self.sync_password.setToolTip(tr(
-            "Your VPN profiles contain keys and passwords, so they are only synced if you set a "
-            "password here to encrypt them. Use the same password on each computer."))
+        self.sync_password.setToolTip(
+            tr(
+                "Your VPN profiles contain keys and passwords, so they are only synced if you set a "
+                "password here to encrypt them. Use the same password on each computer."
+            )
+        )
         self._row(form, tr("Folder"), self.sync)
         self._row(form, tr("Password for VPN profiles"), self.sync_password)
-        form.addRow(label(tr(
-            "To do this manually, use More → Save settings to a file."), "muted", wrap=True))
+        form.addRow(label(tr("To do this manually, use More → Save settings to a file."), "muted", wrap=True))
         form.addRow(label(tr("On this computer"), "cardTitle"))
         self.clear_results = QPushButton(tr("Clear all test results"))
         self.clear_results.clicked.connect(self._clear_results)
-        self.clear_hidden = QPushButton(
-            tr("Show hidden servers again ({n})", n=len(settings.hidden)))
+        self.clear_hidden = QPushButton(tr("Show hidden servers again ({n})", n=len(settings.hidden)))
         self.clear_hidden.setEnabled(bool(settings.hidden))
         self.clear_hidden.clicked.connect(self._clear_hidden)
         form.addRow(self.clear_results)
         form.addRow(self.clear_hidden)
-        form.addRow(label(tr("Data folder: {folder}", folder=str(self._storage.folder)),
-                          "muted", wrap=True))
+        form.addRow(label(tr("Data folder: {folder}", folder=str(self._storage.folder)), "muted", wrap=True))
 
     def _build_buttons(self) -> QHBoxLayout:
         buttons = QDialogButtonBox()
@@ -376,8 +484,7 @@ class SettingsDialog(QDialog):
         more = QPushButton("▾", objectName="menu")
         more.setAccessibleName(tr("Restore the defaults of all pages"))
         menu = QMenu(more)
-        menu.addAction(tr("Restore the defaults of all pages"),
-                       lambda: self._defaults(list(self._pages)))
+        menu.addAction(tr("Restore the defaults of all pages"), lambda: self._defaults(list(self._pages)))
         more.setMenu(menu)
         pair = QHBoxLayout()  # They belong together.
         pair.setSpacing(1)
@@ -413,8 +520,11 @@ class SettingsDialog(QDialog):
 
     def _show_groups(self, *_) -> None:
         for button, title, keys in self._groups:
-            button.setText(tr("Deselect all") if all(
-                self.services[key].isChecked() for key in keys) else tr("Select all"))
+            button.setText(
+                tr("Deselect all")
+                if all(self.services[key].isChecked() for key in keys)
+                else tr("Select all")
+            )
             button.setAccessibleName(f"{title}: {button.text()}")
 
     def _build_apps(self) -> None:
@@ -424,17 +534,26 @@ class SettingsDialog(QDialog):
         head = QHBoxLayout()
         head.addWidget(label(tr("Choose which apps use the VPN"), "cardTitle"))
         head.addSpacing(8)
-        head.addWidget(InfoButton(tr(
-            "Normally, all traffic on this computer goes through the VPN. Here you can exclude "
-            "some apps, or let only some use it. While you are connected, a driver identifies "
-            "which app opens a connection and routes it accordingly. Apps started by a selected "
-            "app are treated the same way. Changes take effect with the next connection.")))
+        head.addWidget(
+            InfoButton(
+                tr(
+                    "Normally, all traffic on this computer goes through the VPN. Here you can exclude "
+                    "some apps, or let only some use it. While you are connected, a driver identifies "
+                    "which app opens a connection and routes it accordingly. Apps started by a selected "
+                    "app are treated the same way. Changes take effect with the next connection."
+                )
+            )
+        )
         head.addStretch(1)
         form.addRow(head)
-        self.split = self._choice(settings.split_mode, (
-            (tr("All apps"), splittunnel.OFF),
-            (tr("All except the ones below"), splittunnel.SKIP),
-            (tr("Only the ones below"), splittunnel.ONLY)))
+        self.split = self._choice(
+            settings.split_mode,
+            (
+                (tr("All apps"), splittunnel.OFF),
+                (tr("All except the ones below"), splittunnel.SKIP),
+                (tr("Only the ones below"), splittunnel.ONLY),
+            ),
+        )
         self.split.setAccessibleName(tr("Choose which apps use the VPN"))
         self.split.activated.connect(self._split_chosen)
         form.addRow(self.split)
@@ -451,8 +570,9 @@ class SettingsDialog(QDialog):
         browse = QPushButton(tr("Choose a program file…"))
         browse.clicked.connect(self._browse_app)
         remove = QPushButton(tr("Remove"))
-        remove.clicked.connect(lambda: [self.apps.takeItem(self.apps.row(item))
-                                        for item in self.apps.selectedItems()])
+        remove.clicked.connect(
+            lambda: [self.apps.takeItem(self.apps.row(item)) for item in self.apps.selectedItems()]
+        )
         line = Flow()
         for button in (add, browse, remove):
             line.addWidget(button)
@@ -470,15 +590,18 @@ class SettingsDialog(QDialog):
         mode = self.split.currentData()
         for widget in self._app_parts:
             widget.setEnabled(mode != splittunnel.OFF)
-        self.split_note.setText({
-            splittunnel.OFF: tr("All traffic on this computer goes through the VPN while connected."),
-            splittunnel.SKIP: tr(
-                "Useful for banking apps or games that block VPNs. These apps keep your normal "
-                "address."),
-            splittunnel.ONLY: tr(
-                "Useful if you watch in one browser and want to leave everything else as it is. "
-                "Add that browser. All other apps keep your normal address."),
-        }[mode])
+        self.split_note.setText(
+            {
+                splittunnel.OFF: tr("All traffic on this computer goes through the VPN while connected."),
+                splittunnel.SKIP: tr(
+                    "Useful for banking apps or games that block VPNs. These apps keep your normal address."
+                ),
+                splittunnel.ONLY: tr(
+                    "Useful if you watch in one browser and want to leave everything else as it is. "
+                    "Add that browser. All other apps keep your normal address."
+                ),
+            }[mode]
+        )
 
     def _split_chosen(self) -> None:
         if self.split.currentData() and not splittunnel.installed() and not confirm_driver(self):
@@ -493,14 +616,12 @@ class SettingsDialog(QDialog):
     def _fill_running(self, menu: QMenu) -> None:
         menu.clear()
         for path in splittunnel.own_apps():
-            action = menu.addAction(Path(path).stem.replace("&", "&&"),
-                                    lambda path=path: self._add_app(path))
+            action = menu.addAction(Path(path).stem.replace("&", "&&"), lambda path=path: self._add_app(path))
             action.setToolTip(path)
         menu.setToolTipsVisible(True)
 
     def _browse_app(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self, tr("Choose a program file…").rstrip("…"), "", "(*.exe)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Choose a program file…").rstrip("…"), "", "(*.exe)")
         self._add_app(os.path.normpath(path) if path else "")
 
     def _remove_driver(self) -> None:
@@ -571,15 +692,17 @@ class SettingsDialog(QDialog):
         try:
             dns = parse_dns(self.dns.text())
         except ValueError:
-            QMessageBox.warning(self, tr("Settings"), tr(
-                "DNS servers must be one or two addresses such as 8.8.8.8."))
+            QMessageBox.warning(
+                self, tr("Settings"), tr("DNS servers must be one or two addresses such as 8.8.8.8.")
+            )
             return
         settings = self._storage.settings
         if splittunnel.supported():
             apps = [self.apps.item(n).text() for n in range(self.apps.count())]
             if self.split.currentData() and not apps:
-                QMessageBox.warning(self, tr("Settings"), tr(
-                    "Add at least one app, or let all apps use the VPN."))
+                QMessageBox.warning(
+                    self, tr("Settings"), tr("Add at least one app, or let all apps use the VPN.")
+                )
                 return
             settings.split_mode, settings.split_apps = self.split.currentData(), apps
         folder = self.sync.currentData()
@@ -588,8 +711,7 @@ class SettingsDialog(QDialog):
         settings.sync_folder = folder
         backup.save_password(self._storage, self.sync_password.text() if folder else "")
         for name, box in self._boxes.items():
-            setattr(settings, name,
-                    box.isChecked() if isinstance(box, QCheckBox) else box.value())
+            setattr(settings, name, box.isChecked() if isinstance(box, QCheckBox) else box.value())
         settings.sources = [key for key, box in self.sources.items() if box.isChecked()]
         before = {service.key for service in services.shown(settings)}
         chosen = [key for key, box in self.services.items() if box.isChecked()]
@@ -598,8 +720,14 @@ class SettingsDialog(QDialog):
         # the chosen country; a removed one is not.
         settings.services = [
             *(key for key in self._ticks if key in chosen),
-            *(key for key in chosen if key not in before and key not in self._ticks
-              and (not settings.country or services.offered_in(services.ALL[key], settings.country)))]
+            *(
+                key
+                for key in chosen
+                if key not in before
+                and key not in self._ticks
+                and (not settings.country or services.offered_in(services.ALL[key], settings.country))
+            ),
+        ]
         settings.language, settings.theme = self.language.currentData(), self.theme.currentData()
         settings.dns = ", ".join(dns)
         self._storage.save_settings()

@@ -1,4 +1,5 @@
 """Hosting a server: what guests can and cannot do, the public list, and the host view."""
+
 import asyncio
 import base64
 import dataclasses
@@ -38,6 +39,7 @@ def new_key():
 
 # -- what guests can do -------------------------------------------------------
 
+
 class Place:
     """A server for guests, and a website that sends back everything."""
 
@@ -49,8 +51,7 @@ class Place:
 
     async def __aenter__(self):
         loop = asyncio.get_running_loop()
-        transport, _ = await loop.create_datagram_endpoint(
-            lambda: self.server, local_addr=("127.0.0.1", 0))
+        transport, _ = await loop.create_datagram_endpoint(lambda: self.server, local_addr=("127.0.0.1", 0))
         self.port = transport.get_extra_info("sockname")[1]
         send = transport.sendto
 
@@ -85,9 +86,19 @@ class Place:
         self.site.close()
 
     def config(self, **changes):
-        return dataclasses.replace(ServerConfig(
-            host="127.0.0.1", port=self.port, proto="wireguard", cipher="CHACHA20-POLY1305", auth="",
-            ca=self.identity.public, key=new_key(), addresses=(GUEST,)), **changes)
+        return dataclasses.replace(
+            ServerConfig(
+                host="127.0.0.1",
+                port=self.port,
+                proto="wireguard",
+                cipher="CHACHA20-POLY1305",
+                auth="",
+                ca=self.identity.public,
+                key=new_key(),
+                addresses=(GUEST,),
+            ),
+            **changes,
+        )
 
     async def call(self, tunnel, port=0):
         stream = Stream(tunnel, HERE, port or self.site_port)
@@ -119,8 +130,8 @@ def test_what_a_guest_sends_and_gets_is_complete(lose):
             stream = await place.call(tunnel)
             sent = os.urandom(400_000)
             for at in range(0, len(sent), 40_000):
-                stream.send(sent[at:at + 40_000])
-                assert await read(stream, 40_000) == sent[at:at + 40_000]
+                stream.send(sent[at : at + 40_000])
+                assert await read(stream, 40_000) == sent[at : at + 40_000]
             assert place.server.count == 1 and place.server.up > 400_000 < place.server.down
 
     run(work)
@@ -128,6 +139,7 @@ def test_what_a_guest_sends_and_gets_is_complete(lose):
 
 def test_a_guest_leaves_at_once_when_it_says_goodbye():
     """A test of the server must not take up a place for longer than it runs."""
+
     async def work():
         async with Place() as place:
             async with WireGuardTunnel(place.config()) as tunnel:
@@ -140,13 +152,25 @@ def test_a_guest_leaves_at_once_when_it_says_goodbye():
     run(work)
 
 
-@pytest.mark.parametrize("address, kind, port, may", [
-    ("93.184.216.34", 6, 443, True), ("93.184.216.34", 17, 53, True), ("93.184.216.34", 6, 25, False),
-    ("192.168.1.1", 6, 80, False), ("10.0.0.1", 17, 53, False), ("172.16.4.4", 6, 80, False),
-    ("127.0.0.1", 6, 80, False), ("169.254.169.254", 6, 80, False), ("100.64.0.1", 6, 80, False),
-    ("224.0.0.251", 17, 5353, False), ("239.255.255.250", 17, 1900, False),
-    ("255.255.255.255", 17, 67, False), ("0.0.0.0", 6, 80, False), ("8.8.4.4", 6, 443, False),
-])
+@pytest.mark.parametrize(
+    "address, kind, port, may",
+    [
+        ("93.184.216.34", 6, 443, True),
+        ("93.184.216.34", 17, 53, True),
+        ("93.184.216.34", 6, 25, False),
+        ("192.168.1.1", 6, 80, False),
+        ("10.0.0.1", 17, 53, False),
+        ("172.16.4.4", 6, 80, False),
+        ("127.0.0.1", 6, 80, False),
+        ("169.254.169.254", 6, 80, False),
+        ("100.64.0.1", 6, 80, False),
+        ("224.0.0.251", 17, 5353, False),
+        ("239.255.255.250", 17, 1900, False),
+        ("255.255.255.255", 17, 67, False),
+        ("0.0.0.0", 6, 80, False),
+        ("8.8.4.4", 6, 443, False),
+    ],
+)
 def test_guests_never_reach_the_home_network(address, kind, port, may):
     own = frozenset({ipaddress.IPv4Address("8.8.4.4").packed})  # The router, seen from outside.
     assert relay.may_reach(ipaddress.IPv4Address(address).packed, kind, port, own) is may
@@ -172,11 +196,18 @@ def test_strange_packets_do_no_harm():
             tunnel = WireGuardTunnel(place.config())
             tunnel._packets([])
             async with tunnel:
-                for packet in (b"\x45", b"\x45" + bytes(27), b"\x4f" + os.urandom(40),
-                               b"\x46" + bytes(19) + b"\xff" * 20,
-                               bytes([0x45, 0, 0, 40, 0, 0, 0x20, 0, 64, 6]) + bytes(30),
-                               *(b"\x45\0\0\x30\0\0\0\0\x40" + bytes([kind]) + os.urandom(38)
-                                 for kind in (6, 17) for _ in range(300))):
+                for packet in (
+                    b"\x45",
+                    b"\x45" + bytes(27),
+                    b"\x4f" + os.urandom(40),
+                    b"\x46" + bytes(19) + b"\xff" * 20,
+                    bytes([0x45, 0, 0, 40, 0, 0, 0x20, 0, 64, 6]) + bytes(30),
+                    *(
+                        b"\x45\0\0\x30\0\0\0\0\x40" + bytes([kind]) + os.urandom(38)
+                        for kind in (6, 17)
+                        for _ in range(300)
+                    ),
+                ):
                     tunnel._send_data(packet)
                 await asyncio.sleep(0.2)
                 for data in (b"", b"\1\0\0\0" + bytes(144), b"\4\0\0\0" + os.urandom(60), b"\4\0\0\0"):
@@ -206,8 +237,9 @@ def test_only_who_knows_the_server_gets_an_answer():
         async with Place() as place:
             with pytest.raises(TunnelError):
                 async with asyncio.timeout(8):
-                    async with WireGuardTunnel(place.config(
-                            ca=directory.Identity("cd" * 32, new_key()).public)):
+                    async with WireGuardTunnel(
+                        place.config(ca=directory.Identity("cd" * 32, new_key()).public)
+                    ):
                         pass
             assert not place.server.guests and not place.server._waiting
 
@@ -255,6 +287,7 @@ def test_the_speed_is_kept():
 
 # -- the public list ----------------------------------------------------------
 
+
 class List:
     """Stands in for cloudflare/worker.js."""
 
@@ -265,12 +298,23 @@ class List:
         class Handler(BaseHTTPRequestHandler):
             def _do(self):
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-                place.asked.append((self.command, self.path, self.headers["Authorization"],
-                                    json.loads(body) if body else None))
+                place.asked.append(
+                    (
+                        self.command,
+                        self.path,
+                        self.headers["Authorization"],
+                        json.loads(body) if body else None,
+                    )
+                )
                 status, data = 200, {"servers": place.entries}
                 if self.command != "GET":
-                    status, data = (200, {}) if self.command == "DELETE" else \
-                        place.answers.pop(0) if place.answers else (200, {"ip": "198.51.100.7"})
+                    status, data = (
+                        (200, {})
+                        if self.command == "DELETE"
+                        else place.answers.pop(0)
+                        if place.answers
+                        else (200, {"ip": "198.51.100.7"})
+                    )
                 text = json.dumps(data).encode() if not isinstance(data, bytes) else data
                 self.send_response(status)
                 self.send_header("Content-Length", str(len(text)))
@@ -303,22 +347,49 @@ def public(monkeypatch):
     place.server.shutdown()
 
 
-ENTRY = {"id": "0123456789abcdef", "ip": "93.184.216.34", "port": 51000, "key": "", "country": "JP",
-         "guests": 2, "most": 5, "speed": 20, "up": 3600}
+ENTRY = {
+    "id": "0123456789abcdef",
+    "ip": "93.184.216.34",
+    "port": 51000,
+    "key": "",
+    "country": "JP",
+    "guests": 2,
+    "most": 5,
+    "speed": 20,
+    "up": 3600,
+}
 
 
 def test_hosts_become_servers_made_of_checked_values(public):
     key = directory.Identity("ab" * 32, new_key()).public
     good = {**ENTRY, "key": key}
-    public.entries = [good, *({**good, **bad} for bad in (
-        {"ip": "192.168.1.1"}, {"ip": "example.com"}, {"port": "51000"}, {"port": 0}, {"port": 70000},
-        {"key": "x\nPostUp = calc"}, {"key": None}, {"country": "J\n"}, {"id": "../x"}, {"id": 5},
-        {"speed": "fast"})), {}, "text", None]
-    server, = directory.listed()
+    public.entries = [
+        good,
+        *(
+            {**good, **bad}
+            for bad in (
+                {"ip": "192.168.1.1"},
+                {"ip": "example.com"},
+                {"port": "51000"},
+                {"port": 0},
+                {"port": 70000},
+                {"key": "x\nPostUp = calc"},
+                {"key": None},
+                {"country": "J\n"},
+                {"id": "../x"},
+                {"id": 5},
+                {"speed": "fast"},
+            )
+        ),
+        {},
+        "text",
+        None,
+    ]
+    (server,) = directory.listed()
     assert server.hostname == "community-01234567" and server.source == sources.COMMUNITY.key
     assert server.country_code == "JP" and server.speed_mbps == 20 and server.sessions == 2
     assert server.config.ca == key and server.config.addresses == (GUEST,)
-    other, = directory.listed()
+    (other,) = directory.listed()
     assert other.config.key != server.config.key  # A host cannot recognise who comes again.
 
 
@@ -339,8 +410,16 @@ def test_the_answer_to_the_list_needs_the_secret():
 
 
 def plan(tmp_path, **changes):
-    return host.Plan(**{"identity": directory.Identity.new(), "port": host.choose_port(), "most": 3,
-                        "speed": 20, "diary": tmp_path / "guests.log", **changes})
+    return host.Plan(
+        **{
+            "identity": directory.Identity.new(),
+            "port": host.choose_port(),
+            "most": 3,
+            "speed": 20,
+            "diary": tmp_path / "guests.log",
+            **changes,
+        }
+    )
 
 
 def wait_for(one, *states):
@@ -407,9 +486,14 @@ def test_a_port_that_the_router_needs_elsewhere(public, tmp_path, monkeypatch):
     assert one.stop(wait=10)
 
 
-@pytest.mark.parametrize("answer, problem", [
-    ((409, {"error": "taken"}), directory.TAKEN), ((403, {"error": "blocked"}), directory.BLOCKED),
-    ((400, {"error": "ipv4"}), directory.NO_IPV4)])
+@pytest.mark.parametrize(
+    "answer, problem",
+    [
+        ((409, {"error": "taken"}), directory.TAKEN),
+        ((403, {"error": "blocked"}), directory.BLOCKED),
+        ((400, {"error": "ipv4"}), directory.NO_IPV4),
+    ],
+)
 def test_a_host_that_is_refused_ends(public, tmp_path, answer, problem):
     public.answers = [answer]
     one = host.Host(plan(tmp_path))
@@ -418,8 +502,9 @@ def test_a_host_that_is_refused_ends(public, tmp_path, answer, problem):
     assert one.status.problem == problem
 
 
-@pytest.mark.parametrize("answer", [(503, {"error": "busy"}), (200, b"<html>"), (200, {}), (200, []),
-                                    (500, b"")])
+@pytest.mark.parametrize(
+    "answer", [(503, {"error": "busy"}), (200, b"<html>"), (200, {}), (200, []), (500, b"")]
+)
 def test_a_list_in_trouble_does_not_end_hosting(public, tmp_path, answer):
     public.answers = [answer]
     one = host.Host(plan(tmp_path))
@@ -444,7 +529,7 @@ def test_the_diary_forgets_after_a_while(tmp_path):
     path = tmp_path / "guests.log"
     path.write_text("2020-01-01 00:00:00 UTC  192.0.2.1:5 came\n", "utf-8")
     host.Diary(path).note("192.0.2.2:5 came")
-    line, = path.read_text("utf-8").splitlines()
+    (line,) = path.read_text("utf-8").splitlines()
     assert line.endswith("UTC  192.0.2.2:5 came")
 
 
@@ -494,8 +579,13 @@ def test_the_router_is_asked_only_where_it_says_it_is(monkeypatch):
 def test_the_firewall_is_opened_for_one_port_and_closed_again(monkeypatch):
     calls = []
     monkeypatch.setattr(inbound.system, "WINDOWS", True)
-    monkeypatch.setattr(inbound, "_netsh", lambda *words: calls.append(words) or type(
-        "Done", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(
+        inbound,
+        "_netsh",
+        lambda *words: (
+            calls.append(words) or type("Done", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+        ),
+    )
     tasks = helper.Tasks(lambda event: None)
     for wrong in (0, 70000, "80", "80 remoteip=any", None, True):
         assert "error" in helper.answer(tasks, {"id": 1, "task": "open_port", "values": {"port": wrong}})
@@ -509,6 +599,7 @@ def test_the_firewall_is_opened_for_one_port_and_closed_again(monkeypatch):
 
 
 # -- the host view ------------------------------------------------------------
+
 
 def press(button):
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
@@ -585,6 +676,7 @@ def test_why_a_port_cannot_be_used(monkeypatch):
         class Socket(socket.socket):
             def bind(self, place):
                 raise OSError(number, "no")
+
         monkeypatch.setattr(host.socket, "socket", Socket)
         return host.port_problem(45671)
 
@@ -638,6 +730,7 @@ def test_without_a_list_the_view_says_so(win, monkeypatch):
 
 
 # -- the window's size --------------------------------------------------------
+
 
 def test_the_window_grows_and_shrinks_smoothly(win, monkeypatch):
     monkeypatch.setattr(motion, "RESIZING", 200)

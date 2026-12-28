@@ -1,4 +1,5 @@
 """Colours and styles, for light and dark."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -40,32 +41,73 @@ class Colors:
 # that yellow means "this is what to press", green "works" and blue "a link, or chosen".
 YELLOW, NIGHT = "#ffc629", "#14171d"
 LIGHT = Colors(
-    window="#f5f6f8", surface="#ffffff", raised="#eef0f3", line="#dce0e6", edge="#c0c6d0",
-    text="#181b20", muted="#59616d", accent="#1d5fd1", accent_hover="#174da9", action=YELLOW,
-    action_hover="#f7b500", on_action=NIGHT, strong="#242933", strong_hover="#3a4250",
-    danger="#c0322b", good="#0f7a57", warn="#965800", bad="#c0322b", star="#e09a00",
-    selection="#e3ecfb", mark="#f2ab00", progress="#f2ab00",
+    window="#f5f6f8",
+    surface="#ffffff",
+    raised="#eef0f3",
+    line="#dce0e6",
+    edge="#c0c6d0",
+    text="#181b20",
+    muted="#59616d",
+    accent="#1d5fd1",
+    accent_hover="#174da9",
+    action=YELLOW,
+    action_hover="#f7b500",
+    on_action=NIGHT,
+    strong="#242933",
+    strong_hover="#3a4250",
+    danger="#c0322b",
+    good="#0f7a57",
+    warn="#965800",
+    bad="#c0322b",
+    star="#e09a00",
+    selection="#e3ecfb",
+    mark="#f2ab00",
+    progress="#f2ab00",
 )
 DARK = Colors(
-    window="#121419", surface="#1b1e25", raised="#262a33", line="#323844", edge="#4a5262",
-    text="#eceef2", muted="#a0a8b6", accent="#8ab6ff", accent_hover="#b3d0ff", action=YELLOW,
-    action_hover="#ffd460", on_action=NIGHT, strong="#363d4b", strong_hover="#475062",
-    danger="#ff8a80", good="#62d0a2", warn="#f0b35c", bad="#ff8a80", star=YELLOW,
-    selection="#2a3954", mark=YELLOW, progress=YELLOW,
+    window="#121419",
+    surface="#1b1e25",
+    raised="#262a33",
+    line="#323844",
+    edge="#4a5262",
+    text="#eceef2",
+    muted="#a0a8b6",
+    accent="#8ab6ff",
+    accent_hover="#b3d0ff",
+    action=YELLOW,
+    action_hover="#ffd460",
+    on_action=NIGHT,
+    strong="#363d4b",
+    strong_hover="#475062",
+    danger="#ff8a80",
+    good="#62d0a2",
+    warn="#f0b35c",
+    bad="#ff8a80",
+    star=YELLOW,
+    selection="#2a3954",
+    mark=YELLOW,
+    progress=YELLOW,
 )
 
 # Inter comes with the app and looks the same everywhere. It has no Chinese, Japanese or Korean
 # characters, so the font that suits the language follows.
-_FONTS = {
-    "ja": "Hiragino Sans", "ko": "Apple SD Gothic Neo", "zh_CN": "PingFang SC",
-    "zh_TW": "PingFang TC",
-} if system.MAC else {
-    "ja": "Yu Gothic UI", "ko": "Malgun Gothic", "zh_CN": "Microsoft YaHei UI",
-    "zh_TW": "Microsoft JhengHei UI",
-} if system.WINDOWS else {
-    "ja": "Noto Sans CJK JP", "ko": "Noto Sans CJK KR", "zh_CN": "Noto Sans CJK SC",
-    "zh_TW": "Noto Sans CJK TC",
-}
+_FONTS = (
+    {"ja": "Hiragino Sans", "ko": "Apple SD Gothic Neo", "zh_CN": "PingFang SC", "zh_TW": "PingFang TC"}
+    if system.MAC
+    else {
+        "ja": "Yu Gothic UI",
+        "ko": "Malgun Gothic",
+        "zh_CN": "Microsoft YaHei UI",
+        "zh_TW": "Microsoft JhengHei UI",
+    }
+    if system.WINDOWS
+    else {
+        "ja": "Noto Sans CJK JP",
+        "ko": "Noto Sans CJK KR",
+        "zh_CN": "Noto Sans CJK SC",
+        "zh_TW": "Noto Sans CJK TC",
+    }
+)
 
 _RIGHT_TO_LEFT = {"ar", "fa", "pnb", "ps", "sd", "ur"}
 
@@ -78,21 +120,32 @@ def apply(app: QApplication, choice: str) -> None:
     global current
     hints = app.styleHints()
     if hasattr(hints, "setColorScheme"):  # Also darkens title bars. Needs Qt 6.8.
-        hints.setColorScheme({
-            "light": Qt.ColorScheme.Light, "dark": Qt.ColorScheme.Dark,
-        }.get(choice, Qt.ColorScheme.Unknown))
+        hints.setColorScheme(
+            {"light": Qt.ColorScheme.Light, "dark": Qt.ColorScheme.Dark}.get(choice, Qt.ColorScheme.Unknown)
+        )
     dark = choice == "dark" or (not choice and hints.colorScheme() == Qt.ColorScheme.Dark)
     current = c = DARK if dark else LIGHT
     app.setStyle("Fusion")
-    app.setLayoutDirection(Qt.LayoutDirection.RightToLeft if i18n.language() in _RIGHT_TO_LEFT
-                           else Qt.LayoutDirection.LeftToRight)
+    app.setLayoutDirection(
+        Qt.LayoutDirection.RightToLeft
+        if i18n.language() in _RIGHT_TO_LEFT
+        else Qt.LayoutDirection.LeftToRight
+    )
     palette = QPalette()
     role = QPalette.ColorRole
     for which, color in (
-        (role.Window, c.window), (role.WindowText, c.text), (role.Base, c.surface),
-        (role.AlternateBase, c.raised), (role.Text, c.text), (role.Button, c.surface),
-        (role.ButtonText, c.text), (role.ToolTipBase, c.surface), (role.ToolTipText, c.text),
-        (role.Highlight, c.selection), (role.HighlightedText, c.text), (role.Link, c.accent),
+        (role.Window, c.window),
+        (role.WindowText, c.text),
+        (role.Base, c.surface),
+        (role.AlternateBase, c.raised),
+        (role.Text, c.text),
+        (role.Button, c.surface),
+        (role.ButtonText, c.text),
+        (role.ToolTipBase, c.surface),
+        (role.ToolTipText, c.text),
+        (role.Highlight, c.selection),
+        (role.HighlightedText, c.text),
+        (role.Link, c.accent),
         (role.PlaceholderText, c.muted),
     ):
         palette.setColor(which, QColor(color))
@@ -100,22 +153,35 @@ def apply(app: QApplication, choice: str) -> None:
         palette.setColor(QPalette.ColorGroup.Disabled, which, QColor(c.muted))
     app.setPalette(palette)
     if not _loaded:
-        _loaded.extend(QFontDatabase.addApplicationFont(system.asset(name))
-                       for name in ("Inter-Regular.ttf", "Inter-SemiBold.ttf"))
+        _loaded.extend(
+            QFontDatabase.addApplicationFont(system.asset(name))
+            for name in ("Inter-Regular.ttf", "Inter-SemiBold.ttf")
+        )
     font = QFont()
     own = _FONTS.get(i18n.language())
     font.setFamilies(["Inter", *([own] if own else []), *_FONTS.values()])
     font.setPointSizeF(13 if system.MAC else 9.5)  # The same size: a Mac's points are smaller.
     # Windows gives some kinds of widgets a font of their own.
-    for kind in (None, "QAbstractItemView", "QHeaderView", "QListView", "QComboBoxListView", "QMenu", "QMessageBox", "QTipLabel"):
+    for kind in (
+        None,
+        "QAbstractItemView",
+        "QHeaderView",
+        "QListView",
+        "QComboBoxListView",
+        "QMenu",
+        "QMessageBox",
+        "QTipLabel",
+    ):
         app.setFont(font, kind)
     app.setStyleSheet(_style(c))
 
 
 def _style(c: Colors) -> str:
     kind = "light" if c is LIGHT else "dark"
-    arrow, up, tick = (system.asset(f"{name}.png").replace("\\", "/")
-                   for name in (f"arrow-{kind}", f"arrow-up-{kind}", "tick-light" if kind == "light" else "tick-dark"))
+    arrow, up, tick = (
+        system.asset(f"{name}.png").replace("\\", "/")
+        for name in (f"arrow-{kind}", f"arrow-up-{kind}", "tick-light" if kind == "light" else "tick-dark")
+    )
     families = ", ".join(f"'{name}'" for name in QApplication.font().families())
     tick_back = c.strong if kind == "light" else c.action
     return f"""

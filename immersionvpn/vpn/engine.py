@@ -1,4 +1,5 @@
 """Run OpenVPN and follow what it is doing. Contains no user interface code."""
+
 from __future__ import annotations
 
 import logging
@@ -17,7 +18,11 @@ from ..core import system
 log = logging.getLogger(__name__)
 
 CONNECTING, CONNECTED, RECONNECTING, DISCONNECTED, FAILED = (
-    "connecting", "connected", "reconnecting", "disconnected", "failed",
+    "connecting",
+    "connected",
+    "reconnecting",
+    "disconnected",
+    "failed",
 )
 LOST = "The VPN connection was lost."
 REFUSED = "The server refused the connection. It may be full."
@@ -33,8 +38,10 @@ _REASONS = (
     ("AUTH_FAILED", REFUSED),
     ("block_dns", NO_DNS),
     ("no tap-windows", "OpenVPN's network adapter is missing. Reinstalling OpenVPN should fix it."),
-    ("adapters on this system are currently in use",
-     "OpenVPN's network adapter is in use by another VPN. Disconnect it and try again."),
+    (
+        "adapters on this system are currently in use",
+        "OpenVPN's network adapter is in use by another VPN. Disconnect it and try again.",
+    ),
     ("access is denied", "Administrator rights are needed to connect."),
     ("requires elevation", "Administrator rights are needed to connect."),
     ("operation not permitted", "Administrator rights are needed to connect."),
@@ -64,13 +71,17 @@ def find_openvpn() -> str | None:
                     candidates.append(winreg.QueryValueEx(key, "exe_path")[0])
             except OSError:
                 pass
-        candidates += [os.path.join(folder, "OpenVPN", "bin", "openvpn.exe")
-                       for folder in system.program_folders()]
+        candidates += [
+            os.path.join(folder, "OpenVPN", "bin", "openvpn.exe") for folder in system.program_folders()
+        ]
     elif system.MAC:
         # The app brings its own. Homebrew's could be changed by any program of the user, and
         # it would run with all rights, so only a copy run from the source code uses that.
-        candidates += [str(Path(__file__).resolve().parents[1] / "openvpn")] if system.FROZEN else [
-            "/opt/homebrew/sbin/openvpn", "/usr/local/sbin/openvpn"]
+        candidates += (
+            [str(Path(__file__).resolve().parents[1] / "openvpn")]
+            if system.FROZEN
+            else ["/opt/homebrew/sbin/openvpn", "/usr/local/sbin/openvpn"]
+        )
     else:
         candidates += ["/usr/sbin/openvpn", "/usr/bin/openvpn"]
     return next((path for path in candidates if path and Path(path).is_file()), None)
@@ -89,7 +100,9 @@ class VpnProcess:
     """
 
     def __init__(
-        self, binary: str, config_text: str,
+        self,
+        binary: str,
+        config_text: str,
         on_state: Callable[[str, str], None],
         on_log: Callable[[str], None] = lambda line: None,
         timeout: float = 40,
@@ -169,12 +182,9 @@ class VpnProcess:
         # shutdown, and OpenVPN exits by itself if this program ever crashes.
         listener = socket.create_server(("127.0.0.1", 0), backlog=1)
         port = listener.getsockname()[1]
-        config = (
-            f"management 127.0.0.1 {port}\nmanagement-client\n" + self._config
-        )
+        config = f"management 127.0.0.1 {port}\nmanagement-client\n" + self._config
         threading.Thread(
-            target=self._accept_management, args=(listener,),
-            name="openvpn-management", daemon=True,
+            target=self._accept_management, args=(listener,), name="openvpn-management", daemon=True
         ).start()
         with self._lock:
             if self._stopping or self._timed_out:
@@ -184,7 +194,9 @@ class VpnProcess:
             # where another program could change it.
             self._process = subprocess.Popen(
                 [self._binary, "--config", "stdin"],
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
                 creationflags=_NO_WINDOW,
             )
         try:

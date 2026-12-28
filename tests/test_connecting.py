@@ -12,12 +12,22 @@ from immersionvpn.vpn import engine, killswitch
 
 
 from desk import (  # noqa: F401
-    FakeProcess, app, choose, connect, connect_blocked, fake, firewall, offered, run_test, until,
+    FakeProcess,
+    app,
+    choose,
+    connect,
+    connect_blocked,
+    fake,
+    firewall,
+    offered,
+    run_test,
+    until,
     win,
 )
 
 
 # -- connecting ---------------------------------------------------------------
+
 
 def test_connect_check_and_disconnect(win):
     process = connect(win)
@@ -36,8 +46,7 @@ def test_connect_check_and_disconnect(win):
 
 
 def test_warns_when_address_did_not_change(win, monkeypatch):
-    monkeypatch.setattr(netcheck, "current_address",
-                        lambda *a: netcheck.PublicAddress("192.0.2.1", "US"))
+    monkeypatch.setattr(netcheck, "current_address", lambda *a: netcheck.PublicAddress("192.0.2.1", "US"))
     connect(win).on_state(engine.CONNECTED, "")
     until(lambda: win.checked)
     assert "problem" in win.simple.status.text() and "normal address" in win.simple.where.text()
@@ -136,14 +145,14 @@ def test_closing_while_connected_stops_the_vpn_first(win, monkeypatch):
     monkeypatch.setattr(QApplication, "exit", lambda: quits.append(True))
     connect(win)
     real = FakeProcess.stop
-    monkeypatch.setattr(FakeProcess, "stop",
-                        lambda self, wait=0: stopped.append(len(quits)) or real(self))
+    monkeypatch.setattr(FakeProcess, "stop", lambda self, wait=0: stopped.append(len(quits)) or real(self))
     win.close()
     until(lambda: quits)
     assert stopped[0] == 0 and not win.isVisible()
 
 
 # -- kill switch --------------------------------------------------------------
+
 
 def test_kill_switch_blocks_after_a_drop_until_unblocked(win, firewall):
     win.storage.settings.reconnect = False
@@ -295,14 +304,21 @@ def test_an_update_is_installed_from_inside_the_app(win, monkeypatch, portable):
     done, closed = [], []
     monkeypatch.setattr(updates, "can_install", lambda: True)
     monkeypatch.setattr(updates, "is_portable", lambda: portable)
-    monkeypatch.setattr(QMessageBox, "exec", lambda box: box.setProperty(
-        "asked", box.text()) or [b for b in box.buttons() if b.text() == "Update now"][0].click())
-    monkeypatch.setattr(updates, "download", lambda asset, report: (
-        done.append(("download", asset.name)), report(5), b"data")[-1])
-    monkeypatch.setattr(updates, "run_installer",
-                        lambda data, folder: done.append(("installer", data)))
-    monkeypatch.setattr(updates, "replace_portable",
-                        lambda data: done.append(("replace", data)) or "new.exe")
+    monkeypatch.setattr(
+        QMessageBox,
+        "exec",
+        lambda box: (
+            box.setProperty("asked", box.text())
+            or [b for b in box.buttons() if b.text() == "Update now"][0].click()
+        ),
+    )
+    monkeypatch.setattr(
+        updates,
+        "download",
+        lambda asset, report: (done.append(("download", asset.name)), report(5), b"data")[-1],
+    )
+    monkeypatch.setattr(updates, "run_installer", lambda data, folder: done.append(("installer", data)))
+    monkeypatch.setattr(updates, "replace_portable", lambda data: done.append(("replace", data)) or "new.exe")
     monkeypatch.setattr(updates, "start", lambda program: done.append(("start", program)))
     monkeypatch.setattr(win, "close", lambda: closed.append(True))
     win.update_button.click()
@@ -320,8 +336,9 @@ def test_a_failed_update_says_so_and_keeps_the_app(win, monkeypatch):
     said, closed = [], []
     monkeypatch.setattr(updates, "can_install", lambda: True)
     monkeypatch.setattr(updates, "is_portable", lambda: False)
-    monkeypatch.setattr(QMessageBox, "exec", lambda box: [
-        b for b in box.buttons() if b.text() == "Update now"][0].click())
+    monkeypatch.setattr(
+        QMessageBox, "exec", lambda box: [b for b in box.buttons() if b.text() == "Update now"][0].click()
+    )
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: said.append(a[2]))
 
     def fail(asset, report):
@@ -354,8 +371,7 @@ def test_a_server_that_stays_silent_is_left_for_the_next(win, monkeypatch):
     until(lambda: len(FakeProcess.made) == 2 and FakeProcess.made[1].started)
     assert win.connected_server != first and len(win._fallbacks) == waiting - 1
     # Once one works, a later loss must not go back to this list.
-    monkeypatch.setattr(netcheck, "current_address",
-                        lambda *a: netcheck.PublicAddress("192.0.2.9", "JP"))
+    monkeypatch.setattr(netcheck, "current_address", lambda *a: netcheck.PublicAddress("192.0.2.9", "JP"))
     FakeProcess.made[1].on_state(engine.CONNECTED, "")
     until(lambda: win.checked)
     assert win._fallbacks == [] and win.state == engine.CONNECTED
@@ -381,8 +397,7 @@ def test_a_silent_server_the_user_chose_is_asked_again(win, monkeypatch):
     until(lambda: win.checked)
     assert "No internet" in win.connection_detail()[0] and len(FakeProcess.made) == 1
     win.home_address = netcheck.PublicAddress("192.0.2.1", "US")
-    monkeypatch.setattr(netcheck, "current_address",
-                        lambda *a: netcheck.PublicAddress("192.0.2.9", "JP"))
+    monkeypatch.setattr(netcheck, "current_address", lambda *a: netcheck.PublicAddress("192.0.2.9", "JP"))
     until(lambda: win.verified)
 
 

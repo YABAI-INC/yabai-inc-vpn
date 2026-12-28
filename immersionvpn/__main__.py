@@ -1,4 +1,5 @@
 """Start the application: ``python -m immersionvpn``."""
+
 from __future__ import annotations
 
 import argparse
@@ -37,10 +38,11 @@ log = logging.getLogger("immersionvpn")
 
 def _set_up_logging(storage: Storage) -> None:
     handler = RotatingFileHandler(
-        storage.folder / "app.log", maxBytes=1_000_000, backupCount=1, encoding="utf-8")
+        storage.folder / "app.log", maxBytes=1_000_000, backupCount=1, encoding="utf-8"
+    )
     logging.basicConfig(
-        level=logging.INFO, handlers=[handler],
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+        level=logging.INFO, handlers=[handler], format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
 
 
 def _show_other_copy(storage: Storage) -> bool:
@@ -87,8 +89,12 @@ class _Asked(QObject):
             wait.exec()
             self._end()
             return True
-        if system.MAC and event.type() == QEvent.Type.ApplicationActivate \
-                and not self._window.isVisible() and time.monotonic() - self._began > 3:
+        if (
+            system.MAC
+            and event.type() == QEvent.Type.ApplicationActivate
+            and not self._window.isVisible()
+            and time.monotonic() - self._began > 3
+        ):
             self._window.show()  # A click in the Dock.
         return False
 
@@ -96,10 +102,10 @@ class _Asked(QObject):
 def main() -> int:
     parser = argparse.ArgumentParser(prog="immersionvpn", description=APP_NAME)
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument(tray.HIDDEN, action="store_true",
-                        help="start with only the icon beside the clock")
-    parser.add_argument(terminal.BACKGROUND, action="store_true",
-                        help="start without a window, for the terminal")
+    parser.add_argument(tray.HIDDEN, action="store_true", help="start with only the icon beside the clock")
+    parser.add_argument(
+        terminal.BACKGROUND, action="store_true", help="start without a window, for the terminal"
+    )
     options = parser.parse_args()
     background, hidden = options.background, options.hidden
 
@@ -124,8 +130,7 @@ def main() -> int:
         if _show_other_copy(storage):
             return 0
         if not lock.tryLock(15000):
-            QMessageBox.information(
-                None, APP_NAME, i18n.tr("{app} is already running.", app=APP_NAME))
+            QMessageBox.information(None, APP_NAME, i18n.tr("{app} is already running.", app=APP_NAME))
             return 0
 
     def end(code: int = 0) -> None:

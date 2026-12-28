@@ -1,4 +1,5 @@
 """The command that hosts a server for others."""
+
 from __future__ import annotations
 
 from dataclasses import asdict
@@ -28,9 +29,12 @@ class HostCommands:
         state = {OFF: "not hosting", LISTED: "hosting"}.get(status.state, status.state)
         rows = [("Hosting", state), ("Problem", status.problem)]
         if status.state != OFF:
-            rows += [("Address", status.address), ("Port", status.port),
-                     ("Guests", counted(status.guests, "guest")),
-                     ("Data used", f"{(status.down + status.up) / 1_000_000:.0f} MB")]
+            rows += [
+                ("Address", status.address),
+                ("Port", status.port),
+                ("Guests", counted(status.guests, "guest")),
+                ("Data used", f"{(status.down + status.up) / 1_000_000:.0f} MB"),
+            ]
         return pairs([row for row in rows if row[1] != ""]), asdict(status)
 
     def _start_hosting(self) -> Work:

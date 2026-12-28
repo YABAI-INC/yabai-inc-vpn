@@ -1,4 +1,5 @@
 """The small icon beside the clock, and starting together with the computer."""
+
 from __future__ import annotations
 
 import logging
@@ -59,8 +60,7 @@ class Tray(QObject):
         self.icon.hide()
 
     def _clicked(self, how) -> None:
-        if how in (QSystemTrayIcon.ActivationReason.Trigger,
-                   QSystemTrayIcon.ActivationReason.DoubleClick):
+        if how in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
             self.opened.emit()
 
     def show_state(self, state: str, text: str) -> None:
@@ -74,8 +74,7 @@ class Tray(QObject):
         self.disconnect_action.setVisible(active)
         self.icon.setToolTip(f"{APP_NAME}\n{text}")
         c = theme.LIGHT  # The dot has a white rim, so it can be seen on any taskbar.
-        shade = {engine.CONNECTED: c.good, engine.DISCONNECTED: "",
-                 engine.FAILED: ""}.get(state, "#d98a00")
+        shade = {engine.CONNECTED: c.good, engine.DISCONNECTED: "", engine.FAILED: ""}.get(state, "#d98a00")
         if shade != self._shade:
             self._shade = shade
             self.icon.setIcon(_icon(shade))
@@ -107,12 +106,14 @@ def _starter() -> tuple[Path, bytes]:
     if system.MAC:
         name = "com.immersionvpn.app"
         return Path.home() / f"Library/LaunchAgents/{name}.plist", plistlib.dumps(
-            {"Label": name, "ProgramArguments": [program, *words], "RunAtLoad": True})
+            {"Label": name, "ProgramArguments": [program, *words], "RunAtLoad": True}
+        )
     folder = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart"
     quoted = "".join("\\" + letter if letter in '\\"`$' else letter for letter in program)
     return folder / "immersionvpn.desktop", (
         f"[Desktop Entry]\nType=Application\nName={APP_NAME}\n"
-        f'Exec="{quoted.replace("%", "%%")}" {" ".join(words)}\n').encode()
+        f'Exec="{quoted.replace("%", "%%")}" {" ".join(words)}\n'
+    ).encode()
 
 
 def set_start_with_system(on: bool) -> None:
@@ -136,8 +137,7 @@ def set_start_with_system(on: bool) -> None:
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN) as key:
             if on:
                 program, words, _ = system.command(HIDDEN)
-                winreg.SetValueEx(key, _NAME, 0, winreg.REG_SZ,
-                                  subprocess.list2cmdline([program, *words]))
+                winreg.SetValueEx(key, _NAME, 0, winreg.REG_SZ, subprocess.list2cmdline([program, *words]))
             else:
                 try:
                     winreg.DeleteValue(key, _NAME)

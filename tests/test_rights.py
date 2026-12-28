@@ -1,4 +1,5 @@
 """The app's side and the helper's side, talking through a real pipe between two processes."""
+
 import json
 import os
 import subprocess
@@ -44,8 +45,17 @@ def remote(monkeypatch):
     children = []
 
     def run_as_admin(job, name, expected):
-        children.append(subprocess.Popen([sys.executable, "-c", CHILD.format(
-            root=str(ROOT), fake=str(ROOT / "tests" / "fake_openvpn.py")), name, expected]))
+        children.append(
+            subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    CHILD.format(root=str(ROOT), fake=str(ROOT / "tests" / "fake_openvpn.py")),
+                    name,
+                    expected,
+                ]
+            )
+        )
         return children[-1].pid
 
     monkeypatch.setattr(system, "is_admin", lambda: False)
@@ -61,8 +71,13 @@ def remote(monkeypatch):
 
 def connect(remote, server=SERVER, **options):
     seen, moved = [], []
-    connection = remote.vpn(server, lambda *state: seen.append(state), lambda line: None,
-                            lambda *bytes_: moved.append(bytes_), **options)
+    connection = remote.vpn(
+        server,
+        lambda *state: seen.append(state),
+        lambda line: None,
+        lambda *bytes_: moved.append(bytes_),
+        **options,
+    )
     connection.start()
     return connection, seen, moved
 
@@ -165,25 +180,42 @@ def test_settings_survive_the_way_to_the_helper():
     wg = config.parse_wireguard(
         "[Interface]\nPrivateKey = " + "A" * 43 + "=\nAddress = 10.1.2.3/32, fd00::2/128\n"
         "DNS = 1.1.1.1\n[Peer]\nPublicKey = " + "B" * 42 + "A=\nEndpoint = vpn.example:51820\n"
-        "AllowedIPs = 0.0.0.0/0\n")
+        "AllowedIPs = 0.0.0.0/0\n"
+    )
     for one in (SERVER, wg):
         assert config.from_plain(json.loads(json.dumps(config.to_plain(one)))) == one
 
 
-@pytest.mark.parametrize("name, value", [
-    ("host", "a.example\nup evil"), ("host", 5), ("port", 0), ("port", "443"), ("port", True),
-    ("proto", "tcp\nplugin x"), ("cipher", "none"), ("auth", "x"), ("ca", ""),
-    ("ca", "-----BEGIN CERTIFICATE-----\nQQ==\n-----END CERTIFICATE-----\n</ca>\nup evil"),
-    ("cert", "up evil"), ("username", "me\n</auth-user-pass>"), ("static_key", "00"),
-    ("key_direction", "1\nup evil"), ("name", "x y"), ("plugin", "evil"), ("dns", "8.8.8.8"),
-])
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        ("host", "a.example\nup evil"),
+        ("host", 5),
+        ("port", 0),
+        ("port", "443"),
+        ("port", True),
+        ("proto", "tcp\nplugin x"),
+        ("cipher", "none"),
+        ("auth", "x"),
+        ("ca", ""),
+        ("ca", "-----BEGIN CERTIFICATE-----\nQQ==\n-----END CERTIFICATE-----\n</ca>\nup evil"),
+        ("cert", "up evil"),
+        ("username", "me\n</auth-user-pass>"),
+        ("static_key", "00"),
+        ("key_direction", "1\nup evil"),
+        ("name", "x y"),
+        ("plugin", "evil"),
+        ("dns", "8.8.8.8"),
+    ],
+)
 def test_the_helper_checks_every_value_again(name, value):
     with pytest.raises(config.ConfigError):
         config.from_plain({**config.to_plain(SERVER), name: value})
 
 
-@pytest.mark.parametrize("path", [
-    "evil.exe", "C:\\a.dll", 'C:\\a" b.exe', "\\\\host\\share\\a.exe", "C:\\a\n.exe", 3])
+@pytest.mark.parametrize(
+    "path", ["evil.exe", "C:\\a.dll", 'C:\\a" b.exe', "\\\\host\\share\\a.exe", "C:\\a\n.exe", 3]
+)
 def test_only_whole_paths_of_programs_are_accepted(path):
     with pytest.raises(helper.Refused):
         helper._apps([path])

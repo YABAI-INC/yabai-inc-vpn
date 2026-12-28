@@ -2,6 +2,7 @@
 
 Only this user can reach the app: the line and the key to it are readable by nobody else.
 """
+
 from __future__ import annotations
 
 import json
@@ -36,12 +37,31 @@ STEP = 50  # Milliseconds between two looks at what a command waits for.
 LONGEST = 1_000_000
 # Commands that only look, unless one of these is given with them.
 _LOOKS = {
-    "status": (), "countries": (), "servers": (), "server": (), "log": (), "report": (),
-    "window": (), "quit": (), "disconnect": (), "unblock": (), "open": (), "country": ("where",),
-    "favourites": ("action",), "hidden": ("action",), "filter": ("changes", "reset"),
-    "columns": ("action",), "services": ("action",), "sources": ("action",),
-    "profiles": ("action",), "tor": ("action",), "settings": ("words",), "sync": ("folder",),
-    "apps": ("action",), "host": ("action",), "update": ("install",),
+    "status": (),
+    "countries": (),
+    "servers": (),
+    "server": (),
+    "log": (),
+    "report": (),
+    "window": (),
+    "quit": (),
+    "disconnect": (),
+    "unblock": (),
+    "open": (),
+    "country": ("where",),
+    "favourites": ("action",),
+    "hidden": ("action",),
+    "filter": ("changes", "reset"),
+    "columns": ("action",),
+    "services": ("action",),
+    "sources": ("action",),
+    "profiles": ("action",),
+    "tor": ("action",),
+    "settings": ("words",),
+    "sync": ("folder",),
+    "apps": ("action",),
+    "host": ("action",),
+    "update": ("install",),
 }
 
 
@@ -137,8 +157,7 @@ class Line(QObject):
                     pipe.send_bytes(json.dumps(message).encode())
                     if message.get("last"):
                         return
-        except (OSError, EOFError, ValueError, KeyError, TypeError, AuthenticationError,
-                RuntimeError):
+        except (OSError, EOFError, ValueError, KeyError, TypeError, AuthenticationError, RuntimeError):
             if talk:
                 talk.gone.set()
 
@@ -181,8 +200,11 @@ class Line(QObject):
                     talk.waiting = True
                     talk.out.put({"ask": item.text, "secret": item.secret})
                     return
-                talk.out.put({"say": item.text} if isinstance(item, Say) else
-                             {"text": item.text, "data": item.data, "more": True})
+                talk.out.put(
+                    {"say": item.text}
+                    if isinstance(item, Say)
+                    else {"text": item.text, "data": item.data, "more": True}
+                )
         except StopIteration as end:
             text, data, *code = end.value
             self._finish(talk, {"text": text, "data": data, "code": code[0] if code else 0})
@@ -223,8 +245,12 @@ class Line(QObject):
     def _background(self, work, progress=None) -> Work:
         """Wait for something that takes a while, without holding up the window."""
         ended: list[tuple[object, Exception | None]] = []
-        Background(work, lambda result: ended.append((result, None)),
-                   lambda error: ended.append((None, error)), progress)
+        Background(
+            work,
+            lambda result: ended.append((result, None)),
+            lambda error: ended.append((None, error)),
+            progress,
+        )
         while not ended:
             yield
         result, error = ended[0]
@@ -249,8 +275,14 @@ class Line(QObject):
 
     def _server(self, text: str) -> Server | None:
         wanted = text.casefold()
-        return next((server for server in self.window.servers
-                     if wanted in (server.hostname.casefold(), server.ip, server.key.casefold())), None)
+        return next(
+            (
+                server
+                for server in self.window.servers
+                if wanted in (server.hostname.casefold(), server.ip, server.key.casefold())
+            ),
+            None,
+        )
 
     def _servers(self, names: list[str]) -> list[Server]:
         if not names:
@@ -266,12 +298,17 @@ class Line(QObject):
             raise Refused("Say which services.")
         found = []
         for name in names:
-            same = [key for key, service in services.ALL.items()
-                    if name.casefold() in (key, service.name.casefold())]
+            same = [
+                key
+                for key, service in services.ALL.items()
+                if name.casefold() in (key, service.name.casefold())
+            ]
             if not same and (code := country_of(name)):
                 same = [service.key for service in services.LOCAL if service.countries == {code}]
             if not same:
-                raise Refused(f"There is no service or country with services called “{name}”. "
-                              f"“{terminal.NAME} services” lists them.")
+                raise Refused(
+                    f"There is no service or country with services called “{name}”. "
+                    f"“{terminal.NAME} services” lists them."
+                )
             found += same
         return list(dict.fromkeys(found))

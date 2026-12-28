@@ -3,6 +3,7 @@
 On Linux the system's own package manager does that (see unix.py), and the app for Mac brings
 OpenVPN with it.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -43,15 +44,21 @@ class Program:
 # To update one, change its version, address and checksum together, and for OpenVPN also
 # packaging/installer.iss.
 OPENVPN = Program(
-    "openvpn", "OpenVPN", "2.7.10",
+    "openvpn",
+    "OpenVPN",
+    "2.7.10",
     "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi",
     "77b20c83628280422ca04d8979ff61e5871592283231b258eec63afd1e8f3bc3",
-    "https://openvpn.net/community-downloads/")
+    "https://openvpn.net/community-downloads/",
+)
 WIREGUARD = Program(
-    "wireguard", "WireGuard", "1.1.1",
+    "wireguard",
+    "WireGuard",
+    "1.1.1",
     "https://download.wireguard.com/windows-client/wireguard-amd64-1.1.1.msi",
     "f64b88dea419f57cd8068c3a2284aedd2f33fb5656985dbdaf4bb6001168ac8b",
-    "https://www.wireguard.com/install/")
+    "https://www.wireguard.com/install/",
+)
 ALL = {program.key: program for program in (OPENVPN, WIREGUARD)}
 
 
@@ -69,8 +76,9 @@ def install(program: Program) -> None:
     try:
         path = folder / f"{program.key}.msi"
         path.write_bytes(page.body)
-        code = subprocess.run([system.windows_program("msiexec.exe"), "/i", str(path), "/qn",
-                               "/norestart", "DO_NOT_LAUNCH=1"]).returncode
+        code = subprocess.run(
+            [system.windows_program("msiexec.exe"), "/i", str(path), "/qn", "/norestart", "DO_NOT_LAUNCH=1"]
+        ).returncode
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     log.info("%s setup ended with %s", program.name, code)
@@ -98,8 +106,14 @@ def outdated(program: Program = OPENVPN) -> str:
     if not binary:
         return ""
     try:
-        said = subprocess.run([binary, "--version"], capture_output=True, text=True,
-                              errors="replace", timeout=10, creationflags=engine._NO_WINDOW).stdout
+        said = subprocess.run(
+            [binary, "--version"],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=10,
+            creationflags=engine._NO_WINDOW,
+        ).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
     found = re.match(r"OpenVPN (\d+(?:\.\d+)+)", said)

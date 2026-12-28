@@ -1,4 +1,5 @@
 """The advanced view's table of servers."""
+
 from __future__ import annotations
 
 
@@ -37,8 +38,8 @@ class ServerModel(QAbstractTableModel):
         known, unknown = [], []
         for server in servers:
             value = sort_value(
-                key, server, self.storage.results.get(server.key), server.key in favourites,
-                wanted)
+                key, server, self.storage.results.get(server.key), server.key in favourites, wanted
+            )
             (unknown if value is LAST else known).append((value, server.hostname, server))
         known.sort(key=lambda item: item[:2], reverse=self.descending)
         rows = [item[2] for item in (*known, *unknown)]
@@ -52,9 +53,13 @@ class ServerModel(QAbstractTableModel):
         keys = [self.rows[index.row()].key for index in before]
         self.rows = rows
         places = {server.key: row for row, server in enumerate(rows)}
-        self.changePersistentIndexList(before, [
-            self.index(places[key], index.column()) if key in places else QModelIndex()
-            for key, index in zip(keys, before)])
+        self.changePersistentIndexList(
+            before,
+            [
+                self.index(places[key], index.column()) if key in places else QModelIndex()
+                for key, index in zip(keys, before)
+            ],
+        )
         self.layoutChanged.emit()
 
     def rowCount(self, parent=QModelIndex()) -> int:
@@ -71,8 +76,9 @@ class ServerModel(QAbstractTableModel):
             if role == Qt.ItemDataRole.ToolTipRole:
                 return tr(column.tip) if column.tip else None
             if role == Qt.ItemDataRole.TextAlignmentRole:
-                return (Qt.AlignmentFlag.AlignRight if column.right
-                        else Qt.AlignmentFlag.AlignLeft) | Qt.AlignmentFlag.AlignVCenter
+                return (
+                    Qt.AlignmentFlag.AlignRight if column.right else Qt.AlignmentFlag.AlignLeft
+                ) | Qt.AlignmentFlag.AlignVCenter
         return None
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
@@ -135,10 +141,8 @@ class FrozenTable(QTableView):
         self.verticalHeader().sectionResized.connect(self._row_resized)
         self.frozen.verticalScrollBar().valueChanged.connect(self.verticalScrollBar().setValue)
         self.verticalScrollBar().valueChanged.connect(self.frozen.verticalScrollBar().setValue)
-        self.frozen.horizontalHeader().sortIndicatorChanged.connect(
-            self.horizontalHeader().setSortIndicator)
-        self.horizontalHeader().sortIndicatorChanged.connect(
-            self.frozen.horizontalHeader().setSortIndicator)
+        self.frozen.horizontalHeader().sortIndicatorChanged.connect(self.horizontalHeader().setSortIndicator)
+        self.horizontalHeader().sortIndicatorChanged.connect(self.frozen.horizontalHeader().setSortIndicator)
 
     def wheelEvent(self, event) -> None:
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:  # Sideways.
@@ -150,8 +154,11 @@ class FrozenTable(QTableView):
             super().wheelEvent(event)
 
     def eventFilter(self, watched, event) -> bool:
-        if event.type() == QEvent.Type.Wheel and watched is self.frozen.viewport() \
-                and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+        if (
+            event.type() == QEvent.Type.Wheel
+            and watched is self.frozen.viewport()
+            and event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
             self.wheelEvent(event)
             return True
         return super().eventFilter(watched, event)
@@ -201,8 +208,11 @@ class FrozenTable(QTableView):
     def _place(self) -> None:
         frame = self.frameWidth()
         self.frozen.setGeometry(
-            self.verticalHeader().width() + frame, frame, self.width_frozen(),
-            self.viewport().height() + self.horizontalHeader().height())
+            self.verticalHeader().width() + frame,
+            frame,
+            self.width_frozen(),
+            self.viewport().height() + self.horizontalHeader().height(),
+        )
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

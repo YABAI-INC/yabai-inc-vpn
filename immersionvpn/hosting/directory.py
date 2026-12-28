@@ -3,6 +3,7 @@
 The list is only a list: guests connect to the hosts themselves. It sees each host's address
 from the request, never from what the host says, and calls it back before listing it.
 """
+
 from __future__ import annotations
 
 import base64
@@ -31,11 +32,14 @@ MOST = 2000  # Entries that are read.
 _QUESTION = re.compile(rb"YABAI1 ([0-9a-f]{32})\n")
 
 NO_LIST = N_("The public list does not exist yet, so hosting cannot be used in this version.")
-UNREACHABLE = N_("Others cannot reach this computer. In your router, forward the port shown below to "
-                 "this computer, for UDP and TCP. Some internet providers make this impossible.")
+UNREACHABLE = N_(
+    "Others cannot reach this computer. In your router, forward the port shown below to "
+    "this computer, for UDP and TCP. Some internet providers make this impossible."
+)
 SHARED = N_(
     "Others cannot reach this computer. Your router has no public address of its own: there is a "
-    "second router before it, or your internet provider shares one address among several customers.")
+    "second router before it, or your internet provider shares one address among several customers."
+)
 TAKEN = N_("Another server is already hosted from your internet connection.")
 BLOCKED = N_("This server was removed from the public list.")
 NO_IPV4 = N_("Hosting needs an internet connection with an IPv4 address.")
@@ -51,13 +55,15 @@ class ListError(system.Told):
 @dataclass(frozen=True)
 class Identity:
     """Who a host is. Kept, so that a server is still the same one tomorrow."""
+
     token: str  # Only the list and this host know it.
     key: str  # WireGuard's private one.
 
     @classmethod
     def new(cls) -> Identity:
-        return cls(secrets.token_hex(32),
-                   base64.b64encode(X25519PrivateKey.generate().private_bytes_raw()).decode())
+        return cls(
+            secrets.token_hex(32), base64.b64encode(X25519PrivateKey.generate().private_bytes_raw()).decode()
+        )
 
     @classmethod
     def read(cls, data: object) -> Identity | None:
@@ -65,8 +71,7 @@ class Identity:
             token, key = data["token"], _wg_key(data["key"])
         except (TypeError, KeyError, ConfigError):
             return None
-        return cls(token, key) if isinstance(token, str) and re.fullmatch(
-            "[0-9a-f]{64}", token) else None
+        return cls(token, key) if isinstance(token, str) and re.fullmatch("[0-9a-f]{64}", token) else None
 
     @property
     def public(self) -> str:
@@ -90,17 +95,26 @@ def address() -> str:
 def answer(token: str, line: bytes) -> bytes:
     """What the list asks a host to see that it is there, and is the one it says it is."""
     asked = _QUESTION.fullmatch(line)
-    return hmac.digest(token.encode(), b"yabai-check:" + asked[1], "sha256").hex().encode() + b"\n" \
-        if asked else b""
+    return (
+        hmac.digest(token.encode(), b"yabai-check:" + asked[1], "sha256").hex().encode() + b"\n"
+        if asked
+        else b""
+    )
 
 
 def _ask(method: str, identity: Identity, data: dict) -> dict:
     if not address():
         raise ListError(NO_LIST)
     try:
-        page = web.get(address() + "/v1/servers", {
-            "Authorization": f"Bearer {identity.token}", "Content-Type": "application/json"},
-            data=json.dumps(data).encode(), method=method, ipv4=True, follow=False, limit=10_000)
+        page = web.get(
+            address() + "/v1/servers",
+            {"Authorization": f"Bearer {identity.token}", "Content-Type": "application/json"},
+            data=json.dumps(data).encode(),
+            method=method,
+            ipv4=True,
+            follow=False,
+            limit=10_000,
+        )
         found = json.loads(page.text)
         if page.status == 200 and isinstance(found, dict):
             return found
@@ -114,8 +128,18 @@ def _ask(method: str, identity: Identity, data: dict) -> dict:
 
 def join(identity: Identity, port: int, guests: int, most: int, speed: int) -> str:
     """Be listed for a while. Returns the address that others see."""
-    found = _ask("PUT", identity, {"key": identity.public, "port": port, "guests": guests,
-                                   "most": most, "speed": speed, "version": __version__})
+    found = _ask(
+        "PUT",
+        identity,
+        {
+            "key": identity.public,
+            "port": port,
+            "guests": guests,
+            "most": most,
+            "speed": speed,
+            "version": __version__,
+        },
+    )
     return str(ipaddress.IPv4Address(str(found.get("ip"))))
 
 
@@ -144,8 +168,13 @@ def _server(item: dict, own: str) -> Server:
     """Only from checked values: whoever runs the list, or changed it, may have sent anything."""
     ip = ipaddress.IPv4Address(item["ip"])
     port, number, country = item["port"], item["id"], item["country"]
-    if not ip.is_global or type(port) is not int or not 1 <= port <= 65535 \
-            or not re.fullmatch("[0-9a-f]{8,64}", number) or not re.fullmatch("[A-Z]{2}", country):
+    if (
+        not ip.is_global
+        or type(port) is not int
+        or not 1 <= port <= 65535
+        or not re.fullmatch("[0-9a-f]{8,64}", number)
+        or not re.fullmatch("[A-Z]{2}", country)
+    ):
         raise ValueError("invalid entry")
 
     def count(name: str, most: int) -> int:
@@ -153,11 +182,29 @@ def _server(item: dict, own: str) -> Server:
 
     known = country != "XX"  # What Cloudflare calls an address it cannot place.
     config = ServerConfig(
-        host=str(ip), port=port, proto="wireguard", cipher="CHACHA20-POLY1305", auth="",
-        ca=_wg_key(item["key"]), key=own, addresses=(GUEST,), dns=("1.1.1.1", "8.8.8.8"))
+        host=str(ip),
+        port=port,
+        proto="wireguard",
+        cipher="CHACHA20-POLY1305",
+        auth="",
+        ca=_wg_key(item["key"]),
+        key=own,
+        addresses=(GUEST,),
+        dns=("1.1.1.1", "8.8.8.8"),
+    )
     return Server(
-        hostname=name_of(number), ip=str(ip), country=country if known else "Unknown",
-        country_code=country if known else "", score=0,
-        speed_bps=count("speed", 1000) * 1_000_000, sessions=count("guests", 1000),
-        uptime_ms=count("up", 10 ** 9) * 1000, total_users=0, log_policy="", operator="", message="",
-        config=config, source=SOURCE)
+        hostname=name_of(number),
+        ip=str(ip),
+        country=country if known else "Unknown",
+        country_code=country if known else "",
+        score=0,
+        speed_bps=count("speed", 1000) * 1_000_000,
+        sessions=count("guests", 1000),
+        uptime_ms=count("up", 10**9) * 1000,
+        total_users=0,
+        log_policy="",
+        operator="",
+        message="",
+        config=config,
+        source=SOURCE,
+    )

@@ -1,4 +1,5 @@
 """Administrator rights and other operating system details."""
+
 from __future__ import annotations
 
 import os
@@ -43,9 +44,12 @@ def program_folders() -> list[str]:
     found = []
     for name in ("ProgramFilesDir", "ProgramW6432Dir"):
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                                r"SOFTWARE\Microsoft\Windows\CurrentVersion", 0,
-                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"SOFTWARE\Microsoft\Windows\CurrentVersion",
+                0,
+                winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
+            ) as key:
                 folder = winreg.QueryValueEx(key, name)[0]
         except OSError:
             continue
@@ -103,8 +107,11 @@ def command(*arguments: str) -> tuple[str, list[str], str | None]:
     if FROZEN:
         return sys.executable, list(arguments), None
     windowed = Path(sys.executable).with_name("pythonw.exe")
-    return (str(windowed if windowed.exists() else sys.executable),
-            ["-m", "immersionvpn", *arguments], str(Path(__file__).resolve().parents[2]))
+    return (
+        str(windowed if windowed.exists() else sys.executable),
+        ["-m", "immersionvpn", *arguments],
+        str(Path(__file__).resolve().parents[2]),
+    )
 
 
 def run_as_admin(*arguments: str) -> int:
@@ -114,18 +121,35 @@ def run_as_admin(*arguments: str) -> int:
     from ctypes import wintypes
 
     class Info(ctypes.Structure):
-        _fields_ = [("size", wintypes.DWORD), ("mask", wintypes.ULONG), ("window", wintypes.HWND),
-                    ("verb", wintypes.LPCWSTR), ("file", wintypes.LPCWSTR),
-                    ("parameters", wintypes.LPCWSTR), ("folder", wintypes.LPCWSTR),
-                    ("show", ctypes.c_int), ("instance", wintypes.HINSTANCE),
-                    ("list", ctypes.c_void_p), ("kind", wintypes.LPCWSTR),
-                    ("key", wintypes.HKEY), ("hotkey", wintypes.DWORD),
-                    ("icon", wintypes.HANDLE), ("process", wintypes.HANDLE)]
+        _fields_ = [
+            ("size", wintypes.DWORD),
+            ("mask", wintypes.ULONG),
+            ("window", wintypes.HWND),
+            ("verb", wintypes.LPCWSTR),
+            ("file", wintypes.LPCWSTR),
+            ("parameters", wintypes.LPCWSTR),
+            ("folder", wintypes.LPCWSTR),
+            ("show", ctypes.c_int),
+            ("instance", wintypes.HINSTANCE),
+            ("list", ctypes.c_void_p),
+            ("kind", wintypes.LPCWSTR),
+            ("key", wintypes.HKEY),
+            ("hotkey", wintypes.DWORD),
+            ("icon", wintypes.HANDLE),
+            ("process", wintypes.HANDLE),
+        ]
 
     program, words, folder = command(*arguments)
     keep_process, no_window = 0x40, 0
-    info = Info(size=ctypes.sizeof(Info), mask=keep_process, verb="runas", file=program,
-                parameters=subprocess.list2cmdline(words), folder=folder, show=no_window)
+    info = Info(
+        size=ctypes.sizeof(Info),
+        mask=keep_process,
+        verb="runas",
+        file=program,
+        parameters=subprocess.list2cmdline(words),
+        folder=folder,
+        show=no_window,
+    )
     if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(info)) or not info.process:
         return 0
     kernel = ctypes.windll.kernel32
@@ -150,8 +174,11 @@ def admin_only_folder() -> Path:
     if not WINDOWS:
         return Path(tempfile.mkdtemp(prefix="immersionvpn-"))  # Only its owner, root.
     folder = Path(tempfile.mkdtemp(prefix="immersionvpn-", dir=windows_folder() / "Temp"))
-    done = subprocess.run([windows_program("icacls.exe"), str(folder), "/inheritance:r", "/grant:r",
-                           *_ADMINS_AND_SYSTEM], capture_output=True, creationflags=0x08000000)
+    done = subprocess.run(
+        [windows_program("icacls.exe"), str(folder), "/inheritance:r", "/grant:r", *_ADMINS_AND_SYSTEM],
+        capture_output=True,
+        creationflags=0x08000000,
+    )
     if done.returncode:
         folder.rmdir()
         raise OSError("The folder could not be protected")

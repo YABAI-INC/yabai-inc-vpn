@@ -13,6 +13,7 @@ website may go on believing in the address they began with, until the browser is
 
 Windows only, with administrator rights.
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -50,10 +51,13 @@ def older(table: bytes, homes: Iterable[str], servers: Iterable[str]) -> Iterato
     homes = set(homes)
     kept = [ipaddress.ip_network(each) for each in (*NEARBY, *servers, *homes) if ":" not in each]
     for at in range(0, len(table) - _ROW + 1, _ROW):
-        row = table[at:at + _ROW]
-        ours, other = (str(ipaddress.IPv4Address(row[n:n + 4])) for n in (4, 12))
-        if ours in homes and int.from_bytes(row[:4], "little") != _LISTENING \
-                and not any(ipaddress.ip_address(other) in network for network in kept):
+        row = table[at : at + _ROW]
+        ours, other = (str(ipaddress.IPv4Address(row[n : n + 4])) for n in (4, 12))
+        if (
+            ours in homes
+            and int.from_bytes(row[:4], "little") != _LISTENING
+            and not any(ipaddress.ip_address(other) in network for network in kept)
+        ):
             yield row
 
 
@@ -67,7 +71,7 @@ def _table() -> bytes:
             break
     if error:
         raise ctypes.WinError(error)
-    return data.raw[4:4 + _ROW * int.from_bytes(data.raw[:4], "little")]
+    return data.raw[4 : 4 + _ROW * int.from_bytes(data.raw[:4], "little")]
 
 
 def _close(homes: list[str], servers: list[str]) -> None:
@@ -91,7 +95,8 @@ def wait_for_names(times: int = 15, pause: float = 1) -> None:
 
     def ask(name: str) -> None:
         if not ctypes.WinDLL("dnsapi").DnsQuery_W(
-                name, address, not_from_memory, None, ctypes.byref(ctypes.c_void_p()), None):
+            name, address, not_from_memory, None, ctypes.byref(ctypes.c_void_p()), None
+        ):
             works.set()
 
     for number in range(times):

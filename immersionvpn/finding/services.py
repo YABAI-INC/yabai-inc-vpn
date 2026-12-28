@@ -5,6 +5,7 @@ website or player also asks, without an account, and the answer shows which
 country it sees or whether it has recognised a VPN. That does not prove that a
 video will play. Netflix needs more than one question; see netflix.py.
 """
+
 from __future__ import annotations
 
 import json
@@ -70,17 +71,21 @@ def _choose(text: str, works: str, abroad: str, vpn: str = "") -> Found:
 
 def _sees(pattern: str, status: str = COUNTRY) -> Callable[[Answer], Found]:
     """For services that tell visitors which country they are in."""
+
     def read(answer: Answer) -> Found:
         country = _country(pattern, answer.text)
         return (status if country else ERROR), country
+
     return read
 
 
 def _or_refuses(read: Callable[[Answer], Found]) -> Callable[[Answer], Found]:
     """For services that turn the addresses of VPNs and data centers away with a bare 403."""
+
     def also(answer: Answer) -> Found:
         found = read(answer)
         return (BLOCKED, "") if found[0] == ERROR and answer.status == 403 else found
+
     return also
 
 
@@ -115,8 +120,7 @@ def _abema(answer: Answer) -> Found:
 def _unext(answer: Answer) -> Found:
     # 475 asks the visitor to sign in, so the country was accepted. 467 is "abroad".
     status = re.search(r'"resultStatus":(\d+)', answer.text)
-    return {"200": FULL, "475": FULL, "467": WRONG_COUNTRY}.get(
-        status[1] if status else "", ERROR), ""
+    return {"200": FULL, "475": FULL, "467": WRONG_COUNTRY}.get(status[1] if status else "", ERROR), ""
 
 
 def _dmm(answer: Answer) -> Found:
@@ -132,8 +136,7 @@ def _dazn(answer: Answer) -> Found:
 
 def _arte(answer: Answer) -> Found:
     country = _country(r'"userCountryCode":"(\w\w)"', answer.text)
-    return (FULL if '"restrictedArea":false' in answer.text else
-            WRONG_COUNTRY if country else ERROR), country
+    return (FULL if '"restrictedArea":false' in answer.text else WRONG_COUNTRY if country else ERROR), country
 
 
 def _canal(answer: Answer) -> Found:
@@ -148,8 +151,9 @@ def _cw(answer: Answer) -> Found:
 
 
 def _fubo(answer: Answer) -> Found:
-    return _choose(answer.text, '"network_allowed":true', "NO_SERVICE_IN_COUNTRY",
-                   vpn='"network_allowed":false')
+    return _choose(
+        answer.text, '"network_allowed":true', "NO_SERVICE_IN_COUNTRY", vpn='"network_allowed":false'
+    )
 
 
 def _itvx(answer: Answer) -> Found:
@@ -215,6 +219,7 @@ def _unless_sent_to(place: str) -> Callable[[Answer], Found]:
         if place in answer.place:
             return WRONG_COUNTRY, ""
         return (FULL if answer.status == 200 else ERROR), ""
+
     return read
 
 
@@ -231,24 +236,48 @@ _GERMANY, _FRANCE, _VIETNAM, _INDIA = _in("DE"), _in("FR"), _in("VN"), _in("IN")
 
 NETFLIX = Service("netflix", "Netflix", names_country=True)
 DISNEY = Service(
-    "disney", "Disney+", "https://disney.api.edge.bamgrid.com/graph/v1/device/graphql", _disney,
+    "disney",
+    "Disney+",
+    "https://disney.api.edge.bamgrid.com/graph/v1/device/graphql",
+    _disney,
     names_country=True,
     # The public key of Disney's website, the same for every visitor.
-    headers={**_JSON, "Authorization": "ZGlzbmV5JmJyb3dzZXImMS4wLjA."
-                                       "Cu56AgSfBTDag5NiRA81oLHkDZfu5L3CKadnefEAY84"},
-    data=json.dumps({
-        "query": "mutation registerDevice($input: RegisterDeviceInput!) { registerDevice("
-                 "registerDevice: $input) { grant { grantType assertion } } }",
-        "variables": {"input": {
-            "deviceFamily": "browser", "applicationRuntime": "chrome", "deviceProfile": "windows",
-            "deviceLanguage": "en", "attributes": {
-                "osDeviceIds": [], "manufacturer": "microsoft", "model": None,
-                "operatingSystem": "windows", "operatingSystemVersion": "10.0",
-                "browserName": "chrome", "browserVersion": "131.0.0"}}},
-    }).encode())
+    headers={
+        **_JSON,
+        "Authorization": "ZGlzbmV5JmJyb3dzZXImMS4wLjA.Cu56AgSfBTDag5NiRA81oLHkDZfu5L3CKadnefEAY84",
+    },
+    data=json.dumps(
+        {
+            "query": "mutation registerDevice($input: RegisterDeviceInput!) { registerDevice("
+            "registerDevice: $input) { grant { grantType assertion } } }",
+            "variables": {
+                "input": {
+                    "deviceFamily": "browser",
+                    "applicationRuntime": "chrome",
+                    "deviceProfile": "windows",
+                    "deviceLanguage": "en",
+                    "attributes": {
+                        "osDeviceIds": [],
+                        "manufacturer": "microsoft",
+                        "model": None,
+                        "operatingSystem": "windows",
+                        "operatingSystemVersion": "10.0",
+                        "browserName": "chrome",
+                        "browserVersion": "131.0.0",
+                    },
+                }
+            },
+        }
+    ).encode(),
+)
 PRIME = Service(
-    "prime", "Prime Video", "https://www.primevideo.com/offers/nonprimehomepage", _prime,
-    names_country=True, enough=lambda body: re.search(_TERRITORY.encode(), body))
+    "prime",
+    "Prime Video",
+    "https://www.primevideo.com/offers/nonprimehomepage",
+    _prime,
+    names_country=True,
+    enough=lambda body: re.search(_TERRITORY.encode(), body),
+)
 
 MAJOR = (NETFLIX, DISNEY, PRIME)
 
@@ -342,190 +371,497 @@ _SKY_KEY = (
     "LFNB0Bobe1nkGt3PS74IQcs-eBvWYSpolldMH6TKLu8JqgdnM4WIp3FZtTWJRADgAmvF9tVDUG9pcJoRx_CZ4im-rn"
     "-AzN3FeOQrM4rTlU3Q8YhSmyEIoxYYqsFDwbFlhsAcvqQkgaElYtuciCL5i3U8N4W9rIhPhQJzsPafmLdWxBP_FXic"
     "yek25GHFdQzCiT8nf1o860Jv2cHQ4xUNcnP-9blIkLy9JmuB2RgUXOHzWsrLGGW6hq9wLUtqwEoxcEAAcNJgmoC0k8"
-    "HE-Ga-NHXng6EFWnqiOg_mZ_MDd7gmHrrKLkQV")
+    "HE-Ga-NHXng6EFWnqiOg_mZ_MDd7gmHrrKLkQV"
+)
 
 # What each of these really answers, at home and abroad, was seen through servers
 # in those countries. docs/GUIDE.md lists the few for which "at home" was not.
 LOCAL = (
     # Japan
-    Service("abema", "ABEMA", "https://api.abema.io/v1/ip/check?device=android", _abema,
-            _JAPAN, names_country=True),
-    Service("dmm", "DMM TV", "https://api.beacon.dmm.com/v1/streaming/start", _dmm, _JAPAN,
-            headers=_JSON, data=json.dumps({
-                "player_name": "dmmtv_browser", "player_version": "0.0.0",
-                "content_type_detail": "VOD_SVOD", "content_id": "11uvjcm4fw2wdu7drtd1epnvz",
-                "purchase_product_id": None}).encode()),
-    Service("fod", "FOD", "https://geocontrol1.stream.ne.jp/fod-geo/check.xml",
-            lambda a: _choose(a.text, 'TYPE="true"', 'TYPE="false"'), _JAPAN),
-    Service("lemino", "Lemino", "https://if.lemino.docomo.ne.jp/v1/user/delivery/watch/ready",
-            # The empty question is either misunderstood, in Japan, or not even read.
-            lambda a: _choose(a.text, "WEBW300100", "WEBW100100"), _JAPAN,
-            headers=_JSON, data=b"{}"),
-    Service("radiko", "radiko", "https://radiko.jp/area",
-            lambda a: _choose(a.text, 'class="JP', 'class="OUT"'), _JAPAN),
-    Service("telasa", "TELASA",
-            "https://api-videopass-anon.kddi-video.com/v1/playback/system_status",
-            lambda a: _choose(a.text, '"type":"OK"', "IPLocationNotAllowed"), _JAPAN,
-            headers={"X-Device-ID": "d36f8e6b-e344-4f5e-9a55-90aeb3403799"}),
-    Service("unext", "U-NEXT", "https://cc.unext.jp/", _unext, _JAPAN,
-            headers={**_JSON, "Origin": "https://video.unext.jp"}, data=json.dumps({
-                "operationName": "cosmo_getPlaylistUrl", "query": _UNEXT_QUERY, "variables": {
-                    "code": "ED00479780", "playMode": "dub", "bitrateLow": 192,
-                    "bitrateHigh": None, "validationOnly": True}}).encode()),
-    Service("danime", "d Anime Store", "https://animestore.docomo.ne.jp/animestore/reg_pc",
-            lambda a: (FULL if "/animestore/auth" in a.place else
-                       WRONG_COUNTRY if "overseas_warn" in a.text + a.place else ERROR, ""),
-            _JAPAN),
-    Service("tver", "TVer", "https://playback.api.streaks.jp/v1/projects/tver-simul-ntv/medias/"
-            "ref:simul-ntv", _tver, _JAPAN,
-            headers={"Origin": "https://tver.jp", "Referer": "https://tver.jp/"}),
+    Service(
+        "abema",
+        "ABEMA",
+        "https://api.abema.io/v1/ip/check?device=android",
+        _abema,
+        _JAPAN,
+        names_country=True,
+    ),
+    Service(
+        "dmm",
+        "DMM TV",
+        "https://api.beacon.dmm.com/v1/streaming/start",
+        _dmm,
+        _JAPAN,
+        headers=_JSON,
+        data=json.dumps(
+            {
+                "player_name": "dmmtv_browser",
+                "player_version": "0.0.0",
+                "content_type_detail": "VOD_SVOD",
+                "content_id": "11uvjcm4fw2wdu7drtd1epnvz",
+                "purchase_product_id": None,
+            }
+        ).encode(),
+    ),
+    Service(
+        "fod",
+        "FOD",
+        "https://geocontrol1.stream.ne.jp/fod-geo/check.xml",
+        lambda a: _choose(a.text, 'TYPE="true"', 'TYPE="false"'),
+        _JAPAN,
+    ),
+    Service(
+        "lemino",
+        "Lemino",
+        "https://if.lemino.docomo.ne.jp/v1/user/delivery/watch/ready",
+        # The empty question is either misunderstood, in Japan, or not even read.
+        lambda a: _choose(a.text, "WEBW300100", "WEBW100100"),
+        _JAPAN,
+        headers=_JSON,
+        data=b"{}",
+    ),
+    Service(
+        "radiko",
+        "radiko",
+        "https://radiko.jp/area",
+        lambda a: _choose(a.text, 'class="JP', 'class="OUT"'),
+        _JAPAN,
+    ),
+    Service(
+        "telasa",
+        "TELASA",
+        "https://api-videopass-anon.kddi-video.com/v1/playback/system_status",
+        lambda a: _choose(a.text, '"type":"OK"', "IPLocationNotAllowed"),
+        _JAPAN,
+        headers={"X-Device-ID": "d36f8e6b-e344-4f5e-9a55-90aeb3403799"},
+    ),
+    Service(
+        "unext",
+        "U-NEXT",
+        "https://cc.unext.jp/",
+        _unext,
+        _JAPAN,
+        headers={**_JSON, "Origin": "https://video.unext.jp"},
+        data=json.dumps(
+            {
+                "operationName": "cosmo_getPlaylistUrl",
+                "query": _UNEXT_QUERY,
+                "variables": {
+                    "code": "ED00479780",
+                    "playMode": "dub",
+                    "bitrateLow": 192,
+                    "bitrateHigh": None,
+                    "validationOnly": True,
+                },
+            }
+        ).encode(),
+    ),
+    Service(
+        "danime",
+        "d Anime Store",
+        "https://animestore.docomo.ne.jp/animestore/reg_pc",
+        lambda a: (
+            FULL
+            if "/animestore/auth" in a.place
+            else WRONG_COUNTRY
+            if "overseas_warn" in a.text + a.place
+            else ERROR,
+            "",
+        ),
+        _JAPAN,
+    ),
+    Service(
+        "tver",
+        "TVer",
+        "https://playback.api.streaks.jp/v1/projects/tver-simul-ntv/medias/ref:simul-ntv",
+        _tver,
+        _JAPAN,
+        headers={"Origin": "https://tver.jp", "Referer": "https://tver.jp/"},
+    ),
     # Korea
-    Service("kbs", "KBS", "https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/11",
-            lambda a: _choose(a.text, '"service_url":"https', '"service_url":""'), _KOREA),
-    Service("mbc", "MBC", "https://mediaapi.imbc.com/Player/OnAirURLUtil?type=PC",
-            lambda a: _choose(a.text, '"MediaURL":"https', "GEO Block"), _KOREA,
-            headers={"Referer": "https://onair.imbc.com/"}),
-    Service("sbs", "SBS", "https://apis.sbs.co.kr/play-api/1.0/onair/channel/S01"
-            "?v_type=2&platform=pcweb&protocol=hls&ssl=Y",
-            lambda a: _choose(a.text, '"overseas_yn":"Y"', '"overseas_yn":"N"'), _KOREA),
-    Service("tving", "TVING", "https://www.tving.com/", lambda a: _choose(
-            a.text, '"provisionRes":{"region":"KR"', '"provisioningErrorCode":"6001"'), _KOREA,
-            enough=_contains(rb'"provisionRes":\{"region"|"provisioningErrorCode":"\d')),
+    Service(
+        "kbs",
+        "KBS",
+        "https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/11",
+        lambda a: _choose(a.text, '"service_url":"https', '"service_url":""'),
+        _KOREA,
+    ),
+    Service(
+        "mbc",
+        "MBC",
+        "https://mediaapi.imbc.com/Player/OnAirURLUtil?type=PC",
+        lambda a: _choose(a.text, '"MediaURL":"https', "GEO Block"),
+        _KOREA,
+        headers={"Referer": "https://onair.imbc.com/"},
+    ),
+    Service(
+        "sbs",
+        "SBS",
+        "https://apis.sbs.co.kr/play-api/1.0/onair/channel/S01?v_type=2&platform=pcweb&protocol=hls&ssl=Y",
+        lambda a: _choose(a.text, '"overseas_yn":"Y"', '"overseas_yn":"N"'),
+        _KOREA,
+    ),
+    Service(
+        "tving",
+        "TVING",
+        "https://www.tving.com/",
+        lambda a: _choose(a.text, '"provisionRes":{"region":"KR"', '"provisioningErrorCode":"6001"'),
+        _KOREA,
+        enough=_contains(rb'"provisionRes":\{"region"|"provisioningErrorCode":"\d'),
+    ),
     Service("watcha", "Watcha", "https://watcha.com/", _watcha, _KOREA, enough=len),
     # Russia
-    Service("amediateka", "Amediateka", "https://www.amediateka.ru/",
-            _unless_sent_to("/unavailable"), _RUSSIA, enough=len),
-    Service("onetv", "Channel One", "https://stream.1tv.ru/api/playlist/1tvch-v1_as_array.json",
-            _sees(r'"country":"(\w\w)"'), _RUSSIA, names_country=True),
-    Service("ivi", "ivi", "https://api.ivi.ru/mobileapi/geocheck/whoami/v6/?app_version=870",
-            _ivi, _RUSSIA, names_country=True),
-    Service("wink", "Wink", "https://wink.ru/", _unless_sent_to("block.wink.ru"), _RUSSIA,
-            enough=len),
+    Service(
+        "amediateka",
+        "Amediateka",
+        "https://www.amediateka.ru/",
+        _unless_sent_to("/unavailable"),
+        _RUSSIA,
+        enough=len,
+    ),
+    Service(
+        "onetv",
+        "Channel One",
+        "https://stream.1tv.ru/api/playlist/1tvch-v1_as_array.json",
+        _sees(r'"country":"(\w\w)"'),
+        _RUSSIA,
+        names_country=True,
+    ),
+    Service(
+        "ivi",
+        "ivi",
+        "https://api.ivi.ru/mobileapi/geocheck/whoami/v6/?app_version=870",
+        _ivi,
+        _RUSSIA,
+        names_country=True,
+    ),
+    Service("wink", "Wink", "https://wink.ru/", _unless_sent_to("block.wink.ru"), _RUSSIA, enough=len),
     # United States
     Service("cw", "The CW", "https://www.cwtv.com/", _cw, _USA, enough=len),
-    Service("fubo", "Fubo", "https://api.fubo.tv/v3/location", _fubo, _USA,
-            headers={"Origin": "https://www.fubo.tv"}),
-    Service("nbc", "NBC", "https://geolocation.digitalsvc.apps.nbcuni.com/geolocation/live/nbc",
-            lambda a: _choose(a.text, '"restricted":false', '"restricted":true'), _USA,
-            headers={**_JSON, "Accept": "application/media.geo-v2+json", "app_session_id": "1"},
-            data=b'{"adobeMvpdId":null,"serviceZip":null,"device":"web"}'),
-    Service("paramount", "Paramount+", "https://www.paramountplus.com/",
-            _unless_sent_to("/intl"), _USA, enough=len),
-    Service("peacock", "Peacock", "https://www.peacocktv.com/", _unless_sent_to("/unavailable"),
-            _USA, enough=len),
+    Service(
+        "fubo",
+        "Fubo",
+        "https://api.fubo.tv/v3/location",
+        _fubo,
+        _USA,
+        headers={"Origin": "https://www.fubo.tv"},
+    ),
+    Service(
+        "nbc",
+        "NBC",
+        "https://geolocation.digitalsvc.apps.nbcuni.com/geolocation/live/nbc",
+        lambda a: _choose(a.text, '"restricted":false', '"restricted":true'),
+        _USA,
+        headers={**_JSON, "Accept": "application/media.geo-v2+json", "app_session_id": "1"},
+        data=b'{"adobeMvpdId":null,"serviceZip":null,"device":"web"}',
+    ),
+    Service(
+        "paramount",
+        "Paramount+",
+        "https://www.paramountplus.com/",
+        _unless_sent_to("/intl"),
+        _USA,
+        enough=len,
+    ),
+    Service(
+        "peacock", "Peacock", "https://www.peacocktv.com/", _unless_sent_to("/unavailable"), _USA, enough=len
+    ),
     Service("pluto", "Pluto TV", "https://pluto.tv/", _unless_sent_to("/intl"), _USA, enough=len),
     # United Kingdom
-    Service("iplayer", "BBC iPlayer",
-            "https://open.live.bbc.co.uk/mediaselector/6/select/version/2.0/mediaset/pc/vpid/"
-            "bbc_one_london/format/json", lambda a: _choose(a.text, '"media"', "geolocation"), _UK),
+    Service(
+        "iplayer",
+        "BBC iPlayer",
+        "https://open.live.bbc.co.uk/mediaselector/6/select/version/2.0/mediaset/pc/vpid/"
+        "bbc_one_london/format/json",
+        lambda a: _choose(a.text, '"media"', "geolocation"),
+        _UK,
+    ),
     Service("itvx", "ITVX", "https://simulcast.itv.com/playlist/itvonline/ITV", _itvx, _UK),
     # Canada
-    Service("cbc", "CBC Gem", "https://www.cbc.ca/g/stats/js/cbc-stats-top.js",
-            _sees(r'"country":"([A-Z]{2})"'), _CANADA, names_country=True,
-            enough=lambda body: body.find(b'"country":"', max(0, len(body) - 70_000)) > 0
-            and re.search(rb'"country":"[A-Z]{2}"', body)),
-    Service("icitele", "ICI Télé", "https://services.radio-canada.ca/media/validation/v2/"
-            "?appCode=medianetlive&connectionType=hd&deviceType=ipad&idMedia=cbft"
-            "&multibitrate=true&output=json&tech=hls",
-            lambda a: _choose(a.text, "/cancb", "/xcancb"), _CANADA),
+    Service(
+        "cbc",
+        "CBC Gem",
+        "https://www.cbc.ca/g/stats/js/cbc-stats-top.js",
+        _sees(r'"country":"([A-Z]{2})"'),
+        _CANADA,
+        names_country=True,
+        enough=lambda body: (
+            body.find(b'"country":"', max(0, len(body) - 70_000)) > 0
+            and re.search(rb'"country":"[A-Z]{2}"', body)
+        ),
+    ),
+    Service(
+        "icitele",
+        "ICI Télé",
+        "https://services.radio-canada.ca/media/validation/v2/"
+        "?appCode=medianetlive&connectionType=hd&deviceType=ipad&idMedia=cbft"
+        "&multibitrate=true&output=json&tech=hls",
+        lambda a: _choose(a.text, "/cancb", "/xcancb"),
+        _CANADA,
+    ),
     # Australia
     Service("nine", "9Now", "https://login.nine.com.au/", _nine, _AUSTRALIA),
-    Service("ten", "Network 10", "https://e410fasadvz.global.ssl.fastly.net/geo",
-            lambda a: _choose(a.text, '"allow": true', '"allow": false'), _AUSTRALIA),
-    Service("seven", "7plus", "https://market-cdn.swm.digital/v1/market/ip/?apikey=web",
-            lambda a: _choose(a.text, '"postcode"', "Australia only"), _AUSTRALIA),
-    Service("iview", "ABC iview", "https://api.iview.abc.net.au/v2/show/abc-kids-live-stream/video/"
-            "LS1604H001S00?embed=highlightVideo,selectedSeries",
-            lambda a: _choose(a.text, '"playable":true', '"playable":false'), _AUSTRALIA),
-    Service("sbsau", "SBS On Demand", "https://www.sbs.com.au/api/v3/network?context=odwebsite",
-            _sees(r'"country_code":"(\w\w)"'), _AUSTRALIA, names_country=True),
+    Service(
+        "ten",
+        "Network 10",
+        "https://e410fasadvz.global.ssl.fastly.net/geo",
+        lambda a: _choose(a.text, '"allow": true', '"allow": false'),
+        _AUSTRALIA,
+    ),
+    Service(
+        "seven",
+        "7plus",
+        "https://market-cdn.swm.digital/v1/market/ip/?apikey=web",
+        lambda a: _choose(a.text, '"postcode"', "Australia only"),
+        _AUSTRALIA,
+    ),
+    Service(
+        "iview",
+        "ABC iview",
+        "https://api.iview.abc.net.au/v2/show/abc-kids-live-stream/video/"
+        "LS1604H001S00?embed=highlightVideo,selectedSeries",
+        lambda a: _choose(a.text, '"playable":true', '"playable":false'),
+        _AUSTRALIA,
+    ),
+    Service(
+        "sbsau",
+        "SBS On Demand",
+        "https://www.sbs.com.au/api/v3/network?context=odwebsite",
+        _sees(r'"country_code":"(\w\w)"'),
+        _AUSTRALIA,
+        names_country=True,
+    ),
     # Germany, Switzerland, France
-    Service("skyde", "Sky", "https://edge.api.brightcove.com/playback/v1/accounts/1050888051001/"
-            "videos/6247131490001", _sky, _GERMANY,
-            headers={"Accept": f"application/json;pk={_SKY_KEY}", "Origin": "https://www.sky.de"}),
+    Service(
+        "skyde",
+        "Sky",
+        "https://edge.api.brightcove.com/playback/v1/accounts/1050888051001/videos/6247131490001",
+        _sky,
+        _GERMANY,
+        headers={"Accept": f"application/json;pk={_SKY_KEY}", "Origin": "https://www.sky.de"},
+    ),
     Service("zdf", "ZDF", "https://ssl.zdf.de/geo/de/geo.txt", _zdf, _GERMANY),
     Service("canal", "Canal+", "https://boutique-tunnel.canalplus.com/", _canal, _FRANCE),
-    Service("francetv", "France.tv", "https://geo-info.ftven.fr/ws/edgescape.json",
-            _sees(r'"country_code":"(\w\w)"'), _FRANCE, names_country=True),
-    Service("molotov", "Molotov", "https://fapi.molotov.tv/v1/open-europe/is-france", _molotov,
-            _FRANCE),
-    Service("tf1", "TF1+", "https://mediainfo.tf1.fr/mediainfocombo/L_TF1"
-            "?context=MYTF1&pver=5010000", _sees(r'"country":"(\w\w)"'), _FRANCE,
-            names_country=True),
+    Service(
+        "francetv",
+        "France.tv",
+        "https://geo-info.ftven.fr/ws/edgescape.json",
+        _sees(r'"country_code":"(\w\w)"'),
+        _FRANCE,
+        names_country=True,
+    ),
+    Service("molotov", "Molotov", "https://fapi.molotov.tv/v1/open-europe/is-france", _molotov, _FRANCE),
+    Service(
+        "tf1",
+        "TF1+",
+        "https://mediainfo.tf1.fr/mediainfocombo/L_TF1?context=MYTF1&pver=5010000",
+        _sees(r'"country":"(\w\w)"'),
+        _FRANCE,
+        names_country=True,
+    ),
     # Spain, Italy
-    Service("rtve", "RTVE Play", "https://api.rtve.es/api/videos/1688877.json",
-            _sees(r'"country":"(\w\w)"'), _in("ES"), names_country=True),
-    Service("rai", "RaiPlay", "https://mediapolis.rai.it/relinker/relinkerServlet.htm"
-            "?cont=2606803&output=64", _rai, _in("IT")),
+    Service(
+        "rtve",
+        "RTVE Play",
+        "https://api.rtve.es/api/videos/1688877.json",
+        _sees(r'"country":"(\w\w)"'),
+        _in("ES"),
+        names_country=True,
+    ),
+    Service(
+        "rai",
+        "RaiPlay",
+        "https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=2606803&output=64",
+        _rai,
+        _in("IT"),
+    ),
     # Elsewhere in Asia
-    Service("vieon", "VieON", "https://api.vieon.vn/backend/cm/v5/geo-check?platform=web",
-            _sees(r'"geo_country":"(\w\w)"', FULL), _VIETNAM, names_country=True),
-    Service("galaxy", "Galaxy Play", "https://api.glxplay.io/account/device/new",
-            # Inside Vietnam the incomplete question is merely not found.
-            lambda a: _choose(a.text, '"statusCode":404', "not available in your region"),
-            _VIETNAM),
-    Service("monomax", "Monomax", "https://www.monomax.me/",
-            _or_refuses(_sees(r'data-country-code="(\w\w)"')), _in("TH"), names_country=True,
-            enough=_contains(rb'data-country-code="\w\w"')),
-    Service("hami", "Hami Video",
-            "https://hamivideo.hinet.net/api/play.do?id=OTT_VOD_0000249064&freeProduct=1",
-            lambda a: _choose(a.text, "06001-107", "06001-106"), _TAIWAN),
-    Service("kktv", "KKTV", "https://api.kktv.me/v3/ipcheck",
-            lambda a: _choose(a.text, '"is_allowed":true', '"is_allowed":false'), _TAIWAN),
-    Service("viutv", "ViuTV", "https://api.viu.now.com/p8/3/getLiveURL",
-            lambda a: _choose(a.text, '"drmToken"', "GEO_CHECK_FAIL"), _in("HK"), headers=_JSON,
-            data=b'{"callerReferenceNo":"20210726112323","contentId":"099","contentType":"Channel",'
-                 b'"channelno":"099","mode":"prod","deviceId":"29b3cb117a635d5b56",'
-                 b'"deviceType":"ANDROID_WEB"}'),
-    Service("sonyliv", "SonyLIV", "https://apiv2.sonyliv.com/AGL/1.4/A/ENG/WEB/ALL/USER/ULD",
-            lambda a: (WRONG_COUNTRY, "") if "Geoblocked" in a.text
-            else _or_refuses(_sees(r'"country_code": ?"(\w\w)"'))(a), _INDIA, names_country=True),
-    Service("zee5", "ZEE5", "https://xtra.zee5.com/country", _sees(r'"country_code":"(\w\w)"'),
-            _INDIA, names_country=True),
+    Service(
+        "vieon",
+        "VieON",
+        "https://api.vieon.vn/backend/cm/v5/geo-check?platform=web",
+        _sees(r'"geo_country":"(\w\w)"', FULL),
+        _VIETNAM,
+        names_country=True,
+    ),
+    Service(
+        "galaxy",
+        "Galaxy Play",
+        "https://api.glxplay.io/account/device/new",
+        # Inside Vietnam the incomplete question is merely not found.
+        lambda a: _choose(a.text, '"statusCode":404', "not available in your region"),
+        _VIETNAM,
+    ),
+    Service(
+        "monomax",
+        "Monomax",
+        "https://www.monomax.me/",
+        _or_refuses(_sees(r'data-country-code="(\w\w)"')),
+        _in("TH"),
+        names_country=True,
+        enough=_contains(rb'data-country-code="\w\w"'),
+    ),
+    Service(
+        "hami",
+        "Hami Video",
+        "https://hamivideo.hinet.net/api/play.do?id=OTT_VOD_0000249064&freeProduct=1",
+        lambda a: _choose(a.text, "06001-107", "06001-106"),
+        _TAIWAN,
+    ),
+    Service(
+        "kktv",
+        "KKTV",
+        "https://api.kktv.me/v3/ipcheck",
+        lambda a: _choose(a.text, '"is_allowed":true', '"is_allowed":false'),
+        _TAIWAN,
+    ),
+    Service(
+        "viutv",
+        "ViuTV",
+        "https://api.viu.now.com/p8/3/getLiveURL",
+        lambda a: _choose(a.text, '"drmToken"', "GEO_CHECK_FAIL"),
+        _in("HK"),
+        headers=_JSON,
+        data=b'{"callerReferenceNo":"20210726112323","contentId":"099","contentType":"Channel",'
+        b'"channelno":"099","mode":"prod","deviceId":"29b3cb117a635d5b56",'
+        b'"deviceType":"ANDROID_WEB"}',
+    ),
+    Service(
+        "sonyliv",
+        "SonyLIV",
+        "https://apiv2.sonyliv.com/AGL/1.4/A/ENG/WEB/ALL/USER/ULD",
+        lambda a: (
+            (WRONG_COUNTRY, "")
+            if "Geoblocked" in a.text
+            else _or_refuses(_sees(r'"country_code": ?"(\w\w)"'))(a)
+        ),
+        _INDIA,
+        names_country=True,
+    ),
+    Service(
+        "zee5",
+        "ZEE5",
+        "https://xtra.zee5.com/country",
+        _sees(r'"country_code":"(\w\w)"'),
+        _INDIA,
+        names_country=True,
+    ),
     # Several countries
-    Service("arte", "ARTE", "https://api.arte.tv/api/player/v2/config/fr/LIVE", _arte,
-            _in("DE", "FR"), names_country=True),
-    Service("dazn", "DAZN", "https://www.dazn.com/", _dazn,
-            _in("JP", "US", "GB", "CA", "DE", "AT", "CH", "IT", "ES", "PT", "FR", "BE"),
-            enough=lambda body: len(body) > 4000),
-    Service("rakuten", "Rakuten TV", "https://gizmo.rakuten.tv/v3/me/start?device_identifier=web"
-            "&device_stream_audio_quality=2.0&device_stream_hdr_type=NONE"
-            "&device_stream_video_quality=FHD",
-            lambda a: _choose(a.text, "streaming_drm_types", "forbidden_market", "forbidden_vpn"),
-            _in("ES", "IT", "FR", "DE", "AT", "CH", "GB", "IE", "PT", "NL", "BE", "PL", "SE",
-                "DK", "NO", "FI"),
-            headers={**_JSON, "Origin": "https://www.rakuten.tv"}, data=json.dumps({
-                "device_identifier": "web", "device_metadata": {
-                    "app_version": "v5.5.22", "audio_quality": "2.0", "brand": "chrome",
-                    "firmware": "XX.XX.XX", "hdr": False, "model": "GENERIC", "os": "Windows 10",
-                    "sdk": "112.0.0", "serial_number": "not implemented", "trusted_uid": False,
-                    "uid": "00000000-0000-4000-8000-000000000000", "year": 1970}}).encode()),
-    Service("viu", "Viu", "https://www.viu.com/", _viu,
-            _in("HK", "TH", "SG", "MY", "ID", "PH"), names_country=True, enough=len),
+    Service(
+        "arte",
+        "ARTE",
+        "https://api.arte.tv/api/player/v2/config/fr/LIVE",
+        _arte,
+        _in("DE", "FR"),
+        names_country=True,
+    ),
+    Service(
+        "dazn",
+        "DAZN",
+        "https://www.dazn.com/",
+        _dazn,
+        _in("JP", "US", "GB", "CA", "DE", "AT", "CH", "IT", "ES", "PT", "FR", "BE"),
+        enough=lambda body: len(body) > 4000,
+    ),
+    Service(
+        "rakuten",
+        "Rakuten TV",
+        "https://gizmo.rakuten.tv/v3/me/start?device_identifier=web"
+        "&device_stream_audio_quality=2.0&device_stream_hdr_type=NONE"
+        "&device_stream_video_quality=FHD",
+        lambda a: _choose(a.text, "streaming_drm_types", "forbidden_market", "forbidden_vpn"),
+        _in("ES", "IT", "FR", "DE", "AT", "CH", "GB", "IE", "PT", "NL", "BE", "PL", "SE", "DK", "NO", "FI"),
+        headers={**_JSON, "Origin": "https://www.rakuten.tv"},
+        data=json.dumps(
+            {
+                "device_identifier": "web",
+                "device_metadata": {
+                    "app_version": "v5.5.22",
+                    "audio_quality": "2.0",
+                    "brand": "chrome",
+                    "firmware": "XX.XX.XX",
+                    "hdr": False,
+                    "model": "GENERIC",
+                    "os": "Windows 10",
+                    "sdk": "112.0.0",
+                    "serial_number": "not implemented",
+                    "trusted_uid": False,
+                    "uid": "00000000-0000-4000-8000-000000000000",
+                    "year": 1970,
+                },
+            }
+        ).encode(),
+    ),
+    Service(
+        "viu",
+        "Viu",
+        "https://www.viu.com/",
+        _viu,
+        _in("HK", "TH", "SG", "MY", "ID", "PH"),
+        names_country=True,
+        enough=len,
+    ),
 )
 ALL = {service.key: service for service in (*MAJOR, *LOCAL)}
 
 # Where to watch, for the buttons that open a service once connected.
 SITES = {
-    "netflix": "www.netflix.com", "disney": "www.disneyplus.com", "prime": "www.primevideo.com",
-    "abema": "abema.tv", "dmm": "tv.dmm.com/vod/", "fod": "fod.fujitv.co.jp",
-    "lemino": "lemino.docomo.ne.jp", "radiko": "radiko.jp", "telasa": "www.telasa.jp",
-    "unext": "video.unext.jp", "danime": "animestore.docomo.ne.jp/animestore/", "tver": "tver.jp",
-    "kbs": "onair.kbs.co.kr", "mbc": "onair.imbc.com", "sbs": "www.sbs.co.kr/live",
-    "tving": "www.tving.com", "watcha": "watcha.com", "amediateka": "www.amediateka.ru",
-    "onetv": "www.1tv.ru/live", "ivi": "www.ivi.ru", "wink": "wink.ru", "cw": "www.cwtv.com",
-    "fubo": "www.fubo.tv", "nbc": "www.nbc.com", "paramount": "www.paramountplus.com",
-    "peacock": "www.peacocktv.com", "pluto": "pluto.tv", "iplayer": "www.bbc.co.uk/iplayer",
-    "itvx": "www.itv.com", "cbc": "gem.cbc.ca", "icitele": "ici.radio-canada.ca/tele",
-    "nine": "www.9now.com.au", "ten": "10.com.au", "seven": "7plus.com.au",
-    "iview": "iview.abc.net.au", "sbsau": "www.sbs.com.au/ondemand", "skyde": "sport.sky.de",
-    "zdf": "www.zdf.de", "canal": "www.canalplus.com", "francetv": "www.france.tv",
-    "molotov": "www.molotov.tv", "tf1": "www.tf1.fr", "rtve": "www.rtve.es/play/",
-    "rai": "www.raiplay.it", "vieon": "vieon.vn", "galaxy": "galaxyplay.vn",
-    "monomax": "www.monomax.me", "hami": "hamivideo.hinet.net",
-    "kktv": "www.kktv.me", "viutv": "viu.tv", "sonyliv": "www.sonyliv.com",
-    "zee5": "www.zee5.com", "arte": "www.arte.tv", "dazn": "www.dazn.com",
-    "rakuten": "www.rakuten.tv", "viu": "www.viu.com",
+    "netflix": "www.netflix.com",
+    "disney": "www.disneyplus.com",
+    "prime": "www.primevideo.com",
+    "abema": "abema.tv",
+    "dmm": "tv.dmm.com/vod/",
+    "fod": "fod.fujitv.co.jp",
+    "lemino": "lemino.docomo.ne.jp",
+    "radiko": "radiko.jp",
+    "telasa": "www.telasa.jp",
+    "unext": "video.unext.jp",
+    "danime": "animestore.docomo.ne.jp/animestore/",
+    "tver": "tver.jp",
+    "kbs": "onair.kbs.co.kr",
+    "mbc": "onair.imbc.com",
+    "sbs": "www.sbs.co.kr/live",
+    "tving": "www.tving.com",
+    "watcha": "watcha.com",
+    "amediateka": "www.amediateka.ru",
+    "onetv": "www.1tv.ru/live",
+    "ivi": "www.ivi.ru",
+    "wink": "wink.ru",
+    "cw": "www.cwtv.com",
+    "fubo": "www.fubo.tv",
+    "nbc": "www.nbc.com",
+    "paramount": "www.paramountplus.com",
+    "peacock": "www.peacocktv.com",
+    "pluto": "pluto.tv",
+    "iplayer": "www.bbc.co.uk/iplayer",
+    "itvx": "www.itv.com",
+    "cbc": "gem.cbc.ca",
+    "icitele": "ici.radio-canada.ca/tele",
+    "nine": "www.9now.com.au",
+    "ten": "10.com.au",
+    "seven": "7plus.com.au",
+    "iview": "iview.abc.net.au",
+    "sbsau": "www.sbs.com.au/ondemand",
+    "skyde": "sport.sky.de",
+    "zdf": "www.zdf.de",
+    "canal": "www.canalplus.com",
+    "francetv": "www.france.tv",
+    "molotov": "www.molotov.tv",
+    "tf1": "www.tf1.fr",
+    "rtve": "www.rtve.es/play/",
+    "rai": "www.raiplay.it",
+    "vieon": "vieon.vn",
+    "galaxy": "galaxyplay.vn",
+    "monomax": "www.monomax.me",
+    "hami": "hamivideo.hinet.net",
+    "kktv": "www.kktv.me",
+    "viutv": "viu.tv",
+    "sonyliv": "www.sonyliv.com",
+    "zee5": "www.zee5.com",
+    "arte": "www.arte.tv",
+    "dazn": "www.dazn.com",
+    "rakuten": "www.rakuten.tv",
+    "viu": "www.viu.com",
 }
 
 
@@ -535,8 +871,12 @@ def offered_in(service: Service, country: str) -> bool:
 
 def shown(settings: Settings) -> list[Service]:
     """Services the user can tick on the main screen, and that have a column in the advanced view."""
-    return [s for s in ALL.values() if s.key not in settings.removed_services
-            if s in MAJOR or s.key in settings.extra_services]
+    return [
+        s
+        for s in ALL.values()
+        if s.key not in settings.removed_services
+        if s in MAJOR or s.key in settings.extra_services
+    ]
 
 
 def offer(settings: Settings, keys: Collection[str]) -> None:
@@ -593,7 +933,8 @@ async def ask_through(tunnel: Tunnel, service: Service) -> Found:
             connection = await tunnel.open(parts.hostname)
             try:
                 page = await connection.get(
-                    path, {**netflix.BROWSER, **service.headers}, service.enough, service.data)
+                    path, {**netflix.BROWSER, **service.headers}, service.enough, service.data
+                )
             finally:
                 connection.close()
         except TunnelError:
@@ -613,8 +954,13 @@ def ask(service: Service) -> Found:
         # First as in ask_through. Where a page sends us often says enough, and what comes
         # after it, such as the site's login, may not answer us at all.
         try:
-            page = web.get(service.url, {**netflix.BROWSER, **service.headers},
-                           enough=service.enough, data=service.data, follow=follow)
+            page = web.get(
+                service.url,
+                {**netflix.BROWSER, **service.headers},
+                enough=service.enough,
+                data=service.data,
+                follow=follow,
+            )
         except web.WebError:
             break
         found = service.read(Answer(page.status, page.url if follow else page.sent_to, page.body))

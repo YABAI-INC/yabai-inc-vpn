@@ -17,9 +17,12 @@ def bundle(program):
     """What the Tor Project's archive looks like, and some files that must be left out."""
     made = io.BytesIO()
     with tarfile.open(fileobj=made, mode="w:gz") as archive:
-        for name, data in (*((name, program) for name in tor._FILES if "tor/" in name),
-                           ("data/geoip", b"# x\n16,31,DE\n32,40,??\n"),
-                           ("data/geoip6", b""), ("../evil.exe", b"evil")):
+        for name, data in (
+            *((name, program) for name in tor._FILES if "tor/" in name),
+            ("data/geoip", b"# x\n16,31,DE\n32,40,??\n"),
+            ("data/geoip6", b""),
+            ("../evil.exe", b"evil"),
+        ):
             item = tarfile.TarInfo(name)
             item.size = len(data)
             archive.addfile(item, io.BytesIO(data))
@@ -36,8 +39,7 @@ def test_only_the_expected_tor_is_run(tmp_path, monkeypatch):
     monkeypatch.setattr(tor, "PROGRAM_SHA256", hashlib.sha256(b"the program").hexdigest())
     program = tor.install(tmp_path / "tor")
     assert program.read_bytes() == b"the program"
-    assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == [
-        *sorted(tor._FILES.values())]
+    assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == [*sorted(tor._FILES.values())]
     tor.install(tmp_path / "tor")
     assert len(asked) == 2  # Not downloaded again ...
     program.write_bytes(b"changed")
@@ -47,8 +49,10 @@ def test_only_the_expected_tor_is_run(tmp_path, monkeypatch):
 def test_country_of_an_address(tmp_path):
     table = tmp_path / "geoip"
     table.write_text("# comment\n16,31,DE\n32,40,??\n50,60,FR\n")
-    found = [tor.country_of(a, table) for a in (
-        "0.0.0.1", "0.0.0.16", "0.0.0.31", "0.0.0.35", "0.0.0.45", "0.0.0.60", "0.0.0.61", "::1")]
+    found = [
+        tor.country_of(a, table)
+        for a in ("0.0.0.1", "0.0.0.16", "0.0.0.31", "0.0.0.35", "0.0.0.45", "0.0.0.60", "0.0.0.61", "::1")
+    ]
     assert found == ["", "DE", "DE", "", "", "FR", "", ""]
 
 
@@ -63,6 +67,7 @@ def test_the_browser_is_given_no_way_around_tor(tmp_path):
 
 def test_a_proxy_that_says_no(tmp_path):
     with socket.create_server(("127.0.0.1", 0)) as listener:
+
         def serve():
             connection, _ = listener.accept()
             with connection:
@@ -101,9 +106,12 @@ class FakeTor:
         self.ended.set()
 
 
-LINES = [b"[notice] Opened Socks listener connection (ready) on 127.0.0.1:4321\r\n",
-         b"[notice] Opened Control listener connection (ready) on 127.0.0.1:4322\r\n",
-         b"[notice] Bootstrapped 50% (loading): x\r\n", b"[notice] Bootstrapped 100% (done): Done\r\n"]
+LINES = [
+    b"[notice] Opened Socks listener connection (ready) on 127.0.0.1:4321\r\n",
+    b"[notice] Opened Control listener connection (ready) on 127.0.0.1:4322\r\n",
+    b"[notice] Bootstrapped 50% (loading): x\r\n",
+    b"[notice] Bootstrapped 100% (done): Done\r\n",
+]
 
 
 NS = """r a x y 2026-12-22 01:00:00 0.0.0.20 9001 0
@@ -161,11 +169,14 @@ def until(condition):
 def test_window_opens_only_when_tor_works(run, tmp_path):
     opened, fake, states = run()
     until(lambda: states[-1][0] == engine.CONNECTED)
-    assert states == [(engine.CONNECTING, ""), (engine.CONNECTING, "50"),
-                      (engine.CONNECTING, "100"), (engine.CONNECTED, "0.0.0.20 DE")]
+    assert states == [
+        (engine.CONNECTING, ""),
+        (engine.CONNECTING, "50"),
+        (engine.CONNECTING, "100"),
+        (engine.CONNECTED, "0.0.0.20 DE"),
+    ]
     assert "ExitNodes" not in (tmp_path / "torrc").read_text()  # Only once it runs.
-    assert FakeControl.asked == ["GETINFO ns/all", "SETCONF ExitNodes={de} StrictNodes=1",
-                                 "SIGNAL NEWNYM"]
+    assert FakeControl.asked == ["GETINFO ns/all", "SETCONF ExitNodes={de} StrictNodes=1", "SIGNAL NEWNYM"]
     assert "--proxy-server=socks5://127.0.0.1:4321" in fake.commands[1]
     opened.stop()
     until(lambda: states[-1][0] == engine.DISCONNECTED)
@@ -223,8 +234,13 @@ def test_a_country_without_exits_is_said_at_once(run):
 def test_exits_and_their_countries(tmp_path):
     assert tor.exits(NS) == ["0.0.0.20", "0.0.0.33"]  # Not a bad exit, nor a guard.
     (tmp_path / "geoip").write_text("# x\n16,31,DE\n32,40,??\n50,60,JP\n")
-    assert tor.countries_of(["0.0.0.20", "0.0.0.33", "0.0.0.55", "0.0.0.99", "x"],
-                            tmp_path / "geoip") == ["DE", "", "JP", "", ""]
+    assert tor.countries_of(["0.0.0.20", "0.0.0.33", "0.0.0.55", "0.0.0.99", "x"], tmp_path / "geoip") == [
+        "DE",
+        "",
+        "JP",
+        "",
+        "",
+    ]
 
 
 def test_the_control_connection(tmp_path):
@@ -234,8 +250,11 @@ def test_the_control_connection(tmp_path):
         def serve():
             connection, _ = listener.accept()
             with connection, connection.makefile("rb") as lines:
-                for answer in (b"250 OK\r\n", b"250+ns/all=\r\nr a\r\ns Exit\r\n.\r\n250 OK\r\n",
-                               b"552 Unrecognized option\r\n"):
+                for answer in (
+                    b"250 OK\r\n",
+                    b"250+ns/all=\r\nr a\r\ns Exit\r\n.\r\n250 OK\r\n",
+                    b"552 Unrecognized option\r\n",
+                ):
                     heard.append(lines.readline().strip())
                     connection.sendall(answer)
 

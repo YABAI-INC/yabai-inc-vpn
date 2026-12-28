@@ -5,6 +5,7 @@
 It uses the app's own helper, but no window. For about a minute it changes how this whole
 computer reaches the internet, and puts everything back at the end.
 """
+
 import socket
 import subprocess
 import sys
@@ -33,8 +34,7 @@ def check(what: str, good: bool, more: object = "") -> None:
 
 def curl(*words: str) -> str:
     """Asked of another program, because that is what has to go through the VPN."""
-    return subprocess.run(["curl", "-s", "-m", "8", *words], capture_output=True,
-                          text=True).stdout.strip()
+    return subprocess.run(["curl", "-s", "-m", "8", *words], capture_output=True, text=True).stdout.strip()
 
 
 def seen() -> str:
@@ -78,7 +78,8 @@ try:
         names = unix.run("scutil", "--dns").stdout
     else:
         names = Path("/etc/resolv.conf").read_text() + (
-            unix.run("resolvectl", "dns").stdout if unix.find("resolvectl") else "")
+            unix.run("resolvectl", "dns").stdout if unix.find("resolvectl") else ""
+        )
     check("names are looked up inside", "8.8.8.8" in names, "" if "8.8.8.8" in names else names[:600])
     check("IPv6 has no way out", not curl("-6", "https://api6.ipify.org"))
     tasks.block([s.config.host for s in listed[:12]], tunnel)  # Any of them may take over.
@@ -86,8 +87,10 @@ try:
     check("nothing gets around the VPN", not killswitch.leaks(ours))
     subprocess.run(["pkill", "-9", "-f", "openvpn.*--config stdin"])
     time.sleep(2)
-    check("after a drop everything is blocked",
-          seen() == "none" and not curl(*inside_only) and not killswitch.leaks(ours))
+    check(
+        "after a drop everything is blocked",
+        seen() == "none" and not curl(*inside_only) and not killswitch.leaks(ours),
+    )
     server, tunnel = connect(good + listed[:12])
     tasks.block([server], tunnel)
     check("it connects again while blocked", seen() == "vpn")

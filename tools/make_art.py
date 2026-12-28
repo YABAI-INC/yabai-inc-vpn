@@ -8,6 +8,7 @@ The icon is assets/face.png with a sign for a connection in its corner. The map 
 Natural Earth (naturalearthdata.com), which is in the public domain. So are the flags, which are
 flagcdn.com/w80.zip.
 """
+
 import json
 import struct
 import sys
@@ -19,8 +20,16 @@ from PyQt6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath,
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "immersionvpn" / "assets"
 YELLOW, BLACK = QColor("#fff000"), QColor("#0a0700")
-WAVES = ("..#######..", ".#.......#.", "#..#####..#", "..#.....#..", "....###....", "...#...#...",
-         ".....#.....", ".....#.....")
+WAVES = (
+    "..#######..",
+    ".#.......#.",
+    "#..#####..#",
+    "..#.....#..",
+    "....###....",
+    "...#...#...",
+    ".....#.....",
+    ".....#.....",
+)
 ACROSS, DOWN = 144, 72  # Cells of the map: 2.5 degrees each.
 
 
@@ -66,8 +75,9 @@ def flags(folder: str) -> None:
     painter = QPainter(sheet)
     painter.setPen(QColor(0, 0, 0, 60))  # White flags need an edge.
     for number, path in enumerate(found):
-        art = QImage(str(path)).scaled(72, high, Qt.AspectRatioMode.KeepAspectRatio,
-                                       Qt.TransformationMode.SmoothTransformation)
+        art = QImage(str(path)).scaled(
+            72, high, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+        )
         x = number % across * wide + (72 - art.width()) // 2
         y = number // across * high + (high - art.height()) // 2
         painter.drawImage(x, y, art)
@@ -101,21 +111,32 @@ def world(land: str, countries: str) -> None:
         for polygon in [shape["coordinates"]] if shape["type"] == "Polygon" else shape["coordinates"]:
             path = QPainterPath()
             for ring in polygon:
-                path.addPolygon(QPolygonF([QPointF((x + 180) / 360 * ACROSS * 8, (90 - y) / 180 * DOWN * 8)
-                                           for x, y in ring]))
+                path.addPolygon(
+                    QPolygonF(
+                        [QPointF((x + 180) / 360 * ACROSS * 8, (90 - y) / 180 * DOWN * 8) for x, y in ring]
+                    )
+                )
             painter.drawPath(path)
     painter.end()
-    rows = ["".join("#" if sum(QColor(picture.pixel(x * 8 + i, y * 8 + j)).red() for i in range(8)
-                               for j in range(8)) > 255 * 28 else "." for x in range(ACROSS))
-            for y in range(DOWN)]
+    rows = [
+        "".join(
+            "#"
+            if sum(QColor(picture.pixel(x * 8 + i, y * 8 + j)).red() for i in range(8) for j in range(8))
+            > 255 * 28
+            else "."
+            for x in range(ACROSS)
+        )
+        for y in range(DOWN)
+    ]
     places = {}
     for feature in json.loads(Path(countries).read_text("utf-8"))["features"]:
         about = feature["properties"]
         code = about["ISO_A2_EH"] if len(about["ISO_A2_EH"]) == 2 else about["ISO_A2"]
         if len(code) == 2 and code.isalpha():
             places.setdefault(code, [round(about["LABEL_X"], 1), round(about["LABEL_Y"], 1)])
-    (ASSETS / "world.json").write_text(json.dumps(
-        {"land": rows, "places": dict(sorted(places.items()))}, separators=(",", ":")), "utf-8")
+    (ASSETS / "world.json").write_text(
+        json.dumps({"land": rows, "places": dict(sorted(places.items()))}, separators=(",", ":")), "utf-8"
+    )
     print(*rows[::2], len(places), "places", sep="\n")
 
 

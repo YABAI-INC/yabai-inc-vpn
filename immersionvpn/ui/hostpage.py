@@ -1,9 +1,17 @@
 """The host view: what sharing the own internet connection means, and the switch for it."""
+
 from __future__ import annotations
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QCheckBox, QFrame, QGridLayout, QHBoxLayout, QPushButton, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..core.i18n import N_, tr
@@ -14,17 +22,31 @@ from .widgets import color, label, rename
 
 # Also what the terminal says before hosting starts.
 WARNINGS = (
-    (N_("Guests' activity appears to come from you"), N_(
-        "Websites, your internet provider and the police see your address, not theirs. If a guest "
-        "breaks the law, you may be the one who has to explain it.")),
-    (N_("Strangers use your internet connection"), N_(
-        "It can become slower, and the data guests use counts as yours. Do not host if your data "
-        "is limited.")),
-    (N_("Your address becomes public"), N_(
-        "While you host, anyone can see your address and country in the public list.")),
-    (N_("It may not be allowed"), N_(
-        "Many internet providers, workplaces and schools forbid it, and so do some countries. "
-        "Check first, and share only your own connection.")),
+    (
+        N_("Guests' activity appears to come from you"),
+        N_(
+            "Websites, your internet provider and the police see your address, not theirs. If a guest "
+            "breaks the law, you may be the one who has to explain it."
+        ),
+    ),
+    (
+        N_("Strangers use your internet connection"),
+        N_(
+            "It can become slower, and the data guests use counts as yours. Do not host if your data "
+            "is limited."
+        ),
+    ),
+    (
+        N_("Your address becomes public"),
+        N_("While you host, anyone can see your address and country in the public list."),
+    ),
+    (
+        N_("It may not be allowed"),
+        N_(
+            "Many internet providers, workplaces and schools forbid it, and so do some countries. "
+            "Check first, and share only your own connection."
+        ),
+    ),
 )
 
 
@@ -49,16 +71,30 @@ class HostPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
         layout.addWidget(label(tr("Host a server"), "title"))
-        layout.addWidget(label(tr(
-            "Let other users of this app see the internet from your country, through your internet "
-            "connection."), "muted", wrap=True))
+        layout.addWidget(
+            label(
+                tr(
+                    "Let other users of this app see the internet from your country, through your internet "
+                    "connection."
+                ),
+                "muted",
+                wrap=True,
+            )
+        )
         layout.addWidget(self._build_warnings())
         layout.addWidget(self._build_controls(settings))
-        layout.addWidget(label(tr(
-            "Guests cannot reach your home network, and the port used for sending spam is "
-            "blocked. This app records on this computer which addresses connected and when, for "
-            "{days} days, but not what guests visit.",
-            days=KEPT_DAYS), "muted", wrap=True))
+        layout.addWidget(
+            label(
+                tr(
+                    "Guests cannot reach your home network, and the port used for sending spam is "
+                    "blocked. This app records on this computer which addresses connected and when, for "
+                    "{days} days, but not what guests visit.",
+                    days=KEPT_DAYS,
+                ),
+                "muted",
+                wrap=True,
+            )
+        )
         layout.addStretch(1)
         row = QHBoxLayout(self)
         row.setContentsMargins(28, 20, 28, 20)
@@ -96,17 +132,24 @@ class HostPage(QWidget):
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(8)
         self.boxes: dict[str, QSpinBox] = {}
-        for line, (name, text, suffix) in enumerate((
+        for line, (name, text, suffix) in enumerate(
+            (
                 ("host_guests", tr("Maximum guests at once"), ""),
                 ("host_speed", tr("Total speed for all guests"), " Mbps"),
-                ("host_port", tr("Port"), ""))):
+                ("host_port", tr("Port"), ""),
+            )
+        ):
             box = self.boxes[name] = QSpinBox()
             box.setRange(*Settings.RANGES[name])
             if name == "host_port":
                 box.setSpecialValueText(tr("Automatic"))
                 box.setKeyboardTracking(False)  # Only the finished number is of interest.
-                box.setToolTip(tr("The port that guests connect to. Set it yourself if you "
-                                  "configure your router manually. 0 picks a free port."))
+                box.setToolTip(
+                    tr(
+                        "The port that guests connect to. Set it yourself if you "
+                        "configure your router manually. 0 picks a free port."
+                    )
+                )
             box.setValue(getattr(settings, name))
             box.setSuffix(suffix)
             box.setAccessibleName(text)
@@ -146,9 +189,15 @@ class HostPage(QWidget):
     def show_status(self, status: Status, step: str, reason: str) -> None:
         """``step`` is what starting waits for, ``reason`` why hosting is not possible now."""
         self._off = off = status.state == OFF
-        self.state.setText({
-            OFF: tr("Not hosting"), STARTING: tr("Starting…"), LISTED: tr("You are hosting a server"),
-            HIDDEN: tr("Your server is not listed yet"), STOPPING: tr("Stopping…")}[status.state])
+        self.state.setText(
+            {
+                OFF: tr("Not hosting"),
+                STARTING: tr("Starting…"),
+                LISTED: tr("You are hosting a server"),
+                HIDDEN: tr("Your server is not listed yet"),
+                STOPPING: tr("Stopping…"),
+            }[status.state]
+        )
         c = theme.current
         color(self.state, {LISTED: c.good, HIDDEN: c.warn}.get(status.state, c.text))
         problem = reason or status.problem if off else status.problem
@@ -156,9 +205,12 @@ class HostPage(QWidget):
         if status.state in (LISTED, HIDDEN):
             numbers = [tr("Port {port}", port=status.port)]
             if status.state == LISTED:
-                numbers = [tr("Guests: {n}", n=status.guests),
-                           tr("Data used: {amount}", amount=_bytes(status.down + status.up)),
-                           tr("Address {address}", address=status.address), *numbers]
+                numbers = [
+                    tr("Guests: {n}", n=status.guests),
+                    tr("Data used: {amount}", amount=_bytes(status.down + status.up)),
+                    tr("Address {address}", address=status.address),
+                    *numbers,
+                ]
             lines.append("  ·  ".join(numbers))
             if status.state == LISTED:
                 lines.append(tr("Keep this computer on. Connecting to a VPN ends hosting."))
@@ -170,5 +222,6 @@ class HostPage(QWidget):
         self.retry.setVisible(status.state == HIDDEN)
         self.button.setText(tr("Start hosting") if off else tr("Stop hosting"))
         rename(self.button, "primary" if off else "danger")
-        self.button.setEnabled(status.state != STOPPING and (
-            not off or not reason and self.agree.isChecked()))
+        self.button.setEnabled(
+            status.state != STOPPING and (not off or not reason and self.agree.isChecked())
+        )

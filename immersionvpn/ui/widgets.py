@@ -1,4 +1,5 @@
 """Small pieces that both screens use."""
+
 from __future__ import annotations
 
 import html
@@ -7,12 +8,32 @@ from functools import lru_cache
 from pathlib import Path
 
 from PyQt6.QtCore import (
-    QEasingCurve, QPoint, QRect, QPointF, QRectF, QSize, QTimer, QVariantAnimation, Qt, pyqtSignal,
+    QEasingCurve,
+    QPoint,
+    QRect,
+    QPointF,
+    QRectF,
+    QSize,
+    QTimer,
+    QVariantAnimation,
+    Qt,
+    pyqtSignal,
 )
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QLayoutItem, QMenu, QPushButton, QSizePolicy,
-    QSpinBox, QToolTip, QVBoxLayout, QWidget,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
+    QLayoutItem,
+    QMenu,
+    QPushButton,
+    QSizePolicy,
+    QSpinBox,
+    QToolTip,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..core import countries, system
@@ -22,23 +43,28 @@ from ..vpn import engine
 from . import theme
 
 VERDICT_NAMES = {
-    netflix.FULL: N_("Likely works"), services.COUNTRY: N_("Right country"),
-    netflix.ORIGINALS: N_("Originals only"), services.WRONG_COUNTRY: N_("Wrong country"),
-    services.UNCONFIRMED: N_("Country unknown"), netflix.BLOCKED: N_("Blocked"),
-    netflix.ERROR: N_("Test failed"), netflix.CONFIRMED: N_("Works"),
+    netflix.FULL: N_("Likely works"),
+    services.COUNTRY: N_("Right country"),
+    netflix.ORIGINALS: N_("Originals only"),
+    services.WRONG_COUNTRY: N_("Wrong country"),
+    services.UNCONFIRMED: N_("Country unknown"),
+    netflix.BLOCKED: N_("Blocked"),
+    netflix.ERROR: N_("Test failed"),
+    netflix.CONFIRMED: N_("Works"),
     services.UNSURE: N_("May work"),
 }
 _TIPS = {
     netflix.FULL: N_("The service accepts this server, but videos may still not play."),
-    services.COUNTRY: N_("The service sees the right country. It checks for VPNs only when a "
-                         "video starts."),
+    services.COUNTRY: N_("The service sees the right country. It checks for VPNs only when a video starts."),
     netflix.ORIGINALS: N_("The service has recognised the VPN and offers only its own titles."),
     services.WRONG_COUNTRY: N_("The service sees another country."),
     netflix.BLOCKED: N_("The service has recognised the VPN and refuses it."),
     netflix.ERROR: N_("The service gave no clear answer."),
     netflix.CONFIRMED: N_("Checked with a signed-in account: everything is available."),
-    services.UNSURE: N_("Accepted without signing in, but Netflix refuses many such servers once "
-                        "you are signed in. Use “Increase test accuracy” to check."),
+    services.UNSURE: N_(
+        "Accepted without signing in, but Netflix refuses many such servers once "
+        "you are signed in. Use “Increase test accuracy” to check."
+    ),
 }
 
 
@@ -118,14 +144,22 @@ class Flow(QLayout):
             tall = max(size.height() for _, size in line)
             if move:
                 left = rect.width() + gap - sum(size.width() + gap for _, size in line)
-                growing = [item for item, _ in line if not self._columns and item.widget()
-                           and item.widget().sizePolicy().horizontalPolicy()
-                           == QSizePolicy.Policy.Expanding]
+                growing = [
+                    item
+                    for item, _ in line
+                    if not self._columns
+                    and item.widget()
+                    and item.widget().sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Expanding
+                ]
                 x = rect.x() + (max(0, left) // 2 if self.center else 0)
                 for item, size in line:
                     width = size.width() + (max(0, left) // len(growing) if item in growing else 0)
-                    item.setGeometry(QRect(QPoint(x, y + (tall - size.height()) // 2),
-                                           QSize(min(width, rect.width()), size.height())))
+                    item.setGeometry(
+                        QRect(
+                            QPoint(x, y + (tall - size.height()) // 2),
+                            QSize(min(width, rect.width()), size.height()),
+                        )
+                    )
                     x += width + gap
             y += tall + self._BETWEEN
         return y - self._BETWEEN - rect.y()
@@ -159,8 +193,7 @@ def flag(code: str) -> QIcon:
 
 @lru_cache(maxsize=1)
 def _flags() -> tuple[QPixmap, list[str]]:
-    return (QPixmap(system.asset("flags.png")),
-            Path(system.asset("flags.txt")).read_text("ascii").split())
+    return (QPixmap(system.asset("flags.png")), Path(system.asset("flags.txt")).read_text("ascii").split())
 
 
 def color(widget: QWidget, value: str) -> None:
@@ -176,14 +209,26 @@ def rename(widget: QWidget, name: str) -> None:
 
 
 def mark(verdict: str) -> str:
-    return ("✓" if verdict in (netflix.FULL, services.COUNTRY, netflix.CONFIRMED) else
-            "?" if verdict in (netflix.ERROR, services.UNCONFIRMED, services.UNSURE) else "✕")
+    return (
+        "✓"
+        if verdict in (netflix.FULL, services.COUNTRY, netflix.CONFIRMED)
+        else "?"
+        if verdict in (netflix.ERROR, services.UNCONFIRMED, services.UNSURE)
+        else "✕"
+    )
 
 
 def shade(verdict: str) -> str:
     c = theme.current
-    return {"": "", netflix.FULL: c.good, services.COUNTRY: c.good, netflix.BLOCKED: c.bad,
-            netflix.CONFIRMED: c.good, netflix.ERROR: c.muted, services.UNSURE: c.muted}.get(verdict, c.warn)
+    return {
+        "": "",
+        netflix.FULL: c.good,
+        services.COUNTRY: c.good,
+        netflix.BLOCKED: c.bad,
+        netflix.CONFIRMED: c.good,
+        netflix.ERROR: c.muted,
+        services.UNSURE: c.muted,
+    }.get(verdict, c.warn)
 
 
 def status_text(verdict: str, region: str = "") -> str:
@@ -209,8 +254,7 @@ def profiles_tip(text: str, seen: list[tuple[str, bool | None]]) -> str:
         more = f" ({tr('not checked')})" if works is None else ""
         lines.append(f'<span style="color: {value}">{sign}</span>&nbsp; {html.escape(name + more)}')
     # Otherwise a tip has the colour of what it belongs to.
-    return (f'<div style="color: {c.text}"><p>{html.escape(text)}</p>'
-            f"<p>{'<br>'.join(lines)}</p></div>")
+    return f'<div style="color: {c.text}"><p>{html.escape(text)}</p><p>{"<br>".join(lines)}</p></div>'
 
 
 class Verdicts(QWidget):
@@ -228,8 +272,9 @@ class Verdicts(QWidget):
             self._layout.setColumnStretch(self._across, 1)
         self._layout.setContentsMargins(0, 0, 0, 0)
 
-    def show_results(self, found: dict[str, list[str]], country: str,
-                     seen: list[tuple[str, bool | None]] = ()) -> None:
+    def show_results(
+        self, found: dict[str, list[str]], country: str, seen: list[tuple[str, bool | None]] = ()
+    ) -> None:
         """``seen`` is what each Netflix profile saw, if there are several."""
         items = []
         working = ", ".join(name for name, works in seen if works)
@@ -244,15 +289,17 @@ class Verdicts(QWidget):
                 text = status_text(verdict, answer[1])
                 if working and verdict == netflix.CONFIRMED:
                     text += f" ({working})"  # The profile to watch with.
-                items += [(service.name, theme.current.muted, about, more),
-                          (f"{mark(verdict)}  {text}", shade(verdict), about, more)]
+                items += [
+                    (service.name, theme.current.muted, about, more),
+                    (f"{mark(verdict)}  {text}", shade(verdict), about, more),
+                ]
             else:
                 items.append((f"{mark(verdict)} {service.name}", shade(verdict), about, more))
         while len(self.labels) < len(items):
             widget, number = label(), len(self.labels)
             self._layout.addWidget(widget, number // self._across, number % self._across)
             self.labels.append(widget)
-        for widget in self.labels[len(items):]:
+        for widget in self.labels[len(items) :]:
             widget.hide()
         for widget, (text, value, about, more) in zip(self.labels, items):
             widget.setText(text)
@@ -278,13 +325,18 @@ class Waiting(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(theme.current.raised))
-        for x, y, wide, high in ((17, 17, 130, 12), (17, 38, 230, 9), (17, 56, 150, 9),
-                                 (self.width() - 127, 25, 110, 32)):
+        for x, y, wide, high in (
+            (17, 17, 130, 12),
+            (17, 38, 230, 9),
+            (17, 56, 150, 9),
+            (self.width() - 127, 25, 110, 32),
+        ):
             painter.drawRoundedRect(QRectF(x, y, wide, high), 3, 3)
 
 
 class ViewSwitch(QWidget):
     """Names beside each other, with a line that slides below the chosen one."""
+
     chosen = pyqtSignal(int)
 
     def __init__(self, names: tuple[str, ...]):
@@ -336,7 +388,7 @@ class ViewSwitch(QWidget):
     def paintEvent(self, event) -> None:
         before = min(int(self._at), len(self.buttons) - 2)
         part = self._at - before
-        first, second = (button.geometry() for button in self.buttons[before:before + 2])
+        first, second = (button.geometry() for button in self.buttons[before : before + 2])
         left = first.left() + (second.left() - first.left()) * part
         wide = first.width() + (second.width() - first.width()) * part
         painter = QPainter(self)
@@ -357,8 +409,9 @@ class InfoButton(QPushButton):
         self.setFixedSize(20, 20)
         self.setToolTip(text)
         self.setAccessibleName(text)
-        self.clicked.connect(lambda: QToolTip.showText(
-            self.mapToGlobal(QPoint(0, self.height())), text, self))
+        self.clicked.connect(
+            lambda: QToolTip.showText(self.mapToGlobal(QPoint(0, self.height())), text, self)
+        )
 
 
 class StepBox(QSpinBox):
@@ -397,8 +450,7 @@ class StepBox(QSpinBox):
         values = self._values()
 
         def passing(limit: int) -> int:
-            return sum(not limit or (value <= limit if self._highest else value >= limit)
-                       for value in values)
+            return sum(not limit or (value <= limit if self._highest else value >= limit) for value in values)
 
         before, least = passing(now), max(1, round(len(values) * self.SHARE))
         looser = up == self._highest
@@ -433,6 +485,7 @@ class StayingMenu(QMenu):
 
 class CheckMenu(QPushButton):
     """A button that opens a list in which any number of items can be ticked."""
+
     changed = pyqtSignal()
     all_ticked = pyqtSignal()  # With "Select all". Comes before ``changed``.
 
@@ -508,21 +561,25 @@ class CheckMenu(QPushButton):
         for key, action in self.actions_by_key.items():
             action.setChecked(key in self._ticked)
         for action, keys in self._alls:
-            action.setText(tr("Deselect all") if keys and set(keys) <= set(self._ticked)
-                           else tr("Select all"))
+            action.setText(
+                tr("Deselect all") if keys and set(keys) <= set(self._ticked) else tr("Select all")
+            )
             action.setEnabled(bool(keys))
         names = [self._names.get(key, key) for key in self._ticked]
-        text = (tr("{title}: any", title=self.title) if not names else
-                tr("{title}: all", title=self.title)
-                if len(names) > 1 and set(self._names) <= set(self._ticked) else
-                tr("{title}: {value}", title=self.title,
-                   value=names[0] if len(names) == 1 else len(names)))
+        text = (
+            tr("{title}: any", title=self.title)
+            if not names
+            else tr("{title}: all", title=self.title)
+            if len(names) > 1 and set(self._names) <= set(self._ticked)
+            else tr("{title}: {value}", title=self.title, value=names[0] if len(names) == 1 else len(names))
+        )
         self.setText(text.replace("&", "&&") + " ▾")
         self.setToolTip(", ".join(names))
 
 
 class TorPanel(QFrame):
     """Opens a browser window that goes through Tor, and says what it is not."""
+
     asked = pyqtSignal()
 
     def __init__(self):
@@ -545,14 +602,19 @@ class TorPanel(QFrame):
     def show_state(self, state: str, message: str) -> None:
         color(self.warning, theme.current.bad)
         self.spinner.setVisible(state == engine.CONNECTING)
-        self.button.setText(tr("Open a Tor window") if state in (
-            engine.DISCONNECTED, engine.FAILED) else tr("Stop Tor"))
+        self.button.setText(
+            tr("Open a Tor window") if state in (engine.DISCONNECTED, engine.FAILED) else tr("Stop Tor")
+        )
         if state == engine.CONNECTING:
             text = tr("Starting Tor…") + (f" {message} %" if message else "")
         elif state == engine.CONNECTED:
             address, _, code = message.partition(" ")
-            text = tr("Websites in the Tor window see {address} ({country}). Everything else "
-                      "uses your normal address.", address=address, country=countries.name(code, "?"))
+            text = tr(
+                "Websites in the Tor window see {address} ({country}). Everything else "
+                "uses your normal address.",
+                address=address,
+                country=countries.name(code, "?"),
+            )
         elif state == engine.FAILED:
             text = tr(message)
         else:

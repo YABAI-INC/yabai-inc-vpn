@@ -1,5 +1,6 @@
 """Signing in to a streaming service, so that the best servers can be checked with the account,
 and choosing with which of its profiles."""
+
 from __future__ import annotations
 
 import logging
@@ -7,7 +8,14 @@ import threading
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QHBoxLayout, QMessageBox, QPushButton, QSpinBox, QVBoxLayout,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QHBoxLayout,
+    QMessageBox,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -24,8 +32,9 @@ from .widgets import Spinner, StayingMenu, color, label
 log = logging.getLogger(__name__)
 
 _NO_PROFILES = N_("Netflix did not show your profiles. Try again in a moment.")
-_NOT_ENTERED = N_("Netflix did not open this profile. If it is locked with a PIN, choose another "
-                  "one, or remove the lock.")
+_NOT_ENTERED = N_(
+    "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock."
+)
 
 
 class AccuracyDialog(QDialog):
@@ -86,18 +95,42 @@ class AccuracyDialog(QDialog):
         self.share = QCheckBox(tr("Share the results with other users"))
         self.share.setChecked(settings.share_checks)
         return self._page(
-            label(tr("Netflix refuses many VPN servers only once you are signed in. The usual "
-                     "tests run without an account, so they cannot detect this. If you sign in, "
-                     "the app also checks the best servers with your account."), wrap=True),
-            label(tr("You sign in on Netflix's own page, in a separate browser window. The app "
-                     "does not read your password. It stores the session on this computer, where "
-                     "only you can read it. You can sign out in the settings."), "muted", wrap=True),
-            label(tr("Use at your own risk: Netflix's terms do not allow automated access, and "
-                     "Netflix may suspend your account. It does not say how many checks are too "
-                     "many, so a low number is safer."), wrap=True),
-            number, self.share,
-            label(tr("Only the servers' addresses and whether they work are shared, nothing "
-                     "about you or your account."), "muted", wrap=True))
+            label(
+                tr(
+                    "Netflix refuses many VPN servers only once you are signed in. The usual "
+                    "tests run without an account, so they cannot detect this. If you sign in, "
+                    "the app also checks the best servers with your account."
+                ),
+                wrap=True,
+            ),
+            label(
+                tr(
+                    "You sign in on Netflix's own page, in a separate browser window. The app "
+                    "does not read your password. It stores the session on this computer, where "
+                    "only you can read it. You can sign out in the settings."
+                ),
+                "muted",
+                wrap=True,
+            ),
+            label(
+                tr(
+                    "Use at your own risk: Netflix's terms do not allow automated access, and "
+                    "Netflix may suspend your account. It does not say how many checks are too "
+                    "many, so a low number is safer."
+                ),
+                wrap=True,
+            ),
+            number,
+            self.share,
+            label(
+                tr(
+                    "Only the servers' addresses and whether they work are shared, nothing "
+                    "about you or your account."
+                ),
+                "muted",
+                wrap=True,
+            ),
+        )
 
     def _wait(self) -> QWidget:
         self.waiting = label(wrap=True)
@@ -114,9 +147,13 @@ class AccuracyDialog(QDialog):
         self.profile.setAccessibleName(tr("Profile"))
         return self._page(
             label(tr("Which profile do you watch with?"), "cardTitle", wrap=True),
-            label(tr("Netflix refuses more servers to some profiles than to others, even within one "
-                     "account."), "muted", wrap=True),
-            self.profile)
+            label(
+                tr("Netflix refuses more servers to some profiles than to others, even within one account."),
+                "muted",
+                wrap=True,
+            ),
+            self.profile,
+        )
 
     def _show(self, page: int, problem: str = "") -> None:
         self.page = page
@@ -159,13 +196,17 @@ class AccuracyDialog(QDialog):
                 self.profile.clear()
                 for number, name in profiles.items():
                     self.profile.addItem(name, number)
-                self.profile.setCurrentIndex(max(0, self.profile.findData(
-                    netflix.profile_of(self._cookies))))
+                self.profile.setCurrentIndex(max(0, self.profile.findData(netflix.profile_of(self._cookies))))
                 self._show(2)
                 self.activateWindow()  # The browser was in front.
 
-        Background(work, signed_in, lambda error: self._failed(
-            0, str(error) if isinstance(error, signin.SignInError) else _NO_PROFILES))
+        Background(
+            work,
+            signed_in,
+            lambda error: self._failed(
+                0, str(error) if isinstance(error, signin.SignInError) else _NO_PROFILES
+            ),
+        )
 
     def _enter(self, number: str, name: str) -> None:
         self._busy(tr("Opening the profile…"))
@@ -175,8 +216,11 @@ class AccuracyDialog(QDialog):
                 self._confirmed.signed_in("netflix", cookies, name, self._profiles)
                 self.accept()
 
-        Background(lambda _: netflix.enter(self._cookies, number), entered,
-                   lambda error: self._failed(2 if self.profile.count() else 0, _NOT_ENTERED))
+        Background(
+            lambda _: netflix.enter(self._cookies, number),
+            entered,
+            lambda error: self._failed(2 if self.profile.count() else 0, _NOT_ENTERED),
+        )
 
     def _failed(self, page: int, problem: str) -> None:
         if not self._cancel.is_set():
@@ -191,6 +235,7 @@ class ProfileMenu(QPushButton):
     """Says which Netflix profile the servers are checked with, and opens a list to choose
     another one, or several to try in turn. A choice counts once the list is closed, because
     each one means new questions to Netflix."""
+
     changed = pyqtSignal()
 
     def __init__(self, confirmed: Confirmed):
@@ -217,8 +262,9 @@ class ProfileMenu(QPushButton):
         if self._busy:
             text = tr("Opening the profile…")
         elif account.cycling:
-            text = tr("Netflix profiles: {n} of {total}", n=len(names),
-                      total=max(len(names), len(account.profiles)))
+            text = tr(
+                "Netflix profiles: {n} of {total}", n=len(names), total=max(len(names), len(account.profiles))
+            )
         else:
             name = names[0] if len(names[0]) <= 18 else names[0][:17] + "…"
             text = tr("Netflix profile: {name}", name=name)
@@ -268,16 +314,20 @@ class ProfileMenu(QPushButton):
         if not account:
             return
         if not account.profiles:
-            self.list.addAction(tr("Loading your profiles…") if self._asked else
-                                tr(_NO_PROFILES)).setEnabled(False)
+            self.list.addAction(tr("Loading your profiles…") if self._asked else tr(_NO_PROFILES)).setEnabled(
+                False
+            )
             return
         if len(account.profiles) > 1:
             self.cycle = self.list.addAction(tr("Profile cycling"))
             self.cycle.setCheckable(True)
             self.cycle.setChecked(self._cycling)
-            self.cycle.setToolTip(tr(
-                "If Netflix refuses one profile on a server, the next one is tried. Each "
-                "additional profile sends more requests to Netflix from your account."))
+            self.cycle.setToolTip(
+                tr(
+                    "If Netflix refuses one profile on a server, the next one is tried. Each "
+                    "additional profile sends more requests to Netflix from your account."
+                )
+            )
             self.cycle.triggered.connect(self._cycle)
             self.list.addSeparator()
         self.all = self.list.addAction("")
@@ -300,8 +350,7 @@ class ProfileMenu(QPushButton):
         for number, item in self.items.items():
             item.setChecked(number in self._ticked)
         self.all.setVisible(self._cycling)
-        self.all.setText(tr("Deselect all") if len(self._ticked) >= len(self.items)
-                         else tr("Select all"))
+        self.all.setText(tr("Deselect all") if len(self._ticked) >= len(self.items) else tr("Select all"))
 
     def _cycle(self, on: bool) -> None:
         account = self._confirmed.account("netflix")
@@ -330,8 +379,12 @@ class ProfileMenu(QPushButton):
         account = self._confirmed.account("netflix")
         # In the order of the list. With none ticked, everything stays as it was.
         chosen = [number for number in self.items if number in self._ticked]
-        if not account or not chosen or self._busy or (
-                self._cycling == account.cycling and set(chosen) == set(account.asked())):
+        if (
+            not account
+            or not chosen
+            or self._busy
+            or (self._cycling == account.cycling and set(chosen) == set(account.asked()))
+        ):
             return
         cycling, profiles = self._cycling, dict(account.profiles)
 
@@ -351,9 +404,14 @@ class ProfileMenu(QPushButton):
                     self._confirmed.use_profiles("netflix", list(sessions), cycling, sessions)
                     self.changed.emit()
                 if missing := [profiles[number] for number in chosen if number not in sessions]:
-                    QMessageBox.warning(self, APP_NAME, tr(
-                        "Netflix could not open: {names}. Profiles locked with a PIN cannot be "
-                        "used.", names=", ".join(missing)))
+                    QMessageBox.warning(
+                        self,
+                        APP_NAME,
+                        tr(
+                            "Netflix could not open: {names}. Profiles locked with a PIN cannot be used.",
+                            names=", ".join(missing),
+                        ),
+                    )
             self.show_account()
 
         self._busy = True

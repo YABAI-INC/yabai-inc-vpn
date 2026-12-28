@@ -1,4 +1,5 @@
 """Find out which public address and country websites see."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

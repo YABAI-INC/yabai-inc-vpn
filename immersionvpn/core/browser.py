@@ -1,4 +1,5 @@
 """Browser windows of the app's own, apart from the user's usual browser and its data."""
+
 from __future__ import annotations
 
 import os
@@ -16,25 +17,45 @@ _NO_WINDOW = 0x08000000 if system.WINDOWS else 0
 def find() -> str | None:
     """A browser that can be given a window of its own, with its own rules."""
     if system.MAC:
-        places = [folder / f"{name}.app/Contents/MacOS/{name}"
-                  for name in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium")
-                  for folder in (Path("/Applications"), Path.home() / "Applications")]
+        places = [
+            folder / f"{name}.app/Contents/MacOS/{name}"
+            for name in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium")
+            for folder in (Path("/Applications"), Path.home() / "Applications")
+        ]
         return next((str(place) for place in places if place.is_file()), None)
     if not system.WINDOWS:
-        return next(filter(None, map(shutil.which, (
-            "google-chrome", "google-chrome-stable", "microsoft-edge", "microsoft-edge-stable",
-            "brave-browser", "brave", "chromium", "chromium-browser"))), None)
+        return next(
+            filter(
+                None,
+                map(
+                    shutil.which,
+                    (
+                        "google-chrome",
+                        "google-chrome-stable",
+                        "microsoft-edge",
+                        "microsoft-edge-stable",
+                        "brave-browser",
+                        "brave",
+                        "chromium",
+                        "chromium-browser",
+                    ),
+                ),
+            ),
+            None,
+        )
     import winreg
 
     # Any program of the user can change the user's own list, so with administrator rights
     # only the computer's list, which only administrators can change, decides what runs.
-    roots = (winreg.HKEY_LOCAL_MACHINE,) if system.is_admin() else (
-        winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE)
+    roots = (
+        (winreg.HKEY_LOCAL_MACHINE,)
+        if system.is_admin()
+        else (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE)
+    )
     for name in ("chrome.exe", "msedge.exe", "brave.exe"):
         for root in roots:
             try:
-                path = winreg.QueryValue(
-                    root, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{name}")
+                path = winreg.QueryValue(root, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{name}")
             except OSError:
                 continue
             if path and Path(path.strip('"')).is_file():
@@ -55,8 +76,12 @@ def new_profile(folder: Path) -> Path:
 def profiles_for(browser: str, folder: Path) -> Path:
     """Where the browser may keep a profile. A snap for Linux may only use a folder of its own."""
     # Ubuntu's "chromium-browser" is only a small script that starts the snap.
-    if not ("/snap/" in browser or os.path.realpath(browser) == "/usr/bin/snap"
-            or browser.endswith("/chromium-browser") and Path("/snap/bin/chromium").exists()):
+    if not (
+        "/snap/" in browser
+        or os.path.realpath(browser) == "/usr/bin/snap"
+        or browser.endswith("/chromium-browser")
+        and Path("/snap/bin/chromium").exists()
+    ):
         return folder
     name = Path(browser).name.removesuffix("-browser").removesuffix("-stable")
     place = Path.home() / "snap" / name / "common" / "ImmersionVPN"
@@ -76,16 +101,27 @@ def start(command: list[str], folder: Path, problem: Exception) -> None:
         return
     shortcut = folder / "window.lnk"
     made = subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-         "$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:OWN_LINK); "
-         "$link.TargetPath = $env:OWN_TARGET; $link.Arguments = $env:OWN_ARGUMENTS; $link.Save()"],
-        env={**os.environ, "OWN_LINK": str(shortcut), "OWN_TARGET": command[0],
-             "OWN_ARGUMENTS": subprocess.list2cmdline(command[1:])},
-        capture_output=True, creationflags=_NO_WINDOW, timeout=30)
+        [
+            "powershell",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:OWN_LINK); "
+            "$link.TargetPath = $env:OWN_TARGET; $link.Arguments = $env:OWN_ARGUMENTS; $link.Save()",
+        ],
+        env={
+            **os.environ,
+            "OWN_LINK": str(shortcut),
+            "OWN_TARGET": command[0],
+            "OWN_ARGUMENTS": subprocess.list2cmdline(command[1:]),
+        },
+        capture_output=True,
+        creationflags=_NO_WINDOW,
+        timeout=30,
+    )
     if made.returncode or not shortcut.is_file():
         raise problem
-    subprocess.Popen([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "explorer.exe"),
-                      str(shortcut)])
+    subprocess.Popen([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "explorer.exe"), str(shortcut)])
 
 
 def forget(profile: Path) -> None:

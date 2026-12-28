@@ -2,6 +2,7 @@
 
 The user can turn each of the others off. What they send is read like any other profile: only checked values are used (see config.py).
 """
+
 from __future__ import annotations
 
 import html
@@ -37,37 +38,67 @@ class Source:
 
 
 OPTIONAL = (
-    Source(BOOK, "VPNBook", N_(
-        "Free servers in the United States, Canada, the United Kingdom, Germany and France, "
-        "funded by ads and donations. Streaming services often recognise them as VPNs."),
-        "https://www.vpnbook.com/"),
-    Source(RISEUP, "Riseup", N_(
-        "A non-profit group that says it does not log your address. Servers in France, the "
-        "Netherlands, Canada and the United States. It is funded by donations, so please "
-        "consider giving if you use it."),
-        "https://riseup.net/vpn"),
+    Source(
+        BOOK,
+        "VPNBook",
+        N_(
+            "Free servers in the United States, Canada, the United Kingdom, Germany and France, "
+            "funded by ads and donations. Streaming services often recognise them as VPNs."
+        ),
+        "https://www.vpnbook.com/",
+    ),
+    Source(
+        RISEUP,
+        "Riseup",
+        N_(
+            "A non-profit group that says it does not log your address. Servers in France, the "
+            "Netherlands, Canada and the United States. It is funded by donations, so please "
+            "consider giving if you use it."
+        ),
+        "https://riseup.net/vpn",
+    ),
 )
-COMMUNITY = Source(directory.SOURCE, "YABAI INC. community", N_(
-    "Servers that other users of this app share through their own internet connection. They can "
-    "see which sites you visit, and may record your address and connection times. Needs "
-    "WireGuard."),
-    REPOSITORY + "#host-a-server")
-TOR = Source("tor", "Tor", N_(
-    "Opens a separate browser window that goes through Tor. Slow, and most streaming services "
-    "refuse it. For strong anonymity, use Tor Browser from its website."), tor.WEBSITE)
+COMMUNITY = Source(
+    directory.SOURCE,
+    "YABAI INC. community",
+    N_(
+        "Servers that other users of this app share through their own internet connection. They can "
+        "see which sites you visit, and may record your address and connection times. Needs "
+        "WireGuard."
+    ),
+    REPOSITORY + "#host-a-server",
+)
+TOR = Source(
+    "tor",
+    "Tor",
+    N_(
+        "Opens a separate browser window that goes through Tor. Slow, and most streaming services "
+        "refuse it. For strong anonymity, use Tor Browser from its website."
+    ),
+    tor.WEBSITE,
+)
 # These give everyone with a free account a WireGuard profile, which can be imported.
 WITH_ACCOUNT = (
-    Source("proton", "Proton VPN", N_(
-        "A company that runs its own servers and says it keeps no logs. Choose “WireGuard” and "
-        "“Windows” on its page. Free accounts offer only a few countries."),
-        "https://account.protonvpn.com/downloads"),
-    Source("urnetwork", "URnetwork", N_(
-        "Uses other people's home connections. A free account can have one profile. If you also "
-        "install its own app, others may use your connection too."),
-        "https://ur.io/app/proxies"),
+    Source(
+        "proton",
+        "Proton VPN",
+        N_(
+            "A company that runs its own servers and says it keeps no logs. Choose “WireGuard” and "
+            "“Windows” on its page. Free accounts offer only a few countries."
+        ),
+        "https://account.protonvpn.com/downloads",
+    ),
+    Source(
+        "urnetwork",
+        "URnetwork",
+        N_(
+            "Uses other people's home connections. A free account can have one profile. If you also "
+            "install its own app, others may use your connection too."
+        ),
+        "https://ur.io/app/proxies",
+    ),
 )
-NAMES = {GATE: "VPN Gate", **{s.key: s.name for s in (*OPTIONAL, COMMUNITY)},
-         OWN: N_("My profiles")}
+NAMES = {GATE: "VPN Gate", **{s.key: s.name for s in (*OPTIONAL, COMMUNITY)}, OWN: N_("My profiles")}
 
 
 def optional() -> tuple[Source, ...]:
@@ -93,6 +124,7 @@ def _page(url: str, timeout: float = 15) -> str:
 
 
 # -- VPN Gate ---------------------------------------------------------------
+
 
 def gate(storage: Storage) -> list[Server]:
     return parse_feed(storage.merge_listed(*split_feed(download_feed())))
@@ -160,8 +192,12 @@ def _ask_mirror(site: str) -> str:
     # Asked for a compressed list, mirrors start to answer but never finish.
     # What a slow one has sent after 20 seconds is of use too.
     late = time.monotonic() + 20
-    page = web.get(site + "api/iphone/", {"Accept-Encoding": "identity"}, timeout=12,
-                   enough=lambda _: time.monotonic() > late)
+    page = web.get(
+        site + "api/iphone/",
+        {"Accept-Encoding": "identity"},
+        timeout=12,
+        enough=lambda _: time.monotonic() > late,
+    )
     if page.status != 200:
         raise _Declined(f"{site} answered {page.status}")
     return page.text
@@ -169,11 +205,24 @@ def _ask_mirror(site: str) -> str:
 
 # -- the others -------------------------------------------------------------
 
+
 def _server(source: str, name: str, ip: str, code: str, config, country: str = "") -> Server:
     return Server(
-        hostname=name, ip=ip, country=country or code, country_code=code, score=0, speed_bps=0,
-        sessions=0, uptime_ms=0, total_users=0, log_policy="", operator=NAMES[source], message="",
-        config=config, source=source)
+        hostname=name,
+        ip=ip,
+        country=country or code,
+        country_code=code,
+        score=0,
+        speed_bps=0,
+        sessions=0,
+        uptime_ms=0,
+        total_users=0,
+        log_policy="",
+        operator=NAMES[source],
+        message="",
+        config=config,
+        source=source,
+    )
 
 
 def vpnbook() -> list[Server]:
@@ -185,11 +234,21 @@ def vpnbook() -> list[Server]:
     if not names or not login:
         raise web.WebError("VPNBook's page has changed")
     # Their profiles differ only in the server's name. Over TCP, some carry no traffic.
-    profile = parse_config(_page("https://www.vpnbook.com/api/openvpn"
-                                 f"?hostname={names[0]}.vpnbook.com&protocol=udp25000"), personal=True)
+    profile = parse_config(
+        _page(f"https://www.vpnbook.com/api/openvpn?hostname={names[0]}.vpnbook.com&protocol=udp25000"),
+        personal=True,
+    )
     profile = with_login(profile, login[1], login[2])
-    return [_server(BOOK, name, f"{name}.vpnbook.com", _COUNTRIES[name[:2]],
-                    replace(profile, host=f"{name}.vpnbook.com")) for name in names]
+    return [
+        _server(
+            BOOK,
+            name,
+            f"{name}.vpnbook.com",
+            _COUNTRIES[name[:2]],
+            replace(profile, host=f"{name}.vpnbook.com"),
+        )
+        for name in names
+    ]
 
 
 def riseup() -> list[Server]:
@@ -198,8 +257,7 @@ def riseup() -> list[Server]:
     own = _page(_RISEUP + "cert")  # Anonymous, and valid for about a month.
 
     def part(kind: str) -> str:
-        found = re.search(
-            rf"-----BEGIN ([A-Z ]*{kind})-----.*?-----END \1-----", own, re.S)
+        found = re.search(rf"-----BEGIN ([A-Z ]*{kind})-----.*?-----END \1-----", own, re.S)
         if not found:
             raise ConfigError(f"missing {kind}")
         return found[0]
@@ -214,9 +272,17 @@ def riseup() -> list[Server]:
                 f"remote {item['ip_address']} {port}\nproto udp\ncipher {options['cipher']}\n"
                 f"auth {options['auth']}\n<ca>\n{authority}\n</ca>\n"
                 f"<cert>\n{part('CERTIFICATE')}\n</cert>\n<key>\n{part('PRIVATE KEY')}\n</key>\n",
-                personal=True)
-            servers.append(_server(RISEUP, item["host"].split(".")[0], item["ip_address"],
-                                   places[item["location"]]["country_code"], config))
+                personal=True,
+            )
+            servers.append(
+                _server(
+                    RISEUP,
+                    item["host"].split(".")[0],
+                    item["ip_address"],
+                    places[item["location"]]["country_code"],
+                    config,
+                )
+            )
         except (KeyError, IndexError, StopIteration, ConfigError) as error:
             log.warning("Riseup: ignoring a server: %r", error)
     if not servers:
@@ -232,8 +298,7 @@ def own(storage: Storage) -> list[Server]:
         except ConfigError as error:
             log.warning("Profile %s: %s", name, error)
             continue
-        servers.append(replace(
-            _server(OWN, name, config.host, profile.country, config), operator=""))
+        servers.append(replace(_server(OWN, name, config.host, profile.country, config), operator=""))
     return servers
 
 
@@ -249,18 +314,17 @@ def read_profile(profile: Profile):
 
 # -- all together -----------------------------------------------------------
 
+
 def collect(storage: Storage, report: Callable[[tuple[str, list[Server]]], None]) -> None:
     """Ask every source that is turned on, and report each list as it arrives.
 
     Raises FeedError if VPN Gate gave nothing. The others only leave a note.
     """
     chosen = storage.settings.sources
-    asked = {"vpngate": lambda: gate(storage), BOOK: vpnbook, RISEUP: riseup,
-             COMMUNITY.key: directory.listed}
+    asked = {"vpngate": lambda: gate(storage), BOOK: vpnbook, RISEUP: riseup, COMMUNITY.key: directory.listed}
     trouble = None
     with ThreadPoolExecutor(len(asked)) as pool:
-        jobs = {pool.submit(work): key for key, work in asked.items()
-                if key == GATE or key in chosen}
+        jobs = {pool.submit(work): key for key, work in asked.items() if key == GATE or key in chosen}
         for job in as_completed(jobs):
             key = jobs[job]
             try:

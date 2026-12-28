@@ -1,4 +1,5 @@
 """Servers from elsewhere, profiles of the user's own, and logging in to them."""
+
 import asyncio
 import base64
 import dataclasses
@@ -18,8 +19,11 @@ from immersionvpn.vpn import config, tunnel, wireguard
 from immersionvpn.vpn.config import ConfigError, build_config, parse_config, parse_wireguard
 from immersionvpn.vpn.engine import CONNECTED, CONNECTING, DISCONNECTED, FAILED, LOST
 
-STATIC = "-----BEGIN OpenVPN Static key V1-----\n" + "\n".join(
-    f"{n:02x}" * 16 for n in range(16)) + "\n-----END OpenVPN Static key V1-----"
+STATIC = (
+    "-----BEGIN OpenVPN Static key V1-----\n"
+    + "\n".join(f"{n:02x}" * 16 for n in range(16))
+    + "\n-----END OpenVPN Static key V1-----"
+)
 CA = f"<ca>\n{PEM.format('CERTIFICATE')}\n</ca>\n"
 
 
@@ -27,18 +31,23 @@ def key(number):
     return base64.b64encode(bytes([number]) * 32).decode()
 
 
-WG = (f"[Interface]\nPrivateKey = {key(1)}\nAddress = 10.2.0.2/32, fd00::2/128\n"
-      "DNS = 10.2.0.1, lan\nPostUp = format c:\n[Peer]\n# Japan\n"
-      f"PublicKey = {key(2)}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 198.51.100.7:51820\n")
+WG = (
+    f"[Interface]\nPrivateKey = {key(1)}\nAddress = 10.2.0.2/32, fd00::2/128\n"
+    "DNS = 10.2.0.1, lan\nPostUp = format c:\n[Peer]\n# Japan\n"
+    f"PublicKey = {key(2)}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 198.51.100.7:51820\n"
+)
 
 
 # -- reading profiles -------------------------------------------------------
 
+
 def test_personal_profile_keeps_what_it_needs_and_nothing_else():
-    text = ("client\nremote jp.example.net 1194 udp4\nremote jp.example.net 443 tcp-client\n"
-            "auth-user-pass\ndata-ciphers AES-256-GCM:AES-128-CBC\ncipher AES-256-CBC\nauth SHA512\n"
-            "verify-x509-name node-1.example.net name\nup evil.bat\nscript-security 3\n"
-            f"plugin x.dll\nkey-direction 1\n{CA}<tls-auth>\n{STATIC}\n</tls-auth>\n")
+    text = (
+        "client\nremote jp.example.net 1194 udp4\nremote jp.example.net 443 tcp-client\n"
+        "auth-user-pass\ndata-ciphers AES-256-GCM:AES-128-CBC\ncipher AES-256-CBC\nauth SHA512\n"
+        "verify-x509-name node-1.example.net name\nup evil.bat\nscript-security 3\n"
+        f"plugin x.dll\nkey-direction 1\n{CA}<tls-auth>\n{STATIC}\n</tls-auth>\n"
+    )
     found = parse_config(text, personal=True)
     assert (found.host, found.port, found.proto) == ("jp.example.net", 1194, "udp")
     assert (found.cipher, found.auth, found.name) == ("AES-256-GCM", "SHA512", "node-1.example.net")
@@ -49,25 +58,41 @@ def test_personal_profile_keeps_what_it_needs_and_nothing_else():
     assert "key-direction 1\n<tls-auth>" in made and "0f0f0f0f" in made
     assert not any(word in made for word in ("evil", "plugin", "script-security 3", "<cert>"))
     assert parse_config(made, personal=True) == dataclasses.replace(
-        found, username="me", password="s3cret & <more>")
+        found, username="me", password="s3cret & <more>"
+    )
 
 
-@pytest.mark.parametrize("extra", [
-    "", "auth-user-pass\ncert own.crt\nkey own.key", "auth-user-pass\ntls-crypt ta.key",
-    "auth-user-pass\ncomp-lzo adaptive", "auth-user-pass\ncompress lz4", "auth-user-pass\nsecret x",
-    "auth-user-pass\nverify-x509-name C=US,CN=x",
-    "auth-user-pass\n<tls-crypt-v2>\nx\n</tls-crypt-v2>\ntls-crypt-v2 x",
-    "<auth-user-pass>\n</auth-user-pass>\nplugin x.dll\n</auth-user-pass>",
-])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "",
+        "auth-user-pass\ncert own.crt\nkey own.key",
+        "auth-user-pass\ntls-crypt ta.key",
+        "auth-user-pass\ncomp-lzo adaptive",
+        "auth-user-pass\ncompress lz4",
+        "auth-user-pass\nsecret x",
+        "auth-user-pass\nverify-x509-name C=US,CN=x",
+        "auth-user-pass\n<tls-crypt-v2>\nx\n</tls-crypt-v2>\ntls-crypt-v2 x",
+        "<auth-user-pass>\n</auth-user-pass>\nplugin x.dll\n</auth-user-pass>",
+    ],
+)
 def test_profiles_we_cannot_use_are_refused(extra):
     with pytest.raises(ConfigError):
         parse_config(f"remote a.example 443\n{CA}{extra}\n", personal=True)
 
 
-@pytest.mark.parametrize("name, password", [
-    ("me\nplugin x.dll", "x"), ("</auth-user-pass>", "plugin x.dll"), ("me", " </auth-user-pass>"),
-    ("me", "a\rb"), ("", "x"), ("me", ""), ("m" * 300, "x"),
-])
+@pytest.mark.parametrize(
+    "name, password",
+    [
+        ("me\nplugin x.dll", "x"),
+        ("</auth-user-pass>", "plugin x.dll"),
+        ("me", " </auth-user-pass>"),
+        ("me", "a\rb"),
+        ("", "x"),
+        ("me", ""),
+        ("m" * 300, "x"),
+    ],
+)
 def test_a_login_cannot_add_options(name, password):
     found = parse_config(f"remote a.example 443\nauth-user-pass\n{CA}", personal=True)
     with pytest.raises(ConfigError):
@@ -85,10 +110,18 @@ def test_wireguard_profile():
     assert "DNS = 9.9.9.9" in config.build_wireguard(found, dns=("9.9.9.9",))
 
 
-@pytest.mark.parametrize("old, new", [
-    (key(2), "short"), ("0.0.0.0/0, ::/0", "10.0.0.0/8"), (":51820", ""), ("10.2.0.2/32, ", ""),
-    ("198.51.100.7", "bad host"), ("[Peer]", "[Peer]\n[Peer]"), ("10.2.0.2/32", "nonsense"),
-])
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        (key(2), "short"),
+        ("0.0.0.0/0, ::/0", "10.0.0.0/8"),
+        (":51820", ""),
+        ("10.2.0.2/32, ", ""),
+        ("198.51.100.7", "bad host"),
+        ("[Peer]", "[Peer]\n[Peer]"),
+        ("10.2.0.2/32", "nonsense"),
+    ],
+)
 def test_bad_wireguard_profiles(old, new):
     with pytest.raises(ConfigError):
         parse_wireguard(WG.replace(old, new))
@@ -96,11 +129,15 @@ def test_bad_wireguard_profiles(old, new):
 
 # -- protecting the control channel ------------------------------------------
 
-@pytest.mark.parametrize("kind, direction", [
-    ("tls-crypt", ""), ("tls-auth", ""), ("tls-auth", "1"), ("tls-auth", "0")])
+
+@pytest.mark.parametrize(
+    "kind, direction", [("tls-crypt", ""), ("tls-auth", ""), ("tls-auth", "1"), ("tls-auth", "0")]
+)
 def test_wrapped_packets(kind, direction):
-    base = parse_config(f"remote a.example 443\nauth SHA512\nauth-user-pass\n{CA}"
-                        f"<{kind}>\n{STATIC}\n</{kind}>\n", personal=True)
+    base = parse_config(
+        f"remote a.example 443\nauth SHA512\nauth-user-pass\n{CA}<{kind}>\n{STATIC}\n</{kind}>\n",
+        personal=True,
+    )
     ours = tunnel.Wrapping(dataclasses.replace(base, key_direction=direction))
     other = {"": "", "0": "1", "1": "0"}[direction]
     theirs = tunnel.Wrapping(dataclasses.replace(base, key_direction=other), client=False)
@@ -117,6 +154,7 @@ def test_wrapped_packets(kind, direction):
 
 
 # -- WireGuard's handshake --------------------------------------------------
+
 
 class FakeWireGuard(asyncio.DatagramProtocol):
     """The server's side, which also echoes whatever arrives."""
@@ -139,13 +177,15 @@ class FakeWireGuard(asyncio.DatagramProtocol):
 
     def welcome(self, data):
         assert len(data) == 148 and data[116:132] == wireguard.mac(
-            wireguard.digest(b"mac1----" + self.public), data[:116])
+            wireguard.digest(b"mac1----" + self.public), data[:116]
+        )
         theirs = X25519PublicKey.from_public_bytes(data[8:40])
         noise = wireguard.Handshake(self.public)
         noise.mix(data[8:40])
         noise.mix_hash(data[8:40])
         who = X25519PublicKey.from_public_bytes(
-            noise.unseal(noise.mix_key(self.private.exchange(theirs)), data[40:88]))
+            noise.unseal(noise.mix_key(self.private.exchange(theirs)), data[40:88])
+        )
         noise.unseal(noise.mix_key(self.private.exchange(who)), data[88:116])
         once = X25519PrivateKey.generate()
         public = once.public_key().public_bytes_raw()
@@ -162,17 +202,23 @@ class FakeWireGuard(asyncio.DatagramProtocol):
 def greet(server, **changes):
     async def go():
         transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
-            lambda: server, local_addr=("127.0.0.1", 0))
+            lambda: server, local_addr=("127.0.0.1", 0)
+        )
         port = transport.get_extra_info("sockname")[1]
         found = dataclasses.replace(
-            parse_wireguard(WG), host="127.0.0.1", port=port,
-            ca=base64.b64encode(server.public).decode(), **changes)
+            parse_wireguard(WG),
+            host="127.0.0.1",
+            port=port,
+            ca=base64.b64encode(server.public).decode(),
+            **changes,
+        )
         try:
             async with wireguard.WireGuardTunnel(found) as open_tunnel:
                 await asyncio.sleep(0.05)
                 return open_tunnel.latency
         finally:
             transport.close()
+
     with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
         return runner.run(go())
 
@@ -190,6 +236,7 @@ def test_wireguard_notices_an_impostor():
 
 
 # -- running WireGuard -------------------------------------------------------
+
 
 def test_wireguard_process(tmp_path, monkeypatch):
     """With the program replaced by one that only notes what it was asked."""
@@ -215,8 +262,9 @@ def test_wireguard_process(tmp_path, monkeypatch):
     monkeypatch.setattr(wireguard, "_run", run)
     monkeypatch.setattr(wireguard.system, "admin_only_folder", admin_only)
     monkeypatch.setattr(wireguard.WireGuardProcess, "POLL", 0.01)
-    process = wireguard.WireGuardProcess("wireguard.exe", "secret",
-                                         lambda state, text: seen.append((state, text)))
+    process = wireguard.WireGuardProcess(
+        "wireguard.exe", "secret", lambda state, text: seen.append((state, text))
+    )
     process.start()
     process._thread.join(5)
     assert seen == [(CONNECTING, ""), (CONNECTED, ""), (FAILED, LOST)]
@@ -224,8 +272,7 @@ def test_wireguard_process(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == []  # No key is left.
 
     answers[:], seen[:] = [1] * 1000, []
-    process = wireguard.WireGuardProcess("wireguard.exe", "x",
-                                         lambda state, text: seen.append(state))
+    process = wireguard.WireGuardProcess("wireguard.exe", "x", lambda state, text: seen.append(state))
     process.start()
     while CONNECTED not in seen:
         time.sleep(0.01)
@@ -235,8 +282,13 @@ def test_wireguard_process(tmp_path, monkeypatch):
     asked.clear()
     wireguard.clean_up()  # The service is there, as after a crash.
     assert asked == ["service", "/uninstalltunnelservice"]
-    monkeypatch.setattr(wireguard, "_run", lambda *command: asked.append(command) or
-                        wireguard.subprocess.CompletedProcess(command, 1060, "", ""))
+    monkeypatch.setattr(
+        wireguard,
+        "_run",
+        lambda *command: (
+            asked.append(command) or wireguard.subprocess.CompletedProcess(command, 1060, "", "")
+        ),
+    )
     asked.clear()
     wireguard.clean_up()
     assert len(asked) == 1  # Only looked.
@@ -244,11 +296,13 @@ def test_wireguard_process(tmp_path, monkeypatch):
 
 # -- saved profiles ---------------------------------------------------------
 
+
 def test_profiles_are_saved_encrypted(tmp_path):
     kept = Storage(tmp_path)
     kept.profiles["Tokyo"] = Profile(text=WG, country="JP")
     kept.profiles["Paris"] = Profile(
-        text=f"remote a.example 443\nauth-user-pass\n{CA}", username="me", password="hush-hush")
+        text=f"remote a.example 443\nauth-user-pass\n{CA}", username="me", password="hush-hush"
+    )
     kept.save_profiles()
     raw = (tmp_path / "profiles.json").read_bytes()
     inside = base64.b64decode(json.loads(raw)["data"])
@@ -279,6 +333,7 @@ def test_a_changed_profile_is_checked_again(tmp_path):
 
 # -- other sources ----------------------------------------------------------
 
+
 @pytest.fixture
 def site(monkeypatch):
     """Pages by address; a missing one answers 404. Notes what was asked."""
@@ -298,15 +353,20 @@ LOGIN = profile("us16.vpnbook.com 443", extra="auth-user-pass")
 
 
 def test_vpnbook(site):
-    site.pages["https://www.vpnbook.com/freevpn"] = 200, (
-        "<script>zz1.vpnbook.com OpenVPN</script><b>us16.vpnbook.com</b> <i>Online</i> OpenVPN "
-        "uk68.vpnbook.com Online OpenVPN pl134.vpnbook.com Online PPTP "
-        "<p>Username: vpnbook. Password: 94ewr2x. The same login")
-    site.pages["https://www.vpnbook.com/api/openvpn?hostname=uk68.vpnbook.com&protocol=udp25000"] = \
-        200, LOGIN
+    site.pages["https://www.vpnbook.com/freevpn"] = (
+        200,
+        (
+            "<script>zz1.vpnbook.com OpenVPN</script><b>us16.vpnbook.com</b> <i>Online</i> OpenVPN "
+            "uk68.vpnbook.com Online OpenVPN pl134.vpnbook.com Online PPTP "
+            "<p>Username: vpnbook. Password: 94ewr2x. The same login"
+        ),
+    )
+    site.pages["https://www.vpnbook.com/api/openvpn?hostname=uk68.vpnbook.com&protocol=udp25000"] = 200, LOGIN
     found = sources.vpnbook()
     assert [(s.hostname, s.country_code, s.config.host) for s in found] == [
-        ("uk68", "GB", "uk68.vpnbook.com"), ("us16", "US", "us16.vpnbook.com")]
+        ("uk68", "GB", "uk68.vpnbook.com"),
+        ("us16", "US", "us16.vpnbook.com"),
+    ]
     assert {(s.config.username, s.config.password) for s in found} == {("vpnbook", "94ewr2x")}
     site.pages["https://www.vpnbook.com/freevpn"] = 200, "All new!"
     with pytest.raises(web.WebError):
@@ -315,17 +375,31 @@ def test_vpnbook(site):
 
 def test_riseup(site):
     way = {"transport": [{"type": "obfs4"}, {"type": "openvpn", "ports": ["53", "1194"]}]}
-    site.pages[sources._RISEUP + "config/eip-service.json"] = 200, json.dumps({
-        "openvpn_configuration": {"cipher": "AES-256-GCM", "auth": "SHA512"},
-        "locations": {"Paris": {"country_code": "FR"}},
-        "gateways": [
-            {"host": "vpn02-par.riseup.net", "ip_address": "198.51.100.8", "location": "Paris",
-             "capabilities": way},
-            {"host": "odd", "ip_address": "198.51.100.9\nup x", "location": "Paris",
-             "capabilities": way},
-            {"host": "gone"}]})
-    site.pages[sources._RISEUP + "cert"] = 200, (
-        PEM.format("RSA PRIVATE KEY") + PEM.format("CERTIFICATE"))
+    site.pages[sources._RISEUP + "config/eip-service.json"] = (
+        200,
+        json.dumps(
+            {
+                "openvpn_configuration": {"cipher": "AES-256-GCM", "auth": "SHA512"},
+                "locations": {"Paris": {"country_code": "FR"}},
+                "gateways": [
+                    {
+                        "host": "vpn02-par.riseup.net",
+                        "ip_address": "198.51.100.8",
+                        "location": "Paris",
+                        "capabilities": way,
+                    },
+                    {
+                        "host": "odd",
+                        "ip_address": "198.51.100.9\nup x",
+                        "location": "Paris",
+                        "capabilities": way,
+                    },
+                    {"host": "gone"},
+                ],
+            }
+        ),
+    )
+    site.pages[sources._RISEUP + "cert"] = 200, (PEM.format("RSA PRIVATE KEY") + PEM.format("CERTIFICATE"))
     site.pages["https://black.riseup.net/ca.crt"] = 200, PEM.format("CERTIFICATE")
     (found, *more) = sources.riseup()
     assert (found.hostname, found.country_code, found.config.port) == ("vpn02-par", "FR", 1194)
@@ -342,14 +416,22 @@ def mirrored(*rows):
 
 def test_mirrors_are_asked_politely_and_not_trusted(site, tmp_path, monkeypatch):
     kept = Storage(tmp_path)
-    near, far, odd, gone = ("http://203.0.113.5:4000/", "http://198.51.100.7:80/",
-                            "http://192.0.2.1:81/", "http://233.252.0.1:82/")
-    site.pages[sources.MIRRORS_URL] = 200, "".join(
-        f'<a href="{url}en/">' for url in (near, near.replace("5:", "6:"), far, odd, gone))
+    near, far, odd, gone = (
+        "http://203.0.113.5:4000/",
+        "http://198.51.100.7:80/",
+        "http://192.0.2.1:81/",
+        "http://233.252.0.1:82/",
+    )
+    site.pages[sources.MIRRORS_URL] = (
+        200,
+        "".join(f'<a href="{url}en/">' for url in (near, near.replace("5:", "6:"), far, odd, gone)),
+    )
     for url in (near, near.replace("5:", "6:")):
         site.pages[url + "api/iphone/"] = mirrored(
-            row("vpn1", "198.51.100.1", speed="1"), row("vpn2", "198.51.100.2"),
-            row("evil", "198.51.100.9", config=OTHER_CA))
+            row("vpn1", "198.51.100.1", speed="1"),
+            row("vpn2", "198.51.100.2"),
+            row("evil", "198.51.100.9", config=OTHER_CA),
+        )
     site.pages[far + "api/iphone/"] = 403, "Attack Detected"
     site.pages[odd + "api/iphone/"] = 200, "#HostName,IP\nx,1"  # Must not replace the list.
     site.pages[gone + "api/iphone/"] = 200, "<html>"
@@ -408,9 +490,10 @@ def test_all_sources_but_tor_are_on_at_first(tmp_path):
     file, other = tmp_path / "settings.json", tmp_path / "other"
     other.mkdir()
     for saved, expected in (
-            ({"sources": []}, fresh.sources),  # They were off for everybody then.
-            ({"sources": ["riseup"]}, ["riseup"]),
-            ({"sources": [], "format": 1}, [])):  # The user has turned them off since.
+        ({"sources": []}, fresh.sources),  # They were off for everybody then.
+        ({"sources": ["riseup"]}, ["riseup"]),
+        ({"sources": [], "format": 1}, []),
+    ):  # The user has turned them off since.
         file.write_text(json.dumps(saved))
         assert Storage(tmp_path).settings.sources == expected
         given = Storage(other)

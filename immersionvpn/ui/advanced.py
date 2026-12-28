@@ -1,4 +1,5 @@
 """The advanced screen: every server, every measurement, and full control."""
+
 from __future__ import annotations
 
 import csv
@@ -7,8 +8,21 @@ from dataclasses import replace
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QFont, QFontMetrics, QGuiApplication, QKeySequence
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout, QLineEdit, QMenu,
-    QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QLineEdit,
+    QMenu,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..core import countries
@@ -24,24 +38,57 @@ from ..vpn import engine
 from .columns import COLUMNS, INDEX, STATUS_NAMES, cell_text, local_results, source_name
 from .table import FrozenTable, ServerModel
 from .widgets import (
-    FLAG, VERDICT_NAMES, CheckMenu, Flow, Spinner, StepBox, TorPanel, Verdicts, color, label, mark,
+    FLAG,
+    VERDICT_NAMES,
+    CheckMenu,
+    Flow,
+    Spinner,
+    StepBox,
+    TorPanel,
+    Verdicts,
+    color,
+    label,
+    mark,
 )
 
 # What the arrows of the filters can stop at. How far one press goes depends on the servers.
 _STEPS = {
-    "min_speed": (1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100,
-                  150, 200, 300, 500),
+    "min_speed": (1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 500),
     "max_ping": (10, *range(20, 200, 10), *range(200, 400, 20), 400, 450, 500, 600, 800, 1000),
     "max_users": (1, 2, 5, *range(10, 100, 5), *range(100, 200, 10), 200, 250, 300, 400, 500, 1000),
-    "min_uptime": (1, 2, 3, 6, 9, 12, 18, 24, 36, *(24 * days for days in (
-        2, 3, 4, 5, 6, 7, 10, 14, 21, 30, 45, 60, 75, 90, 120, 180, 365))),
+    "min_uptime": (
+        1,
+        2,
+        3,
+        6,
+        9,
+        12,
+        18,
+        24,
+        36,
+        *(24 * days for days in (2, 3, 4, 5, 6, 7, 10, 14, 21, 30, 45, 60, 75, 90, 120, 180, 365)),
+    ),
     "min_record": tuple(range(10, 101, 10)),
 }
 # At least this wide, and wider where a longer language needs it.
 _WIDTHS = {
-    "star": 34, "country": 112, "name": 112, "status": 78, "ping": 72, "speed": 92,
-    **dict.fromkeys(services.ALL, 104), "local": 104, "users": 62, "protocol": 88, "exit": 160,
-    "record": 92, "claimed": 104, "uptime": 76, "operator": 200, "source": 96, "tested": 76,
+    "star": 34,
+    "country": 112,
+    "name": 112,
+    "status": 78,
+    "ping": 72,
+    "speed": 92,
+    **dict.fromkeys(services.ALL, 104),
+    "local": 104,
+    "users": 62,
+    "protocol": 88,
+    "exit": 160,
+    "record": 92,
+    "claimed": 104,
+    "uptime": 76,
+    "operator": 200,
+    "source": 96,
+    "tested": 76,
 }
 
 
@@ -101,27 +148,44 @@ class AdvancedPage(QWidget):
         """The line above the table."""
         self.country_menu = CheckMenu(tr("Countries"))
         self.service_menu = CheckMenu(tr("Services"))
-        self.service_menu.fill([
-            ("", [(s.key, s.name) for s in services.MAJOR]),
-            *sorted(((countries.name(min(places)) if len(places) == 1
-                      else tr("Several countries"), [(s.key, s.name) for s in group])
-                     for places, group in services.by_country() if len(places) == 1),
-                    key=lambda item: item[0]),
-            *((tr("Several countries"), [(s.key, s.name) for s in group])
-              for places, group in services.by_country() if len(places) > 1)])
+        self.service_menu.fill(
+            [
+                ("", [(s.key, s.name) for s in services.MAJOR]),
+                *sorted(
+                    (
+                        (
+                            countries.name(min(places)) if len(places) == 1 else tr("Several countries"),
+                            [(s.key, s.name) for s in group],
+                        )
+                        for places, group in services.by_country()
+                        if len(places) == 1
+                    ),
+                    key=lambda item: item[0],
+                ),
+                *(
+                    (tr("Several countries"), [(s.key, s.name) for s in group])
+                    for places, group in services.by_country()
+                    if len(places) > 1
+                ),
+            ]
+        )
         # No server works with every service there is.
         self.service_menu.all_ticked.connect(lambda: self.match_box.setCurrentIndex(1))
         self.match_box = QComboBox()
         self.match_box.addItem(tr("All of them"), False)
         self.match_box.addItem(tr("At least one"), True)
-        self.match_box.setToolTip(tr("Whether a server must work with all selected services or "
-                                     "with at least one"))
+        self.match_box.setToolTip(
+            tr("Whether a server must work with all selected services or with at least one")
+        )
         self.match_box.setAccessibleName(self.match_box.toolTip())
         self.search_box = QLineEdit()
         self.search_box.setPlaceholderText(tr("Search"))
-        self.search_box.setToolTip(tr(
-            "Search by name, address, operator or port. All words must match. Put - before a "
-            "word to exclude it."))
+        self.search_box.setToolTip(
+            tr(
+                "Search by name, address, operator or port. All words must match. Put - before a "
+                "word to exclude it."
+            )
+        )
         self.search_box.setMinimumWidth(110)
         self.search_box.setClearButtonEnabled(True)
         self.more_button = QPushButton(objectName="filter")
@@ -131,34 +195,57 @@ class AdvancedPage(QWidget):
         self.clear_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.clear_button.clicked.connect(self.clear_filters)
         top = Flow()
-        for widget in (self.country_menu, self.service_menu, self.match_box, self.search_box,
-                       self.more_button, self.clear_button):
+        for widget in (
+            self.country_menu,
+            self.service_menu,
+            self.match_box,
+            self.search_box,
+            self.more_button,
+            self.clear_button,
+        ):
             top.addWidget(widget)
         return top
 
     def _build_more_filters(self) -> None:
         self.status_menu = CheckMenu(tr("Status"))
-        self.status_menu.fill([("", [(key, tr(name)) for key, name in (
-            *STATUS_NAMES.items(), (UNTESTED, N_("Not tested")))])])
+        self.status_menu.fill(
+            [("", [(key, tr(name)) for key, name in (*STATUS_NAMES.items(), (UNTESTED, N_("Not tested")))])]
+        )
         self.source_menu = CheckMenu(tr("Source"))
-        self.source_menu.fill([("", [(key, source_name(key)) for key in sources.NAMES
-                                    if key != sources.COMMUNITY.key or sources.COMMUNITY in sources.optional()])])
+        self.source_menu.fill(
+            [
+                (
+                    "",
+                    [
+                        (key, source_name(key))
+                        for key in sources.NAMES
+                        if key != sources.COMMUNITY.key or sources.COMMUNITY in sources.optional()
+                    ],
+                )
+            ]
+        )
         self.protocol_box = QComboBox()
-        for text, value in ((tr("Any"), ""), ("TCP", "tcp"), ("UDP", "udp"),
-                            ("WireGuard", "wireguard")):
+        for text, value in ((tr("Any"), ""), ("TCP", "tcp"), ("UDP", "udp"), ("WireGuard", "wireguard")):
             self.protocol_box.addItem(text, value)
         self.protocol_box.setAccessibleName(tr("Protocol"))
         self.numbers: dict[str, StepBox] = {}
         for name, unit, about in (
             ("min_speed", " Mbps", tr("Servers without a measured speed are hidden.")),
             ("max_ping", " ms", tr("Servers that have not answered yet are hidden.")),
-            ("max_users", "", ""), ("min_uptime", " h", ""),
-            ("min_record", " %", tr(
-                "Percentage of your earlier tests in which the server worked. Servers that were "
-                "never tested are hidden.")),
+            ("max_users", "", ""),
+            ("min_uptime", " h", ""),
+            (
+                "min_record",
+                " %",
+                tr(
+                    "Percentage of your earlier tests in which the server worked. Servers that were "
+                    "never tested are hidden."
+                ),
+            ),
         ):
             self.numbers[name] = box = StepBox(
-                _STEPS[name], name.startswith("max"), lambda n=name: self._values(n))
+                _STEPS[name], name.startswith("max"), lambda n=name: self._values(n)
+            )
             box.setRange(0, Filters.LIMITS[name])
             box.setSuffix(unit)
             box.setToolTip(about)
@@ -190,8 +277,7 @@ class AdvancedPage(QWidget):
             line.addWidget(box)
             grid.addWidget(pair)
         last = Flow(16)
-        for widget in (self.status_menu, self.source_menu, self.offline_box, self.star_box,
-                       self.same_box):
+        for widget in (self.status_menu, self.source_menu, self.offline_box, self.star_box, self.same_box):
             last.addWidget(widget)
         inside = QVBoxLayout(self.more)
         inside.setContentsMargins(12, 10, 12, 10)
@@ -229,8 +315,9 @@ class AdvancedPage(QWidget):
             view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             view.doubleClicked.connect(lambda *_: self._connect_selected())
         self.table.customContextMenuRequested.connect(self._menu)
-        frozen.customContextMenuRequested.connect(lambda position: self._menu(
-            frozen.viewport().mapTo(self.table.viewport(), position)))
+        frozen.customContextMenuRequested.connect(
+            lambda position: self._menu(frozen.viewport().mapTo(self.table.viewport(), position))
+        )
         self.table.selectionModel().selectionChanged.connect(lambda *_: self._selection_changed())
         header = self.table.horizontalHeader()
         header.setSectionsMovable(True)
@@ -251,15 +338,17 @@ class AdvancedPage(QWidget):
         for heading in (header, frozen.horizontalHeader()):
             heading.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             heading.customContextMenuRequested.connect(
-                lambda position, h=heading: self._column_menu(h.mapToGlobal(position)))
+                lambda position, h=heading: self._column_menu(h.mapToGlobal(position))
+            )
         frozen.horizontalHeader().setSectionsClickable(True)
         frozen.horizontalHeader().setSortIndicatorShown(True)
         frozen.horizontalHeader().setSortIndicator(self.model.column, Qt.SortOrder.AscendingOrder)
         frozen.horizontalHeader().setMinimumSectionSize(34)
         self._shown = {service.key for service in services.shown(self.storage.settings)}
         for number, column in enumerate(COLUMNS):
-            self.table.setColumnHidden(number, not self._offered(column.key)
-                                       or column.key in self.storage.settings.hidden_columns)
+            self.table.setColumnHidden(
+                number, not self._offered(column.key) or column.key in self.storage.settings.hidden_columns
+            )
 
     def _build_actions(self) -> Flow:
         """The line below the table."""
@@ -284,8 +373,14 @@ class AdvancedPage(QWidget):
         self.count.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.count.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         actions = Flow()
-        for widget in (self.refresh_button, self.test_button, self.test_selected_button,
-                       self.cancel_button, self.count, self.unusable_button):
+        for widget in (
+            self.refresh_button,
+            self.test_button,
+            self.test_selected_button,
+            self.cancel_button,
+            self.count,
+            self.unusable_button,
+        ):
             actions.addWidget(widget)
         return actions
 
@@ -314,21 +409,30 @@ class AdvancedPage(QWidget):
         title.setBold(True)
         column = COLUMNS[INDEX[key]]
         needed = QFontMetrics(title).horizontalAdvance(tr(column.title)) + 18
-        texts = [tr(name) for name in STATUS_NAMES.values()] if key == "status" else \
-            [tr(VERDICT_NAMES[status]) for status in (FULL, services.COUNTRY, services.UNSURE)] \
-            if key in services.ALL else []
+        texts = (
+            [tr(name) for name in STATUS_NAMES.values()]
+            if key == "status"
+            else [tr(VERDICT_NAMES[status]) for status in (FULL, services.COUNTRY, services.UNSURE)]
+            if key in services.ALL
+            else []
+        )
         metrics = self.table.fontMetrics()
         # The status column is sorted at first, so its title also has an arrow.
-        return max([needed + (18 if key == "status" else 0),
-                    *(metrics.horizontalAdvance(text) + 26 for text in texts)])
+        return max(
+            [
+                needed + (18 if key == "status" else 0),
+                *(metrics.horizontalAdvance(text) + 26 for text in texts),
+            ]
+        )
 
     def _size_columns(self) -> None:
         """As wide as the user made them, or else as their texts need."""
         metrics, wide = self.table.fontMetrics(), dict(self._usual)
         for key, room in (("country", 26 + FLAG.width()), ("name", 26), ("protocol", 26)):
             texts = {cell_text(key, server, None, False) for server in self.servers}
-            wide[key] = min(240, max([wide[key], *(metrics.horizontalAdvance(text) + room
-                                                   for text in texts)]))
+            wide[key] = min(
+                240, max([wide[key], *(metrics.horizontalAdvance(text) + room for text in texts)])
+            )
         self._sizing = True
         for key, width in {**wide, **self.storage.settings.column_widths}.items():
             if key in INDEX and not self.table.isColumnHidden(INDEX[key]):
@@ -337,8 +441,10 @@ class AdvancedPage(QWidget):
 
     def _column_resized(self, column: int, before: int, now: int) -> None:
         header = self.table.horizontalHeader()
-        last = max((header.visualIndex(n) for n in range(len(COLUMNS))
-                    if not self.table.isColumnHidden(n)), default=-1)
+        last = max(
+            (header.visualIndex(n) for n in range(len(COLUMNS)) if not self.table.isColumnHidden(n)),
+            default=-1,
+        )
         if self._sizing or not before or not now or header.visualIndex(column) == last:
             return  # Not the user: shown, hidden, or stretched to the edge.
         self.storage.settings.column_widths[COLUMNS[column].key] = now
@@ -378,8 +484,15 @@ class AdvancedPage(QWidget):
         self.disconnect_button.clicked.connect(self.disconnect_asked)
         self.services_button = QPushButton(tr("Check streaming services again"))
         self.services_button.clicked.connect(self.check_services)
-        for widget in (self.status_detail, self.usage, self.services, self.connect_button,
-                       self.best_button, self.disconnect_button, self.services_button):
+        for widget in (
+            self.status_detail,
+            self.usage,
+            self.services,
+            self.connect_button,
+            self.best_button,
+            self.disconnect_button,
+            self.services_button,
+        ):
             layout.addWidget(widget)
         self.tor = TorPanel()
         layout.addWidget(self.tor)
@@ -393,9 +506,15 @@ class AdvancedPage(QWidget):
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         self.details = {}
         for key, title in (
-            ("name", tr("Server")), ("address", tr("Address")), ("country", tr("Country")),
-            ("protocol", tr("Protocol")), ("exit", tr("Exit address")), ("uptime", tr("Uptime")),
-            ("logs", tr("Keeps logs")), ("operator", tr("Operator")), ("message", tr("Message")),
+            ("name", tr("Server")),
+            ("address", tr("Address")),
+            ("country", tr("Country")),
+            ("protocol", tr("Protocol")),
+            ("exit", tr("Exit address")),
+            ("uptime", tr("Uptime")),
+            ("logs", tr("Keeps logs")),
+            ("operator", tr("Operator")),
+            ("message", tr("Message")),
             ("source", tr("Source")),
         ):
             value = label("–", wrap=True)
@@ -430,9 +549,20 @@ class AdvancedPage(QWidget):
         ordered = sorted(counts.items(), key=lambda item: (-item[1][1], item[0]))
         # Ticked countries stay in the list even while they have no server.
         missing = [code for code in self.filters.countries if code not in counts]
-        self.country_menu.fill([("", [
-            *((code, f"{countries.name(code, name)} ({count})") for code, (name, count) in ordered),
-            *((code, f"{countries.name(code)} (0)") for code in missing)])])
+        self.country_menu.fill(
+            [
+                (
+                    "",
+                    [
+                        *(
+                            (code, f"{countries.name(code, name)} ({count})")
+                            for code, (name, count) in ordered
+                        ),
+                        *((code, f"{countries.name(code)} (0)") for code in missing),
+                    ],
+                )
+            ]
+        )
         self.country_menu.set_ticked(self.filters.countries)
         self._size_columns()
         self.refresh()
@@ -445,8 +575,14 @@ class AdvancedPage(QWidget):
     def _show_filters(self) -> None:
         """Make the widgets show the filters."""
         f = self.filters
-        boxes = (self.match_box, self.protocol_box, *self.numbers.values(), self.offline_box,
-                 self.star_box, self.same_box)
+        boxes = (
+            self.match_box,
+            self.protocol_box,
+            *self.numbers.values(),
+            self.offline_box,
+            self.star_box,
+            self.same_box,
+        )
         for box in boxes:
             box.blockSignals(True)
         self.country_menu.set_ticked(f.countries)
@@ -467,16 +603,22 @@ class AdvancedPage(QWidget):
         count = f.count_more() + f.favourites
         arrow = "▴" if self.more_button.isChecked() else "▾"
         self.more_button.setText(
-            (tr("More filters ({n})", n=count) if count else tr("More filters")) + " " + arrow)
+            (tr("More filters ({n})", n=count) if count else tr("More filters")) + " " + arrow
+        )
 
     def _filters_changed(self, *_) -> None:
         self.filters = Filters(
-            countries=self.country_menu.ticked(), services=self.service_menu.ticked(),
-            any_service=self.match_box.currentData(), statuses=self.status_menu.ticked(),
+            countries=self.country_menu.ticked(),
+            services=self.service_menu.ticked(),
+            any_service=self.match_box.currentData(),
+            statuses=self.status_menu.ticked(),
             sources=self.source_menu.ticked(),
-            hide_unusable=self.offline_box.isChecked(), protocol=self.protocol_box.currentData(),
-            same_country=self.same_box.isChecked(), favourites=self.star_box.isChecked(),
-            **{name: box.value() for name, box in self.numbers.items()})
+            hide_unusable=self.offline_box.isChecked(),
+            protocol=self.protocol_box.currentData(),
+            same_country=self.same_box.isChecked(),
+            favourites=self.star_box.isChecked(),
+            **{name: box.value() for name, box in self.numbers.items()},
+        )
         self.storage.settings.filters = self.filters.save()
         self._show_filters()
         self.storage.save_settings()
@@ -497,9 +639,11 @@ class AdvancedPage(QWidget):
         search, found = self.search_box.text(), []
         for server in self.servers:
             result = self.storage.results.get(server.key)
-            if server.key not in hidden and self.filters.fits(
-                    server, result, search=search, favourite=server.key in favourites) and (
-                    unusable or self.filters.passes(server, result)):
+            if (
+                server.key not in hidden
+                and self.filters.fits(server, result, search=search, favourite=server.key in favourites)
+                and (unusable or self.filters.passes(server, result))
+            ):
                 found.append(server)
         return found
 
@@ -509,15 +653,29 @@ class AdvancedPage(QWidget):
         favourites, found = self.storage.settings.favourites, []
         for server in self.servers:
             result = results.get(server.key)
-            if server.key in self.storage.settings.hidden or not others.fits(
-                    server, result, search=self.search_box.text(),
-                    favourite=server.key in favourites) or not others.passes(server, result):
+            if (
+                server.key in self.storage.settings.hidden
+                or not others.fits(
+                    server, result, search=self.search_box.text(), favourite=server.key in favourites
+                )
+                or not others.passes(server, result)
+            ):
                 continue
-            value = server.sessions if name == "max_users" else \
-                server.uptime_ms / 3_600_000 if name == "min_uptime" else \
-                None if not result else result.ping if name == "max_ping" else \
-                result.speed or None if name == "min_speed" else \
-                100 * result.good / result.tried if result.tried else None
+            value = (
+                server.sessions
+                if name == "max_users"
+                else server.uptime_ms / 3_600_000
+                if name == "min_uptime"
+                else None
+                if not result
+                else result.ping
+                if name == "max_ping"
+                else result.speed or None
+                if name == "min_speed"
+                else 100 * result.good / result.tried
+                if result.tried
+                else None
+            )
             if value is not None:
                 found.append(value)
         return found
@@ -539,32 +697,43 @@ class AdvancedPage(QWidget):
     def refresh(self) -> None:
         self.model.show(self._matches())
         count = len(self.model.rows)
-        self.count.setText(self._tested or tr(
-            "{shown} of {total} servers", shown=count, total=len(self.servers)))
+        self.count.setText(
+            self._tested or tr("{shown} of {total} servers", shown=count, total=len(self.servers))
+        )
         unusable = {} if self.filters.statuses or self._testing else self._unusable()
         self.unusable_button.setVisible(bool(unusable))
         self.unusable_button.setText(
-            tr("Show unusable servers ({kinds})", kinds=", ".join(
-                f"{tr(STATUS_NAMES[status])}: {count}" for status, count in unusable.items()))
-            if self.filters.hide_unusable else tr("Hide unusable"))
+            tr(
+                "Show unusable servers ({kinds})",
+                kinds=", ".join(f"{tr(STATUS_NAMES[status])}: {count}" for status, count in unusable.items()),
+            )
+            if self.filters.hide_unusable
+            else tr("Hide unusable")
+        )
         self.clear_button.setEnabled(bool(self.search_box.text()) or self.filters != Filters())
         self.table.setVisible(count > 0)
         self.empty.setVisible(count == 0)
         self.empty.setText(
-            tr("Loading servers…") if self._loading and not self.servers
+            tr("Loading servers…")
+            if self._loading and not self.servers
             else tr("No servers loaded. Check your internet connection, then choose Update list.")
-            if not self.servers else self._why_none())
+            if not self.servers
+            else self._why_none()
+        )
         self._selection_changed()
 
     def _why_none(self) -> str:
         results = self.storage.results
-        if any(self.filters.unanswered(server, results.get(server.key))
-               for server in self._to_test()):
-            return tr("No tested servers match these filters, but some servers have not been "
-                      "fully tested yet. Choose “Test shown servers”.")
+        if any(self.filters.unanswered(server, results.get(server.key)) for server in self._to_test()):
+            return tr(
+                "No tested servers match these filters, but some servers have not been "
+                "fully tested yet. Choose “Test shown servers”."
+            )
         if self.unusable_button.isVisibleTo(self):
-            return tr("None of these servers worked in the latest test. Test them again later, or "
-                      "choose another country.")
+            return tr(
+                "None of these servers worked in the latest test. Test them again later, or "
+                "choose another country."
+            )
         return tr("No servers match these filters.")
 
     def _sort(self, column: int, order: Qt.SortOrder) -> None:
@@ -575,21 +744,35 @@ class AdvancedPage(QWidget):
     # -- selection ----------------------------------------------------------
 
     def selected(self) -> list[Server]:
-        return [self.model.rows[index.row()]
-                for index in self.table.selectionModel().selectedRows()
-                if index.row() < len(self.model.rows)]
+        return [
+            self.model.rows[index.row()]
+            for index in self.table.selectionModel().selectedRows()
+            if index.row() < len(self.model.rows)
+        ]
 
     def _selection_changed(self) -> None:
         chosen = self.selected()
         one = chosen[0] if len(chosen) == 1 else None
         result = self.storage.results.get(one.key) if one else None
-        values = {} if not one else {
-            "name": one.hostname, "address": one.ip, "logs": one.log_policy, "message": one.message,
-            **{key: cell_text(key, one, result, False)
-               for key in ("country", "protocol", "exit", "uptime", "operator", "source")}}
+        values = (
+            {}
+            if not one
+            else {
+                "name": one.hostname,
+                "address": one.ip,
+                "logs": one.log_policy,
+                "message": one.message,
+                **{
+                    key: cell_text(key, one, result, False)
+                    for key in ("country", "protocol", "exit", "uptime", "operator", "source")
+                },
+            }
+        )
         self.selected_services.show_results(
-            result.services if result else {}, one.country_code if one else "",
-            self._confirmed.seen_by("netflix", result.address) if result else ())
+            result.services if result else {},
+            one.country_code if one else "",
+            self._confirmed.seen_by("netflix", result.address) if result else (),
+        )
         for key, widget in self.details.items():
             widget.setText(values.get(key) or "–")
         self._update_buttons()
@@ -642,18 +825,24 @@ class AdvancedPage(QWidget):
         menu.addAction(tr("Test"), lambda: self.test_selected.emit(chosen)).setEnabled(idle)
         menu.addSeparator()
         stars = self.storage.settings.favourites
-        menu.addAction(tr("Add to favourites") if any(s.key not in stars for s in chosen)
-                       else tr("Remove from favourites"), self._toggle_favourite)
+        menu.addAction(
+            tr("Add to favourites")
+            if any(s.key not in stars for s in chosen)
+            else tr("Remove from favourites"),
+            self._toggle_favourite,
+        )
         menu.addAction(tr("Never show this server"), lambda: self._toggle("hidden", chosen))
         menu.addSeparator()
-        menu.addAction(tr("Copy address"), lambda: QGuiApplication.clipboard().setText(
-            "\n".join(server.ip for server in chosen)))
+        menu.addAction(
+            tr("Copy address"),
+            lambda: QGuiApplication.clipboard().setText("\n".join(server.ip for server in chosen)),
+        )
         mine = [server for server in chosen if server.source == sources.OWN]
         if mine:
-            menu.addAction(tr("Remove from my profiles"),
-                           lambda: self.remove_profiles.emit(mine)).setEnabled(idle)
-        export = menu.addAction(tr("Save profile…"),
-                                lambda: self.export_profile.emit(chosen[0]))
+            menu.addAction(tr("Remove from my profiles"), lambda: self.remove_profiles.emit(mine)).setEnabled(
+                idle
+            )
+        export = menu.addAction(tr("Save profile…"), lambda: self.export_profile.emit(chosen[0]))
         export.setEnabled(len(chosen) == 1)
         menu.exec(self.table.viewport().mapToGlobal(position))
 
@@ -676,9 +865,13 @@ class AdvancedPage(QWidget):
         settings = self.storage.settings
         # A service taken out in the settings keeps the choice for when it comes back.
         settings.hidden_columns = [
-            column.key for n, column in enumerate(COLUMNS)
-            if self.table.isColumnHidden(n) and self._offered(column.key)
-            or not self._offered(column.key) and column.key in settings.hidden_columns]
+            column.key
+            for n, column in enumerate(COLUMNS)
+            if self.table.isColumnHidden(n)
+            and self._offered(column.key)
+            or not self._offered(column.key)
+            and column.key in settings.hidden_columns
+        ]
         self.storage.save_settings()
 
     def export_csv(self, path: str, rows: list[Server] | None = None) -> None:
@@ -690,26 +883,44 @@ class AdvancedPage(QWidget):
             writer.writerow([tr(column.title) for column in columns])
             for server in self.model.rows if rows is None else rows:
                 result = self.storage.results.get(server.key)
-                values = [cell_text(c.key, server, result, server.key in favourites)
-                          for c in columns]
+                values = [cell_text(c.key, server, result, server.key in favourites) for c in columns]
                 values[columns.index(COLUMNS[INDEX["local"]])] = ", ".join(
                     f"{services.ALL[key].name} {mark(verdict(server, result, services.ALL[key]))}"
-                    for key in local_results(server, result))
+                    for key in local_results(server, result)
+                )
                 # A volunteer's text must not become a formula in a spreadsheet.
                 writer.writerow(["'" + v if v[:1] in "=+-@\t" and v else v for v in values])
 
     # -- what the window tells us to show -----------------------------------
 
-    def show_state(self, *, state: str, detail: str, shade: str, found: dict,
-                   code: str, busy: bool, active: bool, testing: bool, loading: bool, done: int,
-                   total: int, can_check: bool, usage: str,
-                   seen: list[tuple[str, bool | None]] = ()) -> None:
+    def show_state(
+        self,
+        *,
+        state: str,
+        detail: str,
+        shade: str,
+        found: dict,
+        code: str,
+        busy: bool,
+        active: bool,
+        testing: bool,
+        loading: bool,
+        done: int,
+        total: int,
+        can_check: bool,
+        usage: str,
+        seen: list[tuple[str, bool | None]] = (),
+    ) -> None:
         self._active, self._testing, self._loading = active, testing, loading
-        self.status.setText({
-            engine.DISCONNECTED: tr("Not connected"), engine.CONNECTING: tr("Connecting…"),
-            engine.CONNECTED: tr("Connected"), engine.RECONNECTING: tr("Reconnecting…"),
-            engine.FAILED: tr("Could not connect"),
-        }[state])
+        self.status.setText(
+            {
+                engine.DISCONNECTED: tr("Not connected"),
+                engine.CONNECTING: tr("Connecting…"),
+                engine.CONNECTED: tr("Connected"),
+                engine.RECONNECTING: tr("Reconnecting…"),
+                engine.FAILED: tr("Could not connect"),
+            }[state]
+        )
         color(self.status, shade)
         self.status_detail.setText(detail)
         self.status_detail.setVisible(bool(detail))

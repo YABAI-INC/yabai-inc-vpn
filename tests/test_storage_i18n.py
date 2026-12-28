@@ -36,9 +36,19 @@ def test_round_trip_and_expiry(tmp_path):
 
 
 def test_damaged_files_are_survived(tmp_path):
-    (tmp_path / "settings.json").write_text(json.dumps({
-        "parallel_tests": 9999, "services": ["disney", 7], "leak_protection": "no", "unknown": 1, "theme": "pink",
-        "favourites": ["a", 3], "language": "xx"}))
+    (tmp_path / "settings.json").write_text(
+        json.dumps(
+            {
+                "parallel_tests": 9999,
+                "services": ["disney", 7],
+                "leak_protection": "no",
+                "unknown": 1,
+                "theme": "pink",
+                "favourites": ["a", 3],
+                "language": "xx",
+            }
+        )
+    )
     (tmp_path / "results.json").write_text("{broken")
     (tmp_path / "servers.json").write_text('{"header": 5, "rows": []}')
     damaged = Storage(tmp_path)
@@ -50,14 +60,16 @@ def test_damaged_files_are_survived(tmp_path):
 
 
 def test_older_files_are_understood(tmp_path):
-    (tmp_path / "results.json").write_text(json.dumps(
-        {"vpn1|1.2.3.4": {"ping": 5, "ping_time": time.time(), "netflix": "full"}}))
+    (tmp_path / "results.json").write_text(
+        json.dumps({"vpn1|1.2.3.4": {"ping": 5, "ping_time": time.time(), "netflix": "full"}})
+    )
     (tmp_path / "settings.json").write_text('{"country": "Japan", "netflix_test_count": 5}')
     old = Storage(tmp_path)
     assert old.results == {} and old.settings.country == "Japan"
     # Version 0.3 knew only Netflix.
-    (tmp_path / "results.json").write_text(json.dumps(
-        {"vpn1|1.2.3.4": {"time": time.time(), "status": OK, "netflix": "full", "region": "JP"}}))
+    (tmp_path / "results.json").write_text(
+        json.dumps({"vpn1|1.2.3.4": {"time": time.time(), "status": OK, "netflix": "full", "region": "JP"}})
+    )
     (tmp_path / "settings.json").write_text('{"test_netflix": true, "language": "ja"}')
     old = Storage(tmp_path)
     assert old.results["vpn1|1.2.3.4"].services == {} and old.settings.language == "ja"
@@ -115,9 +127,12 @@ def _texts():
     """Every text the code asks to translate."""
     for path in (ROOT / "immersionvpn").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if (isinstance(node, ast.Call)
-                    and getattr(node.func, "attr", getattr(node.func, "id", "")) in ("tr", "N_")
-                    and node.args and isinstance(node.args[0], ast.Constant)):
+            if (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "attr", getattr(node.func, "id", "")) in ("tr", "N_")
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
                 yield node.args[0].value
 
 
@@ -127,8 +142,11 @@ OTHERS = [code for code in storage.LANGUAGES if code not in ("", "en")] + list(I
 
 
 def load(language):
-    return json.loads((FURTHER / f"{language}.json").read_text(encoding="utf-8")) \
-        if language in INDEX else i18n.load(language)
+    return (
+        json.loads((FURTHER / f"{language}.json").read_text(encoding="utf-8"))
+        if language in INDEX
+        else i18n.load(language)
+    )
 
 
 @pytest.mark.parametrize("language", OTHERS)
@@ -162,10 +180,19 @@ def test_every_language_file_can_be_chosen():
     assert not set(INDEX) & set(storage.LANGUAGES)
 
 
-@pytest.mark.parametrize("wanted, language", [
-    (["ja-JP"], "ja"), (["de-AT", "en"], "de"), (["pt-BR"], "pt"), (["zh-Hant-HK"], "zh_TW"),
-    (["zh_TW"], "zh_TW"), (["zh-Hans-CN"], "zh_CN"), (["fi-FI", "fr-FR"], "fr"), (["fi"], "en"),
-])
+@pytest.mark.parametrize(
+    "wanted, language",
+    [
+        (["ja-JP"], "ja"),
+        (["de-AT", "en"], "de"),
+        (["pt-BR"], "pt"),
+        (["zh-Hant-HK"], "zh_TW"),
+        (["zh_TW"], "zh_TW"),
+        (["zh-Hans-CN"], "zh_CN"),
+        (["fi-FI", "fr-FR"], "fr"),
+        (["fi"], "en"),
+    ],
+)
 def test_follows_the_computers_language(monkeypatch, wanted, language):
     class System:
         @staticmethod
@@ -205,8 +232,7 @@ def test_only_the_expected_openvpn_is_run(monkeypatch):
     body = b"the real one"
     right = dataclasses.replace(programs.OPENVPN, sha256=hashlib.sha256(body).hexdigest())
     monkeypatch.setattr(web, "get", lambda *a, **k: web.Page(200, "", body))
-    monkeypatch.setattr(programs.subprocess, "run",
-                        lambda *a, **k: started.append(a) or Ended)
+    monkeypatch.setattr(programs.subprocess, "run", lambda *a, **k: started.append(a) or Ended)
     programs.install(right)
     assert started
 

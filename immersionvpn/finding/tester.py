@@ -5,6 +5,7 @@ tunnel.py), opens web pages from the server's country and, for promising
 servers, measures how fast data arrives. The computer's own connection is not
 touched, so the user stays online and nothing needs administrator rights.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -67,43 +68,63 @@ class Options:
     confirmed: Confirmed | None = None  # What members saw, and the account to see more with.
 
     @classmethod
-    def from_settings(cls, settings: Settings, quick: bool = False,
-                      extra: Iterable[services.Service] = (),
-                      confirmed: Confirmed | None = None) -> Options:
+    def from_settings(
+        cls,
+        settings: Settings,
+        quick: bool = False,
+        extra: Iterable[services.Service] = (),
+        confirmed: Confirmed | None = None,
+    ) -> Options:
         wanted = tuple(services.wanted(settings))
         # The advanced view has a column for each service offered, whatever is ticked.
-        also = () if quick else tuple({
-            s.key: s for s in (*services.shown(settings), *extra) if s not in wanted}.values())
-        return cls(wanted, also, settings.test_local and not quick, settings.test_speed,
-                   settings.speed_test_count, settings.parallel_tests, settings.test_seconds,
-                   settings.full_retries, quick, settings.account_checks,
-                   settings.first_profile_only, confirmed)
+        also = (
+            ()
+            if quick
+            else tuple({s.key: s for s in (*services.shown(settings), *extra) if s not in wanted}.values())
+        )
+        return cls(
+            wanted,
+            also,
+            settings.test_local and not quick,
+            settings.test_speed,
+            settings.speed_test_count,
+            settings.parallel_tests,
+            settings.test_seconds,
+            settings.full_retries,
+            quick,
+            settings.account_checks,
+            settings.first_profile_only,
+            confirmed,
+        )
 
 
 def verdict(server: Server, result: TestResult | None, service: services.Service) -> str:
     """Empty if this service has not been tested on this server."""
-    return services.verdict(
-        service, result and result.services.get(service.key), server.country_code)
+    return services.verdict(service, result and result.services.get(service.key), server.country_code)
 
 
 def works_with(server: Server, result: TestResult | None, service: services.Service) -> bool:
-    return bool(result and result.status == OK and services.works(
-        service, result.services.get(service.key), server.country_code))
+    return bool(
+        result
+        and result.status == OK
+        and services.works(service, result.services.get(service.key), server.country_code)
+    )
 
 
-def missing(server: Server, result: TestResult,
-            wanted: Iterable[services.Service] = services.MAJOR) -> int:
+def missing(server: Server, result: TestResult, wanted: Iterable[services.Service] = services.MAJOR) -> int:
     """How many of the wanted services were tested and do not work."""
-    return sum(service.key in result.services and not works_with(server, result, service)
-               for service in wanted)
+    return sum(
+        service.key in result.services and not works_with(server, result, service) for service in wanted
+    )
 
 
-def answers_all(server: Server, result: TestResult,
-                wanted: Iterable[services.Service]) -> bool:
+def answers_all(server: Server, result: TestResult, wanted: Iterable[services.Service]) -> bool:
     """Whether nothing more has to be tested to judge a server by these services."""
     return result.status != OK or all(
-        service.key in result.services for service in wanted
-        if services.offered_in(service, server.country_code))
+        service.key in result.services
+        for service in wanted
+        if services.offered_in(service, server.country_code)
+    )
 
 
 def waiting_time(server: Server, result: TestResult) -> float:
@@ -118,24 +139,28 @@ def waiting_time(server: Server, result: TestResult) -> float:
     return 8 * (result.ping or 1000) / 1000 + 16 / speed + crowded
 
 
-def cost(server: Server, result: TestResult,
-         wanted: Iterable[services.Service] = services.MAJOR) -> float:
+def cost(server: Server, result: TestResult, wanted: Iterable[services.Service] = services.MAJOR) -> float:
     """What decides the order: each missing service weighs as much as a slow line."""
     unsure = sum(verdict(server, result, service) == services.UNSURE for service in wanted)
     shared = result.address not in ("", server.ip)
-    return (waiting_time(server, result) + MISSING_COST * missing(server, result, wanted)
-            + (UNSURE_COST + SHARED_COST * shared) * unsure)
+    return (
+        waiting_time(server, result)
+        + MISSING_COST * missing(server, result, wanted)
+        + (UNSURE_COST + SHARED_COST * shared) * unsure
+    )
 
 
-def rank(servers: Iterable[Server], results: dict[str, TestResult],
-         wanted: Iterable[services.Service] = services.MAJOR) -> list[Server]:
+def rank(
+    servers: Iterable[Server],
+    results: dict[str, TestResult],
+    wanted: Iterable[services.Service] = services.MAJOR,
+) -> list[Server]:
     """Working servers, best first."""
     working = [s for s in servers if (r := results.get(s.key)) and r.status == OK]
     return sorted(working, key=lambda s: cost(s, results[s.key], wanted))
 
 
-def run(servers: Iterable[Server], options: Options, report: Report,
-        cancel: threading.Event) -> None:
+def run(servers: Iterable[Server], options: Options, report: Report, cancel: threading.Event) -> None:
     """Test servers and return when finished. Call this from a background thread."""
     warm_up()  # Slow work first, so that it does not disturb the measurements.
     # The proactor loop, Windows' default, is slower with this many small packets
@@ -188,10 +213,12 @@ class _Run:
                 if left <= 0 and found:
                     break
                 _, waiting = await asyncio.wait(
-                    waiting, timeout=left if found else None,
-                    return_when=asyncio.FIRST_COMPLETED)
-                promising = sum(not missing(server, self.results[server.key], self.options.services)
-                                for server, _ in self.open.values())
+                    waiting, timeout=left if found else None, return_when=asyncio.FIRST_COMPLETED
+                )
+                promising = sum(
+                    not missing(server, self.results[server.key], self.options.services)
+                    for server, _ in self.open.values()
+                )
                 if promising >= PROMISING:
                     break
             self.settling = False
@@ -213,10 +240,9 @@ class _Run:
 
     async def _time_the_best(self) -> None:
         """Measure the likeliest servers until enough fast ones are found."""
-        queue = rank([server for server, _ in self.open.values()], self.results,
-                     self.options.services)
+        queue = rank([server for server, _ in self.open.values()], self.results, self.options.services)
         most = self.options.speed_count
-        queue = queue[:min(most, QUICK_TIMED) if self.options.quick else most]
+        queue = queue[: min(most, QUICK_TIMED) if self.options.quick else most]
         fast = 0
 
         async def worker() -> None:
@@ -265,8 +291,7 @@ class _Run:
         account = known.account(service.key) if known else None
         if not account or service not in self.options.services:
             return
-        left = min(self.options.account_checks, known.left_today(
-            service.key, self.options.account_checks))
+        left = min(self.options.account_checks, known.left_today(service.key, self.options.account_checks))
         sure = 0
         try:
             for server in rank(servers, self.results, self.options.services):
@@ -279,22 +304,30 @@ class _Run:
                     sure += 1
                 if sure >= WANTED or left <= 0:
                     return
-                if answer not in (services.UNSURE, netflix.CONFIRMED) or settled \
-                        or not result.address:
+                if answer not in (services.UNSURE, netflix.CONFIRMED) or settled or not result.address:
                     continue
                 left -= 1
                 known.checking = True
                 self.report(server, result)  # So that the user sees what is going on.
                 sees = await self._members_see(
-                    server, account, known.to_ask(service.key, result.address),
-                    self.options.first_profile_only)
+                    server,
+                    account,
+                    known.to_ask(service.key, result.address),
+                    self.options.first_profile_only,
+                )
                 if sees:
                     for number, works in sees.items():
                         known.learn(service.key, result.address, works, number)
-                    result = dataclasses.replace(result, services={
-                        **result.services, service.key: [
-                            known.apply(service.key, result.address, netflix.FULL),
-                            result.services[service.key][1]]})
+                    result = dataclasses.replace(
+                        result,
+                        services={
+                            **result.services,
+                            service.key: [
+                                known.apply(service.key, result.address, netflix.FULL),
+                                result.services[service.key][1],
+                            ],
+                        },
+                    )
                     self.results[server.key] = result
                     self.report(server, result)
                     sure += known.own_sees(service.key, result.address) is True
@@ -304,8 +337,9 @@ class _Run:
         finally:
             known.checking = False
 
-    async def _members_see(self, server: Server, account: Account,
-                           numbers: list[str], first_only: bool) -> dict[str, bool]:
+    async def _members_see(
+        self, server: Server, account: Account, numbers: list[str], first_only: bool
+    ) -> dict[str, bool]:
         """Whether this server works with these profiles, with ``first_only`` until one of them
         does. Those without a clear answer are left out."""
         kind = WireGuardTunnel if server.config.proto == "wireguard" else Tunnel
@@ -378,8 +412,7 @@ class _Run:
                     tunnel.close()
             return
 
-    async def _look_around(self, server: Server, result: TestResult, tunnel: Tunnel,
-                           deadline: float) -> None:
+    async def _look_around(self, server: Server, result: TestResult, tunnel: Tunnel, deadline: float) -> None:
         async def where() -> None:
             for _ in range(2):
                 try:
@@ -401,10 +434,16 @@ class _Run:
                 found = await services.ask_through(tunnel, service)
             result.services[service.key] = list(found)
 
-        first = [service for service in (*self.options.services, *self.options.also)
-                 if services.offered_in(service, server.country_code)]
-        local = [service for service in services.local_to(server.country_code)
-                 if service not in first] if self.options.local else []
+        first = [
+            service
+            for service in (*self.options.services, *self.options.also)
+            if services.offered_in(service, server.country_code)
+        ]
+        local = (
+            [service for service in services.local_to(server.country_code) if service not in first]
+            if self.options.local
+            else []
+        )
         try:
             async with asyncio.timeout(max(3, deadline - time.monotonic())):
                 await asyncio.gather(where(), *map(watch, first))
@@ -419,8 +458,7 @@ class _Run:
         for service in (*first, *local):
             result.services.setdefault(service.key, [netflix.ERROR, ""])
         # Being let in is not enough: some servers then carry no traffic.
-        online = result.address or any(
-            status != netflix.ERROR for status, _ in result.services.values())
+        online = result.address or any(status != netflix.ERROR for status, _ in result.services.values())
         result.status = OK if online else BROKEN
 
 
@@ -433,7 +471,8 @@ async def measure_speed(tunnel: Tunnel, clip: str = "") -> float:
         parts = urlsplit(url)
         try:
             speed = await _download_speed(
-                tunnel, parts.hostname or "", parts._replace(scheme="", netloc="").geturl())
+                tunnel, parts.hostname or "", parts._replace(scheme="", netloc="").geturl()
+            )
         except (TunnelError, TimeoutError):
             continue
         if speed:
@@ -468,8 +507,7 @@ async def _download_speed(tunnel: Tunnel, host: str, path: str) -> float:
     try:
         downloads = [asyncio.create_task(download(c)) for c in connections]
         try:
-            await asyncio.wait(downloads, timeout=SPEED_SECONDS + 1,
-                               return_when=asyncio.FIRST_COMPLETED)
+            await asyncio.wait(downloads, timeout=SPEED_SECONDS + 1, return_when=asyncio.FIRST_COMPLETED)
         finally:
             for task in downloads:
                 task.cancel()

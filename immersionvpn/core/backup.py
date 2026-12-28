@@ -7,6 +7,7 @@ anywhere by this app itself, and there is no account.
 What belongs to one computer, such as the chosen programs, stays there. Imported VPN profiles
 hold keys and passwords, so they are only included when the user sets a password for the file.
 """
+
 from __future__ import annotations
 
 import base64
@@ -35,10 +36,26 @@ LOCKED = N_("The password for the profiles in this file is not correct.")
 
 # These describe this computer, or what happened on it.
 _STAYS = {
-    "notice_accepted", "tray_explained", "last_server", "split_mode", "split_apps",
-    "start_with_system", "skipped_program", "sync_folder", "changed", "use_tor", "advanced",
-    "country", "filters", "column_widths", "side_width",
-    "host_accepted", "host_guests", "host_speed", "host_port"}
+    "notice_accepted",
+    "tray_explained",
+    "last_server",
+    "split_mode",
+    "split_apps",
+    "start_with_system",
+    "skipped_program",
+    "sync_folder",
+    "changed",
+    "use_tor",
+    "advanced",
+    "country",
+    "filters",
+    "column_widths",
+    "side_width",
+    "host_accepted",
+    "host_guests",
+    "host_speed",
+    "host_port",
+}
 SHARED = tuple(each.name for each in fields(Settings) if each.name not in _STAYS)
 
 
@@ -53,23 +70,31 @@ def shared(settings: Settings) -> dict:
 
 # -- the file ---------------------------------------------------------------
 
+
 def _lock(password: str, salt: bytes):
     from cryptography.fernet import Fernet
     from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
-    key = Scrypt(salt=salt, length=32, n=2 ** 15, r=8, p=1).derive(password.encode())
+    key = Scrypt(salt=salt, length=32, n=2**15, r=8, p=1).derive(password.encode())
     return Fernet(base64.urlsafe_b64encode(key))
 
 
 def pack(storage: Storage, password: str = "") -> str:
     header, rows = storage.kept_rows()
-    data = {"kind": _KIND, "changed": storage.settings.changed or time.time(),
-            "settings": shared(storage.settings), "header": header, "servers": rows}
+    data = {
+        "kind": _KIND,
+        "changed": storage.settings.changed or time.time(),
+        "settings": shared(storage.settings),
+        "header": header,
+        "servers": rows,
+    }
     if password and storage.profiles:
         salt = os.urandom(16)
         secret = json.dumps({name: asdict(item) for name, item in storage.profiles.items()})
-        data["profiles"] = {"salt": base64.b64encode(salt).decode(),
-                            "data": _lock(password, salt).encrypt(secret.encode()).decode()}
+        data["profiles"] = {
+            "salt": base64.b64encode(salt).decode(),
+            "data": _lock(password, salt).encrypt(secret.encode()).decode(),
+        }
     return json.dumps(data, indent=1, ensure_ascii=False)
 
 
@@ -78,8 +103,7 @@ def _parse(text: str) -> dict:
         data = json.loads(text)
     except ValueError:
         data = None
-    if not isinstance(data, dict) or data.get("kind") != _KIND \
-            or not isinstance(data.get("settings"), dict):
+    if not isinstance(data, dict) or data.get("kind") != _KIND or not isinstance(data.get("settings"), dict):
         raise BackupError(UNREADABLE)
     return data
 
@@ -94,8 +118,7 @@ def unpack(storage: Storage, text: str, password: str = "") -> None:
     profiles = {}
     if password and isinstance(data.get("profiles"), dict):
         profiles = _open_profiles(data["profiles"], password)
-    given = {name: value for name, value in modern(data["settings"]).items()
-             if name in SHARED}
+    given = {name: value for name, value in modern(data["settings"]).items() if name in SHARED}
     if given.get("language") not in LANGUAGES:  # One that was added on the other computer.
         given.pop("language", None)
     # Read like the app's own file: anything of the wrong type is left as it is here.
@@ -106,8 +129,7 @@ def unpack(storage: Storage, text: str, password: str = "") -> None:
             setattr(merged, name, before[name])
     merged.tidy()
     when = data.get("changed")
-    merged.changed = when if isinstance(when, (int, float)) and 0 < when <= time.time() + 60 \
-        else time.time()
+    merged.changed = when if isinstance(when, (int, float)) and 0 < when <= time.time() + 60 else time.time()
     storage.settings.__dict__.update(merged.__dict__)
     storage.save_settings()
     if profiles:
@@ -135,11 +157,13 @@ def _add_servers(storage: Storage, data: dict) -> None:
     known = storage.load_listed()
     if known and known.split("\n", 1)[0] != header:
         return  # VPN Gate has changed its list since.
-    rows = {key: row for key, row in rows.items()
-            if isinstance(row, str) and "\n" not in row and key in storage.settings.favourites}
+    rows = {
+        key: row
+        for key, row in rows.items()
+        if isinstance(row, str) and "\n" not in row and key in storage.settings.favourites
+    }
     try:
-        good = {server.key: server.config.ca
-                for server in parse_feed("\n".join([header, *rows.values()]))}
+        good = {server.key: server.config.ca for server in parse_feed("\n".join([header, *rows.values()]))}
         # Only VPN Gate's own servers belong in its list; it signs all of them the same way.
         signed = {server.config.ca for server in parse_feed(known)} if known else set()
     except FeedError:
@@ -151,16 +175,22 @@ def _add_servers(storage: Storage, data: dict) -> None:
 
 # -- the shared folder ------------------------------------------------------
 
+
 def cloud_folders() -> list[tuple[str, str]]:
     """Folders on this computer that some program copies to the user's others."""
     home, found = Path.home(), []
     for name, places in (
-        ("OneDrive", [os.environ.get("OneDrive", ""), home / "OneDrive",
-                      home / "Library/CloudStorage/OneDrive-Personal"]),
+        (
+            "OneDrive",
+            [
+                os.environ.get("OneDrive", ""),
+                home / "OneDrive",
+                home / "Library/CloudStorage/OneDrive-Personal",
+            ],
+        ),
         ("Google Drive", [*_google_drives(), home / "Google Drive"]),
         ("Dropbox", [_dropbox(), home / "Dropbox", home / "Library/CloudStorage/Dropbox"]),
-        ("iCloud Drive", [home / "iCloudDrive",
-                          home / "Library/Mobile Documents/com~apple~CloudDocs"]),
+        ("iCloud Drive", [home / "iCloudDrive", home / "Library/Mobile Documents/com~apple~CloudDocs"]),
     ):
         for place in places:
             if place and Path(place).is_dir():
@@ -189,11 +219,16 @@ def _google_drives() -> list[Path]:
         name = ctypes.create_unicode_buffer(64)
         if not drives >> number & 1 or kernel.GetDriveTypeW(root) == 4:  # 4: on a network.
             continue
-        if kernel.GetVolumeInformationW(root, name, 64, None, None, None, None, 0) \
-                and "google drive" in name.value.lower():
+        if (
+            kernel.GetVolumeInformationW(root, name, 64, None, None, None, None, 0)
+            and "google drive" in name.value.lower()
+        ):
             try:
-                found += sorted(folder for folder in Path(root).iterdir()
-                                if folder.is_dir() and not folder.name.startswith((".", "$")))[:1]
+                found += sorted(
+                    folder
+                    for folder in Path(root).iterdir()
+                    if folder.is_dir() and not folder.name.startswith((".", "$"))
+                )[:1]
             except OSError:
                 continue
     return found
