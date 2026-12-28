@@ -8,6 +8,7 @@ import threading
 from multiprocessing.connection import Client
 
 import pytest
+from desk import FakeProcess, app, fake, until, win  # noqa: F401
 from PyQt6.QtWidgets import QApplication
 
 from immersionvpn.cli import line, program, terminal, words
@@ -20,8 +21,6 @@ from immersionvpn.finding.filters import Filters
 from immersionvpn.hosting import directory, host
 from immersionvpn.ui import hosting as ui_hosting
 from immersionvpn.vpn import engine, programs, splittunnel
-
-from desk import FakeProcess, app, fake, until, win  # noqa: F401
 
 
 @pytest.fixture

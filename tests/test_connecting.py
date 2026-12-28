@@ -1,16 +1,6 @@
 import threading
 
 import pytest
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox
-
-from immersionvpn.core import system, updates
-from immersionvpn.core.storage import FULL_UP, OFFLINE
-from immersionvpn.finding import netcheck, services
-from immersionvpn.ui import connecting, globe, window
-from immersionvpn.vpn import engine, killswitch
-
-
 from desk import (  # noqa: F401
     FakeProcess,
     app,
@@ -24,7 +14,14 @@ from desk import (  # noqa: F401
     until,
     win,
 )
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
+from immersionvpn.core import system, updates
+from immersionvpn.core.storage import FULL_UP, OFFLINE
+from immersionvpn.finding import netcheck, services
+from immersionvpn.ui import connecting, globe, window
+from immersionvpn.vpn import engine, killswitch
 
 # -- connecting ---------------------------------------------------------------
 

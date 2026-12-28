@@ -25,8 +25,7 @@ from .. import __version__
 from ..core import system
 from ..core.background import Background
 from ..core.storage import Settings
-from ..finding import services
-from ..finding import sources
+from ..finding import services, sources
 from ..finding.servers import Server
 from . import terminal
 from .words import Ask, Refused, Say, Work, country_of

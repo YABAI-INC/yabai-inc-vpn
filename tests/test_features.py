@@ -81,8 +81,9 @@ def test_the_last_server_and_favourites_are_one_click_away(win, servers, tmp_pat
 
 
 def test_favourites_are_remembered_for_longer_than_others(tmp_path, monkeypatch):
-    from immersionvpn.finding.servers import split_feed
     from conftest import feed
+
+    from immersionvpn.finding.servers import split_feed
 
     header, rows = split_feed(feed(row("a", "198.51.100.1"), row("b", "198.51.100.2")))
     kept = Storage(tmp_path)
@@ -485,6 +486,7 @@ def two(tmp_path):
 
 def test_settings_move_to_another_computer(two, tmp_path, monkeypatch):
     from conftest import feed
+
     from immersionvpn.finding.servers import split_feed
 
     one, other = two
@@ -566,7 +568,7 @@ def test_the_window_shares_what_is_changed(win, tmp_path, monkeypatch):
     win._sync_timer.setInterval(20)
     win._star(win.servers[0])
     until(lambda: (folder / backup.NAME).exists())
-    other = Storage((tmp_path / "other"))
+    other = Storage(tmp_path / "other")
     other.folder.mkdir()
     other.settings.sync_folder = str(folder)
     backup.fetch(other)

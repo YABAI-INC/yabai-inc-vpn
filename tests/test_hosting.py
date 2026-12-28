@@ -14,9 +14,10 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+from desk import app, connect, fake, until, win  # noqa: F401
 from PyQt6.QtCore import QPoint, QSize, Qt
 from PyQt6.QtTest import QTest
-from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from immersionvpn.core import web
 from immersionvpn.finding import sources
@@ -27,8 +28,6 @@ from immersionvpn.vpn.config import ServerConfig
 from immersionvpn.vpn.traffic import Stream
 from immersionvpn.vpn.tunnel import TunnelError
 from immersionvpn.vpn.wireguard import GUEST, WireGuardTunnel
-
-from desk import app, connect, fake, until, win  # noqa: F401
 
 HERE = ipaddress.IPv4Address("127.0.0.1").packed
 

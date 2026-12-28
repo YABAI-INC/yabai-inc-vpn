@@ -27,9 +27,10 @@ from pathlib import Path
 
 import certifi
 
-from ..core import browser as browsers, system, web
+from ..core import browser as browsers
+from ..core import system, web
 from ..core.i18n import N_
-from .engine import CONNECTED, CONNECTING, DISCONNECTED, FAILED, _NO_WINDOW
+from .engine import _NO_WINDOW, CONNECTED, CONNECTING, DISCONNECTED, FAILED
 
 log = logging.getLogger(__name__)
 

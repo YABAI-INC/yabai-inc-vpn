@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from desk import app, choose, fake, offered, run_test, until, win  # noqa: F401
 from PyQt6.QtCore import QPoint, QPointF, QSize, Qt
 from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtTest import QTest
@@ -16,9 +17,6 @@ from immersionvpn.finding.filters import Filters
 from immersionvpn.ui import columns, globe, theme, widgets, window
 from immersionvpn.ui.settings import SettingsDialog
 from immersionvpn.ui.widgets import StepBox
-
-from desk import app, choose, fake, offered, run_test, until, win  # noqa: F401
-
 
 # -- the two views ------------------------------------------------------------
 
@@ -202,7 +200,7 @@ def test_shift_and_the_wheel_go_sideways(win):
     assert bar.value() == 0
 
 
-def test_the_view_buttons_never_get_an_outline(win, app):  # noqa: F811
+def test_the_view_buttons_never_get_an_outline(win, app):
     """The focus wanders there when what had it disappears, so it must not show."""
     theme.apply(app, "light")
     win.activateWindow()

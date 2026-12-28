@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from contextlib import contextmanager
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 from .storage import ADDED, LANGUAGES
@@ -17,7 +17,7 @@ FOLDER = Path(__file__).resolve().parents[1] / "languages"
 _language = "en"
 
 
-@lru_cache(maxsize=None)
+@cache
 def load(language: str) -> dict[str, dict[str, str]]:
     path = ADDED.get(language) or FOLDER / f"{language}.json"
     return json.loads(path.read_text(encoding="utf-8"))

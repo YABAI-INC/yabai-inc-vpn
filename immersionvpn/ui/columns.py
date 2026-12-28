@@ -6,7 +6,6 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-
 from ..core import countries
 from ..core.i18n import N_, tr
 from ..core.storage import BROKEN, FULL_UP, OFFLINE, OK, REFUSED, TestResult

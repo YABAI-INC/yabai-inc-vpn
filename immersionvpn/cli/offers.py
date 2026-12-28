@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 
-
 from ..finding import services, sources
 from ..vpn import engine
 from . import terminal

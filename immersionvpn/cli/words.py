@@ -8,7 +8,6 @@ import unicodedata
 from collections.abc import Generator, Iterable
 from dataclasses import dataclass, fields
 
-
 from ..core import i18n
 from ..core.storage import LANGUAGES, Settings
 from ..finding import services, sources

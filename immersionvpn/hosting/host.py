@@ -153,7 +153,7 @@ class Host:
             problem = NOT_STARTED
         try:
             self._plan.rules("close_port")
-        except Exception as error:  # The helper removes it when it ends, too.
+        except Exception as error:  # noqa: BLE001  The helper removes it when it ends, too.
             log.warning("The firewall: %r", error)
         self._server = None
         self._say(state=OFF, problem=problem, guests=0)

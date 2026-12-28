@@ -29,10 +29,10 @@ from ..core import countries
 from ..core.i18n import N_, tr
 from ..core.storage import Storage
 from ..finding import services, sources
+from ..finding.confirmed import Confirmed
 from ..finding.filters import UNTESTED, UNUSABLE, Filters
 from ..finding.netflix import FULL
 from ..finding.servers import Server
-from ..finding.confirmed import Confirmed
 from ..finding.tester import verdict
 from ..vpn import engine
 from .columns import COLUMNS, INDEX, STATUS_NAMES, cell_text, local_results, source_name

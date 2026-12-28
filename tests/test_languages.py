@@ -108,7 +108,7 @@ def test_shared_settings_do_not_take_a_language_that_is_missing_here(github, tmp
     assert mine.settings.language == "ja"
 
 
-def test_adding_one_in_the_settings(github, win, monkeypatch):  # noqa: F811
+def test_adding_one_in_the_settings(github, win, monkeypatch):
     dialog = SettingsDialog(win.storage, win)
 
     def use(more):
@@ -130,7 +130,7 @@ def test_adding_one_in_the_settings(github, win, monkeypatch):  # noqa: F811
     assert not more.buttons["it"].isEnabled()
 
 
-def test_right_to_left_languages_mirror_the_window(github, win):  # noqa: F811
+def test_right_to_left_languages_mirror_the_window(github, win):
     languages.add(win.storage, "ar", "Arabic")
     for code, direction in (("ar", Qt.LayoutDirection.RightToLeft), ("en", Qt.LayoutDirection.LeftToRight)):
         win.storage.settings.language = code
@@ -138,7 +138,7 @@ def test_right_to_left_languages_mirror_the_window(github, win):  # noqa: F811
         assert QApplication.instance().layoutDirection() == direction
 
 
-def test_without_the_internet_it_can_be_tried_again(github, win):  # noqa: F811
+def test_without_the_internet_it_can_be_tried_again(github, win):
     saved = github.pop("index.json")
     more = LanguagesDialog(win.storage, win)
     until(lambda: not more.again.isHidden())

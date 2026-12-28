@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..core import browser, system, web
+from ..core import browser, system
 from ..core.i18n import N_
 
 log = logging.getLogger(__name__)

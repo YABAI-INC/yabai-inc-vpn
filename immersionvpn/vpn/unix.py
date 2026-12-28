@@ -348,7 +348,7 @@ def start_helper(words: Callable[[str], list[str]], reason: str, seconds: float)
                     if code in ((1,) if system.MAC else (126, 127)):
                         return None
                     if code:
-                        raise OSError(f"the helper ended with {code}")
+                        raise OSError(f"the helper ended with {code}") from None
                     if code == 0 and until is None:
                         until = time.monotonic() + seconds  # Allowed; now it only has to start.
                     continue

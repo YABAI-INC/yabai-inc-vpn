@@ -4,10 +4,11 @@ import time
 
 import pytest
 from conftest import profile
-from test_sources import WG
+from desk import GOOD, FakeProcess, app, choose, connect, fake, marks, offered, run_test, seen_in, until, win  # noqa: F401
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
+from test_sources import WG
 
 from immersionvpn.core import i18n, system
 from immersionvpn.core.storage import FULL_UP, LANGUAGES, OFFLINE, OK, Storage, TestResult
@@ -17,22 +18,6 @@ from immersionvpn.ui.columns import COLUMNS
 from immersionvpn.ui.settings import SettingsDialog
 from immersionvpn.vpn import engine, programs, tor, wireguard
 from immersionvpn.vpn.config import parse_wireguard
-
-from desk import (  # noqa: F401
-    FakeProcess,
-    GOOD,
-    app,
-    choose,
-    connect,
-    fake,
-    marks,
-    offered,
-    run_test,
-    seen_in,
-    until,
-    win,
-)
-
 
 # -- the simple screen --------------------------------------------------------
 

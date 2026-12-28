@@ -4,19 +4,19 @@ from __future__ import annotations
 
 import html
 from collections.abc import Callable, Iterable
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from PyQt6.QtCore import (
     QEasingCurve,
     QPoint,
-    QRect,
     QPointF,
+    QRect,
     QRectF,
     QSize,
+    Qt,
     QTimer,
     QVariantAnimation,
-    Qt,
     pyqtSignal,
 )
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
@@ -178,7 +178,7 @@ def label(text: str = "", name: str = "", center: bool = False, wrap: bool = Fal
 FLAG = QSize(28, 16)  # With room on its right.
 
 
-@lru_cache(maxsize=None)
+@cache
 def flag(code: str) -> QIcon:
     """A country's flag. Unknown ones are empty, but as wide. The sheet is made by tools/make_art.py."""
     sheet, codes = _flags()

@@ -6,7 +6,6 @@ import copy
 from collections.abc import Iterable
 from pathlib import Path
 
-
 from ..core import countries, i18n
 from ..finding import services, sources
 from ..finding.filters import Filters

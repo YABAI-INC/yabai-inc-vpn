@@ -347,7 +347,7 @@ def as_member(request):
 
 
 @pytest.fixture
-def check(authority, site, servers, known, monkeypatch):  # noqa: F811
+def check(authority, site, servers, known, monkeypatch):
     monkeypatch.setattr(tester, "ACCOUNT_PAUSE", 0)
     known.signed_in("netflix", COOKIES, "Me")
 
@@ -457,7 +457,7 @@ def test_it_is_found_out_which_profile_works_where_others_were_let_in(check, kno
     assert check([member_pages("192.0.2.1", NO)])[0] == [netflix.ORIGINALS]
 
 
-def test_confirmed_servers_come_first(servers):  # noqa: F811
+def test_confirmed_servers_come_first(servers):
     def result(status, speed):
         return tester.TestResult(
             status=tester.OK, ping=100, speed=speed, services={"netflix": [status, "JP"]}
@@ -472,7 +472,7 @@ def test_confirmed_servers_come_first(servers):  # noqa: F811
     assert tester.rank([first, second, third], results, [services.NETFLIX]) == [second, third, first]
 
 
-def test_servers_that_share_an_address_come_later_while_nothing_is_sure(servers):  # noqa: F811
+def test_servers_that_share_an_address_come_later_while_nothing_is_sure(servers):
     first, second = servers[0], servers[2]
     results = {
         server.key: tester.TestResult(
@@ -504,7 +504,7 @@ def netflix_site(monkeypatch):
     return asked
 
 
-def test_signing_in_tests_again_with_the_account(win, fake, netflix_site, monkeypatch):  # noqa: F811
+def test_signing_in_tests_again_with_the_account(win, fake, netflix_site, monkeypatch):
     choose(win, "JP")
     until(lambda: not win.cancel)
     button = win.simple.accuracy_button
@@ -537,7 +537,7 @@ def test_signing_in_tests_again_with_the_account(win, fake, netflix_site, monkey
     assert not button.isVisible()
 
 
-def test_what_goes_wrong_while_signing_in_is_said(win, netflix_site, monkeypatch):  # noqa: F811
+def test_what_goes_wrong_while_signing_in_is_said(win, netflix_site, monkeypatch):
     def closed(*_):
         raise signin.SignInError(signin.CLOSED)
 
@@ -562,7 +562,7 @@ def test_what_goes_wrong_while_signing_in_is_said(win, netflix_site, monkeypatch
     assert dialog._cancel.is_set()
 
 
-def test_signing_out_in_the_settings(win, netflix_site):  # noqa: F811
+def test_signing_out_in_the_settings(win, netflix_site):
     win.confirmed.signed_in("netflix", COOKIES, "Me")
     dialog = SettingsDialog(win.storage, win, "testing", win.confirmed)
     assert "Me" in dialog.account.text() and dialog.account_button.text() == "Sign out"
@@ -591,7 +591,7 @@ def close_menu(menu):
     until(lambda: not menu._busy)
 
 
-def test_choosing_other_profiles(win, fake, netflix_site, monkeypatch):  # noqa: F811
+def test_choosing_other_profiles(win, fake, netflix_site, monkeypatch):
     entered, warned = [], []
 
     def enter(cookies, number):
@@ -632,7 +632,7 @@ def test_choosing_other_profiles(win, fake, netflix_site, monkeypatch):  # noqa:
     assert win.confirmed.account("netflix").asked() == [B]
 
 
-def test_a_menu_with_nothing_ticked_changes_nothing(win, netflix_site):  # noqa: F811
+def test_a_menu_with_nothing_ticked_changes_nothing(win, netflix_site):
     cycle(win.confirmed, A, B)
     before, menu = win.confirmed.account("netflix"), win.simple.profile_menu
     open_menu(menu)
@@ -642,7 +642,7 @@ def test_a_menu_with_nothing_ticked_changes_nothing(win, netflix_site):  # noqa:
     assert win.confirmed.account("netflix") is before
 
 
-def test_profiles_are_looked_up_for_an_account_of_an_earlier_version(win, netflix_site):  # noqa: F811
+def test_profiles_are_looked_up_for_an_account_of_an_earlier_version(win, netflix_site):
     win.confirmed.signed_in("netflix", session(A), "First")
     menu = open_menu(win.simple.profile_menu)
     assert not menu.items
@@ -650,7 +650,7 @@ def test_profiles_are_looked_up_for_an_account_of_an_earlier_version(win, netfli
     assert list(menu.items) == [A, B] and menu.items[A].isChecked()
 
 
-def test_the_list_of_profiles_can_be_refreshed(win, netflix_site, monkeypatch):  # noqa: F811
+def test_the_list_of_profiles_can_be_refreshed(win, netflix_site, monkeypatch):
     cycle(win.confirmed, A, B)
     menu, sent = open_menu(win.simple.profile_menu), {A: "Renamed", C: "New"}  # B was deleted.
     monkeypatch.setattr(netflix, "profiles", lambda cookies: sent)
@@ -667,7 +667,7 @@ def test_the_list_of_profiles_can_be_refreshed(win, netflix_site, monkeypatch): 
     assert any("did not show your profiles" in each.text() for each in menu.list.actions())
 
 
-def test_the_profiles_are_listed_when_pointing_at_netflix(win, fake):  # noqa: F811
+def test_the_profiles_are_listed_when_pointing_at_netflix(win, fake):
     cycle(win.confirmed, A, B, C)
     win.confirmed.learn("netflix", "192.0.2.50", False, A)
     win.confirmed.learn("netflix", "192.0.2.50", True, B)

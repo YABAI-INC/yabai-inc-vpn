@@ -1,0 +1,44 @@
+{
+  "complex": {
+    "immersionvpn/__main__.py main": 11,
+    "immersionvpn/cli/connection.py do_connect": 13,
+    "immersionvpn/cli/line.py _advance": 11,
+    "immersionvpn/cli/listed.py do_test": 15,
+    "immersionvpn/cli/program.py do_apps": 15,
+    "immersionvpn/cli/program.py do_settings": 13,
+    "immersionvpn/finding/netflix.py check_through": 11,
+    "immersionvpn/finding/signin.py sign_in": 13,
+    "immersionvpn/finding/tester.py _everything": 12,
+    "immersionvpn/finding/tester.py _look_around": 11,
+    "immersionvpn/hosting/relay.py _confirmed": 12,
+    "immersionvpn/ui/columns.py cell_text": 19,
+    "immersionvpn/ui/columns.py sort_value": 16,
+    "immersionvpn/ui/connecting.py _on_vpn_state": 11,
+    "immersionvpn/ui/settings.py _defaults": 11,
+    "immersionvpn/ui/window.py closeEvent": 15,
+    "immersionvpn/ui/window.py settings_changed": 11,
+    "immersionvpn/vpn/config.py _login": 12,
+    "immersionvpn/vpn/config.py build_config": 11,
+    "immersionvpn/vpn/config.py from_plain": 11,
+    "immersionvpn/vpn/config.py parse_wireguard": 12,
+    "immersionvpn/vpn/engine.py _read_line": 12,
+    "immersionvpn/vpn/helper.py connect": 19,
+    "immersionvpn/vpn/killswitch.py block": 11,
+    "immersionvpn/vpn/rights.py _start_helper": 12,
+    "immersionvpn/vpn/tor.py _run": 12,
+    "immersionvpn/vpn/traffic.py get": 15,
+    "immersionvpn/vpn/traffic.py receive": 15,
+    "immersionvpn/vpn/tunnel.py _log_in": 12,
+    "tests/test_rights.py test_chosen_apps_are_split_and_let_go": 13,
+    "tools/make_art.py icon": 12
+  },
+  "long": {
+    "immersionvpn/finding/services.py": 985,
+    "immersionvpn/ui/advanced.py": 938,
+    "immersionvpn/ui/window.py": 945
+  },
+  "silenced": {
+    "noqa": 13,
+    "skipped tests": 12
+  }
+}

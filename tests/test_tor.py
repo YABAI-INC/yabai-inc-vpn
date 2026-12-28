@@ -8,8 +8,7 @@ import time
 
 import pytest
 
-from immersionvpn.core import browser
-from immersionvpn.core import web
+from immersionvpn.core import browser, web
 from immersionvpn.vpn import engine, tor
 
 

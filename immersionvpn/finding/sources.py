@@ -331,14 +331,14 @@ def collect(storage: Storage, report: Callable[[tuple[str, list[Server]]], None]
                 report((key, job.result()))
             except FeedError as error:
                 trouble = error
-            except Exception as error:  # Another site's surprise must not hide VPN Gate.
+            except Exception as error:  # noqa: BLE001  Another site's surprise must not hide VPN Gate.
                 log.warning("%s: %r", key, error)
     if storage.settings.use_mirrors:
         try:
             if servers := mirrors(storage):
                 report((GATE, servers))
                 trouble = None
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001  A second way; what failed first is told below.
             log.warning("Mirrors: %r", error)
     if trouble:
         raise trouble

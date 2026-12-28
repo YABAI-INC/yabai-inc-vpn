@@ -10,7 +10,8 @@ from __future__ import annotations
 import ctypes
 import ipaddress
 import logging
-from typing import Iterable, NamedTuple
+from collections.abc import Iterable
+from typing import NamedTuple
 
 log = logging.getLogger(__name__)
 

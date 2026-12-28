@@ -14,9 +14,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from immersionvpn.core import system
-from immersionvpn.vpn import engine, helper, killswitch, unix  # noqa: E402
-from immersionvpn.vpn.config import to_plain  # noqa: E402
-from immersionvpn.finding.servers import download_feed, parse_feed  # noqa: E402
+from immersionvpn.finding.servers import download_feed, parse_feed
+from immersionvpn.vpn import engine, helper, killswitch, unix
+from immersionvpn.vpn.config import to_plain
 
 SITE = "api.ipify.org"
 began, failed, events = time.monotonic(), [], []

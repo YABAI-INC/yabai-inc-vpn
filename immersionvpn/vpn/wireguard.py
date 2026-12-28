@@ -31,7 +31,7 @@ from ..core import system
 from ..core.i18n import N_
 from . import unix
 from .config import APPS_METRIC, ServerConfig
-from .engine import CONNECTED, CONNECTING, DISCONNECTED, FAILED, LOST, RECONNECTING, _NO_WINDOW
+from .engine import _NO_WINDOW, CONNECTED, CONNECTING, DISCONNECTED, FAILED, LOST, RECONNECTING
 from .traffic import checksum
 from .tunnel import _ANSWER_SECONDS, _GOODBYE, Tunnel, TunnelError, _Udp
 

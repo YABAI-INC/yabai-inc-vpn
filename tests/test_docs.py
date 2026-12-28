@@ -69,7 +69,7 @@ def test_every_command_is_explained():
     known = set(next(action.choices for action in parser._actions if action.dest == "command"))
     assert known == {name for name in named if not name.startswith(("-", "yabaivpn"))}
     assert known == {name[3:] for name in dir(commands.Commands) if name.startswith("do_")} | {"folder"}
-    for words in re.findall(r"`((?:%s)(?: [^`]+)?)`" % "|".join(known), text):
+    for words in re.findall(r"`((?:{})(?: [^`]+)?)`".format("|".join(known)), text):
         parser.parse_args(
             re.sub(r'"[^"]*"', "text", words).split()
             + ({"server": ["x"], "open": ["x"], "install": ["openvpn"], "window": ["show"]}.get(words, []))

@@ -13,8 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from immersionvpn.core import web  # noqa: E402
-from immersionvpn.finding import netcheck, netflix, services  # noqa: E402
+from immersionvpn.core import web
+from immersionvpn.finding import netcheck, netflix, services
 
 TRIES, PAUSE = 3, 20
 

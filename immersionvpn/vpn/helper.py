@@ -365,7 +365,7 @@ def answer(tasks: Tasks, message: object) -> dict:
         return {"id": number, "result": getattr(tasks, name)(**values)}
     except system.Told as error:
         return {"id": number, "problem": str(error)}
-    except Exception as error:  # Whatever it was, the app must get an answer.
+    except Exception as error:  # noqa: BLE001  Whatever it was, the app must get an answer.
         log.warning("Helper: %r", error)
         return {
             "id": number,
