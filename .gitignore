@@ -67,4 +67,5 @@ Thumbs.db
 
 # What Claude Code keeps for one person only
 .claude/settings.local.json
+.claude/worktrees/
 CLAUDE.local.md

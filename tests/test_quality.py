@@ -27,3 +27,16 @@ def test_the_limits_only_get_stricter():
     now = {"complex": {"a.py f": 20, "b.py g": 11}, "long": {"a.py": 850}, "silenced": {"noqa": 9}}
     assert quality.smaller(now, KNOWN) == {
         "complex": {"a.py f": 15}, "long": {"a.py": 850}, "silenced": {"noqa": 3}}  # fmt: skip
+
+
+def test_other_copies_of_the_project_are_left_out(tmp_path, monkeypatch):
+    """Claude Code keeps its worktrees inside the project."""
+    (tmp_path / "pyproject.toml").write_text(
+        (PATH.parent.parent / "pyproject.toml").read_text("utf-8"), "utf-8"
+    )
+    code = "def f(x):\n" + "".join(f"    if x == {n}:\n        return {n}\n" for n in range(12))
+    for place in ("tools", ".claude/worktrees/x/tools"):
+        (tmp_path / place).mkdir(parents=True)
+        (tmp_path / place / "a.py").write_text(code, "utf-8")
+    monkeypatch.setattr(quality, "ROOT", tmp_path)
+    assert quality.measure()["complex"] == {"tools/a.py f": 13}

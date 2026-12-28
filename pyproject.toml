@@ -37,7 +37,7 @@ filterwarnings = ["error::pytest.PytestUnhandledThreadExceptionWarning"]
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-extend-exclude = ["old_version"]
+extend-exclude = ["old_version", ".claude/worktrees"]
 
 [tool.ruff.format]
 skip-magic-trailing-comma = true  # Otherwise short lists stay spread over many lines.
