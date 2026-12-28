@@ -76,6 +76,14 @@ def _sees(pattern: str, status: str = COUNTRY) -> Callable[[Answer], Found]:
     return read
 
 
+def _or_refuses(read: Callable[[Answer], Found]) -> Callable[[Answer], Found]:
+    """For services that turn the addresses of VPNs and data centers away with a bare 403."""
+    def also(answer: Answer) -> Found:
+        found = read(answer)
+        return (BLOCKED, "") if found[0] == ERROR and answer.status == 403 else found
+    return also
+
+
 def _contains(pattern: bytes) -> Callable[[bytearray], object]:
     return lambda body: re.search(pattern, body)
 
@@ -457,7 +465,7 @@ LOCAL = (
             lambda a: _choose(a.text, '"statusCode":404', "not available in your region"),
             _VIETNAM),
     Service("monomax", "Monomax", "https://www.monomax.me/",
-            _sees(r'data-country-code="(\w\w)"'), _in("TH"), names_country=True,
+            _or_refuses(_sees(r'data-country-code="(\w\w)"')), _in("TH"), names_country=True,
             enough=_contains(rb'data-country-code="\w\w"')),
     Service("hami", "Hami Video",
             "https://hamivideo.hinet.net/api/play.do?id=OTT_VOD_0000249064&freeProduct=1",
@@ -471,7 +479,7 @@ LOCAL = (
                  b'"deviceType":"ANDROID_WEB"}'),
     Service("sonyliv", "SonyLIV", "https://apiv2.sonyliv.com/AGL/1.4/A/ENG/WEB/ALL/USER/ULD",
             lambda a: (WRONG_COUNTRY, "") if "Geoblocked" in a.text
-            else _sees(r'"country_code": ?"(\w\w)"')(a), _INDIA, names_country=True),
+            else _or_refuses(_sees(r'"country_code": ?"(\w\w)"'))(a), _INDIA, names_country=True),
     Service("zee5", "ZEE5", "https://xtra.zee5.com/country", _sees(r'"country_code":"(\w\w)"'),
             _INDIA, names_country=True),
     # Several countries

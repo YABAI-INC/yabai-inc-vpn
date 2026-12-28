@@ -12,9 +12,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from immersionvpn.core import web  # noqa: E402
 from immersionvpn.finding import netcheck, netflix, services  # noqa: E402
 
 TRIES, PAUSE = 3, 20
+
+
+def reply(service: services.Service) -> str:
+    """The beginning of what it says when asked once more, to see why it was misread."""
+    try:
+        page = web.get(service.url, {**netflix.BROWSER, **service.headers}, data=service.data,
+                       enough=lambda body: len(body) > 2000, follow=False)
+    except web.WebError as error:
+        return f"`{error}`"
+    text = " ".join(page.text[:600].replace("`", "'").split())
+    return f"{page.status} {page.sent_to} `{text}`"
 
 
 def main() -> int:
@@ -37,6 +49,8 @@ def main() -> int:
     for text, found in (("No clear answer", left), ("Accepts any country", strange)):
         if found:
             print(f"\n{text}: " + ", ".join(service.name for service in found))
+            for service in found:
+                print(f"\n- {service.name}: {reply(service)}")
     return 1 if left or strange else 0
 
 
