@@ -33,7 +33,7 @@ def test_choosing_a_country_tests_it_and_offers_the_best(win, fake):
     assert offered(win) == ["vpn3", "vpn1", "vpn4"]
     first = win.simple.cards[0]
     assert first.title.text() == "Very fast · 60 Mbps" and first.button.isEnabled()
-    assert marks(first) == ["✓ Netflix", "✓ Disney+", "✓ Prime Video"]
+    assert marks(first) == ["? Netflix", "✓ Disney+", "✓ Prime Video"]
 
 
 def test_choices_cannot_be_clicked_until_they_stop_moving(win, fake):
@@ -134,7 +134,7 @@ def test_unticking_a_service_changes_the_order_at_once(win, fake):
     assert offered(win)[0] == "vpn1"
     tick(win, "disney")
     assert offered(win)[0] == "vpn3"
-    assert marks(win.simple.cards[0]) == ["✓ Netflix", "✓ Prime Video"]
+    assert marks(win.simple.cards[0]) == ["? Netflix", "✓ Prime Video"]
     QTest.qWait(700)
     assert len(fake.calls) == 1  # Everything needed was already known.
     assert Storage(win.storage.folder).settings.services == ["netflix", "prime"]

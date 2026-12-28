@@ -186,6 +186,21 @@ def test_shift_and_the_wheel_go_sideways(win):
     assert bar.value() == 0
 
 
+def test_the_view_buttons_never_get_an_outline(win, app):  # noqa: F811
+    """The focus wanders there when what had it disappears, so it must not show."""
+    theme.apply(app, "light")
+    win.activateWindow()
+    until(win.isActiveWindow)
+    win.simple.country_box.setFocus()
+    button = win.view_switch.buttons[0]
+    before = button.grab().toImage()
+    button.setFocus()
+    assert button.hasFocus()
+    shown = button.grab().toImage()
+    app.setStyleSheet("")
+    assert shown == before
+
+
 # -- the settings -------------------------------------------------------------
 
 @pytest.fixture

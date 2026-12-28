@@ -21,6 +21,7 @@ CONNECTING, CONNECTED, RECONNECTING, DISCONNECTED, FAILED = (
 )
 LOST = "The VPN connection was lost."
 REFUSED = "The server refused the connection. It may be full."
+SILENT, NO_ANSWER = "The server took too long to respond.", "The server did not respond."
 ACTIVE = {CONNECTING, CONNECTED, RECONNECTING}
 
 NO_DNS = "DNS leak protection could not be turned on."
@@ -42,8 +43,8 @@ _REASONS = (
     ("verify eku error", "The server's security certificate is not valid."),
     ("verify error", "The server's security certificate is not valid."),
     ("cannot resolve host", "The server's address could not be found."),
-    ("tls key negotiation failed", "The server did not respond."),
-    ("connection failed", "The server did not respond."),
+    ("tls key negotiation failed", NO_ANSWER),
+    ("connection failed", NO_ANSWER),
     ("connection reset", "The server closed the connection."),
     ("options error", "OpenVPN did not accept the settings for this server."),
 )
@@ -103,6 +104,7 @@ class VpnProcess:
         self._refusals_allowed = refusals
         self._on_traffic = on_traffic
         self.address = ""  # Ours inside the VPN, once connected.
+        self.server = ""  # Its address, if it has only a name in the profile.
         self._address_known = threading.Event()
         self._refused = 0
         self._giving_up = False
@@ -222,6 +224,8 @@ class VpnProcess:
         if self._giving_up or self._ask_again:
             self._process.terminate()  # OpenVPN may miss this while it restarts by itself.
             return
+        if found := re.search(r"link remote: \[AF_INET\]([\d.]+)", line):
+            self.server = found[1]
         lowered = line.lower()
         for text, reason in _REASONS:
             if text.lower() in lowered:
@@ -291,6 +295,6 @@ class VpnProcess:
         elif self._was_connected:
             self._on_state(FAILED, LOST)
         elif self._timed_out and not self._refused:
-            self._on_state(FAILED, "The server took too long to respond.")
+            self._on_state(FAILED, SILENT)
         else:
             self._on_state(FAILED, self._reason or "OpenVPN stopped unexpectedly.")

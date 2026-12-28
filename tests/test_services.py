@@ -4,8 +4,8 @@ import pytest
 
 from immersionvpn.core import web
 from immersionvpn.finding import netflix, services
-from immersionvpn.finding.netflix import BLOCKED, ERROR, FULL, ORIGINALS
-from immersionvpn.finding.services import COUNTRY, UNCONFIRMED, WRONG_COUNTRY, Answer
+from immersionvpn.finding.netflix import BLOCKED, CONFIRMED, ERROR, FULL, ORIGINALS
+from immersionvpn.finding.services import COUNTRY, UNCONFIRMED, UNSURE, WRONG_COUNTRY, Answer
 
 S = services.ALL
 
@@ -130,7 +130,9 @@ def test_an_unexpected_page_is_never_called_working(key):
 
 
 @pytest.mark.parametrize("key, found, expected, verdict", [
-    ("netflix", (FULL, "JP"), "JP", FULL),
+    ("netflix", (FULL, "JP"), "JP", UNSURE),  # Members may still be refused.
+    ("netflix", (CONFIRMED, "JP"), "JP", CONFIRMED),
+    ("netflix", (CONFIRMED, "US"), "JP", WRONG_COUNTRY),
     ("netflix", (FULL, "US"), "JP", WRONG_COUNTRY),
     ("netflix", (ORIGINALS, "US"), "JP", WRONG_COUNTRY),
     ("netflix", (FULL, ""), "JP", UNCONFIRMED),
@@ -145,7 +147,7 @@ def test_an_unexpected_page_is_never_called_working(key):
 ])
 def test_country_must_match(key, found, expected, verdict):
     assert services.verdict(S[key], found, expected) == verdict
-    assert services.works(S[key], found, expected) == (verdict in (FULL, COUNTRY))
+    assert services.works(S[key], found, expected) == (verdict in (FULL, COUNTRY, UNSURE, CONFIRMED))
 
 
 def test_local_services_belong_to_their_country():
@@ -173,10 +175,14 @@ def test_unext_question_is_worded_like_its_website():
 
 
 def test_asking_over_the_real_connection(monkeypatch):
-    asked = {}
+    asked, times = {}, {}
+    monkeypatch.setattr(services, "RETRY_AFTER", 0)
 
     def get(url, headers=None, enough=None, data=None, **_):
         asked[url] = headers, data
+        times[url] = times.get(url, 0) + 1
+        if "disney" in url and times[url] == 1:
+            raise web.WebError("Only the first time.")
         if "primevideo" in url:
             raise web.WebError("offline")
         return web.Page(200, url, b'{"countryCode":"JP","inSupportedLocation":true}')

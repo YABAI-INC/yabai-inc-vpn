@@ -5,6 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
+from immersionvpn.finding import confirmed
 from immersionvpn.finding.servers import parse_feed
 
 PEM = "-----BEGIN {0}-----\r\nQUJDREVG\r\nR0hJSg==\r\n-----END {0}-----\r\n"
@@ -43,3 +44,9 @@ def servers():
         row("vpn3", "198.51.100.3", speed="90000000"),
         row("vpn4", "198.51.100.4", speed="1000000"),
     ))
+
+
+@pytest.fixture(autouse=True)
+def no_shared_list(monkeypatch):
+    """No test may ask or tell the real list what works."""
+    monkeypatch.setattr(confirmed, "LIST_URL", "")

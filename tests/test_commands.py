@@ -92,7 +92,7 @@ def test_every_setting_can_be_reached():
 
 def test_connecting_and_disconnecting(win, typed):
     code, out, err = typed("connect japan", meanwhile=let_in)
-    assert code == 0 and "Connected to Japan (vpn3)" in out and "Netflix: Likely works" in out
+    assert code == 0 and "Connected to Japan (vpn3)" in out and "Netflix: May work" in out
     assert "Testing" in err and win.storage.settings.country == "JP"
     assert win.simple.country_box.currentData() == "JP"  # The window agrees.
     state = answers(typed, "status")
@@ -156,11 +156,12 @@ def test_testing_and_listing(win, typed):
     assert code == 0 and out.startswith("3 of 3 servers work.")
     listed = answers(typed, "servers --sort speed --descending")
     assert [each["server"] for each in listed] == ["vpn3", "vpn1", "vpn4", "vpn2"]
-    assert listed[0]["services"]["netflix"] == "full" and listed[-1]["status"] == "untested"
+    assert listed[0]["services"]["netflix"] == "unsure" and listed[-1]["status"] == "untested"
     assert [e["server"] for e in answers(typed, "servers --country korea")] == ["vpn2"]
     assert len(answers(typed, "servers -n 2")) == 2
     assert "60.0 Mbps" in typed("server vpn3")[1]
-    assert typed("forget")[0] == 0 and not win.storage.results
+    win.confirmed.learn("netflix", "192.0.2.7", False)
+    assert typed("forget")[0] == 0 and not win.storage.results and not win.confirmed.own
 
 
 def test_files_are_not_replaced_unasked(win, typed, tmp_path):

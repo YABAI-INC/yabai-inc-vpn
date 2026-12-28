@@ -275,6 +275,7 @@ class ServerCommands:
     def do_forget(self) -> tuple:
         count = len(self.storage.results)
         self.storage.results.clear()
+        self.window.confirmed.forget()
         self.storage.save_results()
         self.window.attempted.clear()
         self.window.refresh()

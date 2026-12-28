@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 import zlib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 import certifi
@@ -23,6 +23,7 @@ class Page:
     url: str  # After any redirects.
     body: bytes
     sent_to: str = ""  # Where it wanted to redirect us, if that was not followed.
+    cookies: dict[str, str] = field(default_factory=dict)  # Those it set just now.
 
     @property
     def text(self) -> str:
@@ -83,7 +84,9 @@ def get(
                 body += unzip.decompress(data) if unzip else data
                 if (enough and enough(body)) or len(body) > limit:
                     break
+            cookies = dict(item.partition(";")[0].strip().split("=", 1) for item in
+                           response.headers.get_all("Set-Cookie", ()) if "=" in item.partition(";")[0])
             return Page(response.status, response.url, bytes(body),
-                        "" if follow else response.headers.get("Location") or "")
+                        "" if follow else response.headers.get("Location") or "", cookies)
     except (OSError, http.client.HTTPException, zlib.error) as error:
         raise WebError(str(error)) from error

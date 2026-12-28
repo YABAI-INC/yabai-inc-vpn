@@ -1,6 +1,7 @@
 # The public list of hosted servers
 
-Users of the app who host a server are found through this list. It is a small program (a Worker) with a database
+Users of the app who host a server are found through this list. It also keeps
+[which servers work with Netflix](#which-servers-work). It is a small program (a Worker) with a database
 (D1) on Cloudflare, and fits in their free plan. It holds addresses only: no VPN traffic goes through it, because
 guests connect to the hosts themselves.
 
@@ -90,6 +91,21 @@ Cloudflare allows [100,000 requests](https://developers.cloudflare.com/workers/p
 - A host that says nothing for 25 minutes is not shown, and is deleted within about two hours. Its secret is never stored.
 
 It cannot check what a host does with its guests' traffic. The app says so to guests, too.
+
+## Which servers work
+
+`/v1/checks` holds what signed-in users of the app saw: the address of a server, and whether Netflix showed them
+everything. Each user has one say about a server, their latest. Most decide, and if they are equal, the newest.
+
+- "Works" counts for a day and "refused" for three. After that the entry is deleted.
+- To count each user once, their address is stored only as a hash. The random number it was made with is deleted
+  after a day, so the address cannot be found again.
+- One request brings at most 40 servers, and one user at most 300. Only public IPv4 addresses are taken.
+- Whether an answer is true cannot be checked here. Somebody can claim something false about a server; others who
+  test it outvote them, and it is forgotten soon. `"DELETE FROM checks"` empties the list, and an entry in `blocked`
+  with somebody's address keeps them out.
+
+A list set up before these were added needs its new tables: repeat steps 3 and 4 above.
 
 ## Change it
 

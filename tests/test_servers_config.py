@@ -55,3 +55,6 @@ def test_leak_protection_options():
     assert "block-ipv6" not in off and "block-outside-dns" not in off
     assert "block-outside-dns" not in build_config(config, windows=False)
     assert "dev null" in build_config(config, handshake_only=True)
+    assert "route-delay 0 30" in on and "route-delay 0 30" in off
+    assert "route-delay" not in build_config(config, windows=False)
+    assert "route-delay" not in build_config(config, handshake_only=True)

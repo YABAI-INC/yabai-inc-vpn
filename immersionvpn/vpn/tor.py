@@ -19,7 +19,6 @@ import socket
 import ssl
 import subprocess
 import tarfile
-import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -27,7 +26,7 @@ from pathlib import Path
 
 import certifi
 
-from ..core import system, web
+from ..core import browser as browsers, system, web
 from ..core.i18n import N_
 from .engine import CONNECTED, CONNECTING, DISCONNECTED, FAILED, _NO_WINDOW
 
@@ -99,57 +98,6 @@ def _checksum(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def find_browser() -> str | None:
-    """A browser that can be told to send everything through Tor."""
-    if system.MAC:
-        places = [folder / f"{name}.app/Contents/MacOS/{name}"
-                  for name in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium")
-                  for folder in (Path("/Applications"), Path.home() / "Applications")]
-        return next((str(place) for place in places if place.is_file()), None)
-    if not system.WINDOWS:
-        return next(filter(None, map(shutil.which, (
-            "google-chrome", "google-chrome-stable", "microsoft-edge", "microsoft-edge-stable",
-            "brave-browser", "brave", "chromium", "chromium-browser"))), None)
-    import winreg
-
-    # Any program of the user can change the user's own list, so with administrator rights
-    # only the computer's list, which only administrators can change, decides what runs.
-    roots = (winreg.HKEY_LOCAL_MACHINE,) if system.is_admin() else (
-        winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE)
-    for name in ("chrome.exe", "msedge.exe", "brave.exe"):
-        for root in roots:
-            try:
-                path = winreg.QueryValue(
-                    root, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{name}")
-            except OSError:
-                continue
-            if path and Path(path.strip('"')).is_file():
-                return path.strip('"')
-    return None
-
-
-def new_profile(folder: Path) -> Path:
-    """An empty folder for a browser of its own. Removes those that are no longer used."""
-    for old in folder.glob("browser-*"):
-        try:
-            shutil.rmtree(old.rename(folder / f"old-{time.time_ns()}"), ignore_errors=True)
-        except OSError:
-            pass  # Its window is still open.
-    return Path(tempfile.mkdtemp(prefix="browser-", dir=folder))
-
-
-def profiles_for(browser: str, folder: Path) -> Path:
-    """Where the browser may keep a profile. A snap for Linux may only use a folder of its own."""
-    # Ubuntu's "chromium-browser" is only a small script that starts the snap.
-    if not ("/snap/" in browser or os.path.realpath(browser) == "/usr/bin/snap"
-            or browser.endswith("/chromium-browser") and Path("/snap/bin/chromium").exists()):
-        return folder
-    name = Path(browser).name.removesuffix("-browser").removesuffix("-stable")
-    place = Path.home() / "snap" / name / "common" / "ImmersionVPN"
-    place.mkdir(parents=True, exist_ok=True)
-    return place
-
-
 def browser_command(browser: str, port: int, profile: Path) -> list[str]:
     private = "--inprivate" if "msedge" in browser.lower() else "--incognito"
     return [
@@ -162,30 +110,6 @@ def browser_command(browser: str, port: int, profile: Path) -> list[str]:
         "--force-webrtc-ip-handling-policy", "--webrtc-ip-handling-policy=disable_non_proxied_udp",
         f"https://{_CHECK}/",
     ]
-
-
-def open_browser(command: list[str], folder: Path) -> None:
-    """Start the browser with the user's normal rights, even if we have administrator rights.
-
-    A browser opens pages from anywhere, so it must never run as administrator. Windows
-    Explorer always runs with the user's normal rights, and opens a shortcut as a double
-    click would, so it is asked to open one to the browser.
-    """
-    if not (system.WINDOWS and system.is_admin()):
-        subprocess.Popen(command)
-        return
-    shortcut = folder / "Tor window.lnk"
-    made = subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-         "$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TOR_LINK); "
-         "$link.TargetPath = $env:TOR_TARGET; $link.Arguments = $env:TOR_ARGUMENTS; $link.Save()"],
-        env={**os.environ, "TOR_LINK": str(shortcut), "TOR_TARGET": command[0],
-             "TOR_ARGUMENTS": subprocess.list2cmdline(command[1:])},
-        capture_output=True, creationflags=_NO_WINDOW, timeout=30)
-    if made.returncode or not shortcut.is_file():
-        raise TorError(NO_BROWSER)
-    subprocess.Popen([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "explorer.exe"),
-                      str(shortcut)])
 
 
 def protected_copy(program: Path) -> Path:
@@ -342,7 +266,7 @@ class TorWindow:
         reason = ""
         try:
             self._on_state(CONNECTING, "")
-            browser = find_browser()
+            browser = browsers.find()
             if not browser:
                 raise TorError(NO_BROWSER)
             program = install(self._folder)
@@ -359,8 +283,10 @@ class TorWindow:
                 seen = self._look()
                 if not self._stopping.is_set():
                     # A browser that is still open would keep using the Tor it began with.
-                    profile = new_profile(profiles_for(browser, self._folder))
-                    open_browser(browser_command(browser, self._port, profile), self._folder)
+                    profile = browsers.new_profile(
+                        browsers.profiles_for(browser, self._folder))
+                    browsers.start(browser_command(browser, self._port, profile),
+                                   self._folder, TorError(NO_BROWSER))
                     self._on_state(CONNECTED, seen)
                     self._process.wait()
                     reason = ENDED

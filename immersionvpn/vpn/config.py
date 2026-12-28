@@ -405,6 +405,11 @@ def build_config(
                 lines += ["ifconfig-ipv6 fd15:53b6:dead::2/64 fd15:53b6:dead::1", "block-ipv6"]
             if windows and not only_apps:
                 lines.append("block-outside-dns")
+        if windows:
+            # OpenVPN waits five seconds before it sets the routes, although it checks each
+            # second whether the adapter is ready. Until then nobody answers a look-up, and
+            # Firefox remembers such a failure for a minute.
+            lines.append("route-delay 0 30")
     for tag in ("ca", "cert", "key"):
         if getattr(config, tag):
             lines += [f"<{tag}>", getattr(config, tag), f"</{tag}>"]

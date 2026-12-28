@@ -225,6 +225,25 @@ def test_chosen_apps_are_split_and_let_go(monkeypatch):
     monkeypatch.setattr(killswitch, "local_address", lambda: "192.168.1.5")
     for name in ("block", "remove"):
         monkeypatch.setattr(killswitch, name, lambda *a: None)
+    cuts = []
+
+    class Cut:
+        def __init__(self, homes, servers):
+            cuts.append((homes, servers))
+
+        def end(self):
+            cuts.append("end")
+
+    ready = threading.Event()
+    monkeypatch.setattr(helper.cutting, "Cut", Cut)
+    monkeypatch.setattr(helper.cutting, "wait_for_names", lambda: ready.wait(5))
+
+    def settle():
+        for thread in threading.enumerate():
+            if thread.name == "cut":
+                thread.join(5)
+
+    monkeypatch.setattr(helper.cutting, "homes", lambda: ["192.168.1.5", "10.8.0.6"])
     told = []
     tasks = helper.Tasks(told.append)
     server = config.to_plain(config.parse_config(profile("198.51.100.1 443")))
@@ -246,6 +265,21 @@ def test_chosen_apps_are_split_and_let_go(monkeypatch):
     assert done[-1] != "stop"  # The kill switch blocks, and chosen apps keep their way out.
     tasks.unblock()
     assert done[-1] == "stop"
+    assert not cuts  # What chosen apps had open cannot be told from the rest.
     tasks.connect(3, server, mode="skip", apps=[])  # Nothing chosen: an ordinary connection.
     processes[2].state(engine.CONNECTED, "")
     assert told[-1]["message"] == "" and done[-1] == "stop"
+    # What was open before is ended, but nothing with the VPN's own address. And only once names
+    # can be looked up, and only if the connection is still there then.
+    processes[2].state(engine.RECONNECTING, "")
+    processes[2].state(engine.CONNECTED, "")
+    assert not cuts
+    ready.set()
+    settle()
+    assert cuts == [(["192.168.1.5"], ["198.51.100.1"])]
+    processes[2].state(engine.FAILED, engine.LOST)
+    assert cuts[1:] == ["end"]
+    tasks.connect(4, server, leak_protection=False)
+    processes[3].state(engine.CONNECTED, "")
+    settle()
+    assert len(cuts) == 2

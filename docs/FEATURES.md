@@ -57,6 +57,8 @@ your phone* panel proposed in PLATFORMS.md would cover.
 | Real download speed | `test_speed`, `speed_test_count` | Yes | Yes | Yes | Planned | Planned |
 | Ask full servers again | `full_retries` | Yes | Yes | Yes | Planned | Planned |
 | Netflix, Disney+ and Prime Video | | Yes | Yes | Yes | Planned | Planned |
+| Check the best servers for Netflix with the user's own account | `account_checks` | Yes | Yes | Yes | Planned | No |
+| Learn from others which servers work with Netflix, and tell them | `share_checks` | Yes | Yes | Yes | Planned | No |
 | Services of single countries | `extra_services`, `removed_services`, `test_local` | Yes | Yes | Yes | Later | Planned |
 
 ## Where servers come from
@@ -118,12 +120,14 @@ another version has in common with this one.
 | `servers.py`, `config.py`, `sources.py`, `web.py` | Yes | Lists of servers, and profiles made only of checked values |
 | `tunnel.py`, `traffic.py`, `tester.py`, `netcheck.py` | Yes | Testing servers |
 | `services.py`, `netflix.py` | Yes | What to ask each streaming service |
+| `confirmed.py` | Yes | What signed-in members saw, and the shared list of it |
+| `signin.py`, `browser.py` | Partly | Signing in to a service in a browser window |
 | `filters.py`, `countries.py`, `i18n.py` | Yes | Filtering, country names, translations |
 | `storage.py`, `backup.py`, `problems.py` | Yes | Saved data, settings on several computers, reports |
 | `host.py`, `guests.py`, `relay.py`, `directory.py`, `router.py` | Yes | Hosting a server, and the public list of them |
 | `engine.py`, `wireguard.py`, `programs.py` | Partly | Running and installing the real VPN programs |
-| `helper.py`, `rights.py`, `killswitch.py`, `splittunnel.py`, `layers.py`, `inbound.py`, `routes.py`, `unix.py`, `system.py` | No | What each system does in its own way |
+| `helper.py`, `rights.py`, `killswitch.py`, `cutting.py`, `splittunnel.py`, `layers.py`, `inbound.py`, `routes.py`, `unix.py`, `system.py` | No | What each system does in its own way |
 | `updates.py`, `tor.py` | Partly | New versions; the browser through Tor |
 | `window.py`, `choosing.py`, `connecting.py`, `hosting.py`, `updating.py`, `background.py`, `tray.py` | Desktop | Deciding what happens when |
 | `terminal.py`, `commands.py`, `line.py`, `words.py`, `connection.py`, `listed.py`, `offers.py`, `sharing.py`, `program.py` | Desktop | The command `yabaivpn`; see [COMMANDS.md](COMMANDS.md) |
-| `simple.py`, `hostpage.py`, `advanced.py`, `table.py`, `columns.py`, `settings.py`, `dialogs.py`, `widgets.py`, `globe.py`, `motion.py`, `theme.py` | Desktop | What you see |
+| `simple.py`, `hostpage.py`, `advanced.py`, `table.py`, `columns.py`, `settings.py`, `dialogs.py`, `accuracy.py`, `widgets.py`, `globe.py`, `motion.py`, `theme.py` | Desktop | What you see |

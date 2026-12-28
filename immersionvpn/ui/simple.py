@@ -87,6 +87,7 @@ def show_star(button: QPushButton, favourite: bool) -> None:
 
 class SimplePage(QWidget):
     country_chosen = pyqtSignal(str)
+    accuracy_asked = pyqtSignal()
     services_asked = pyqtSignal()  # The settings, where more of them can be added.
     starred = pyqtSignal(object)
     server_chosen = pyqtSignal(object)
@@ -159,8 +160,14 @@ class SimplePage(QWidget):
         self.again_button = QPushButton(tr("Test again"))
         self.again_button.clicked.connect(
             lambda: (self.stop if self._testing else self.again).emit())
+        self.accuracy_button = QPushButton()
+        self.accuracy_button.setToolTip(tr(
+            "Checks the best servers with your Netflix account, which the usual tests cannot"))
+        self.accuracy_button.clicked.connect(self.accuracy_asked)
+        self.accuracy_button.hide()
         self._line = line = QHBoxLayout()
         line.addWidget(self.message, 1)
+        line.addWidget(self.accuracy_button)
         line.addWidget(self.again_button)
         self.cards = [ServerCard() for _ in range(CHOICES)]
         self.choose_button = QPushButton(tr("Choose for me"), objectName="choose")
@@ -233,7 +240,8 @@ class SimplePage(QWidget):
                                   if compact else middle)
         self._line.setDirection(QBoxLayout.Direction.LeftToRight if compact
                                 else QBoxLayout.Direction.TopToBottom)
-        self._line.setAlignment(self.again_button, Qt.AlignmentFlag(0) if compact else middle)
+        for button in (self.accuracy_button, self.again_button):
+            self._line.setAlignment(button, Qt.AlignmentFlag(0) if compact else middle)
         self._ticks.setColumnStretch(0, int(not compact))
         self._known.center = not compact
         self._known.invalidate()
@@ -378,7 +386,8 @@ class SimplePage(QWidget):
     def show_choices(self, choices: list[tuple[Server, TestResult]],
                      wanted: list[services.Service], favourites: list[str], *, message: str,
                      testing: bool, done: int, total: int, can_test: bool,
-                     can_choose: bool) -> None:
+                     can_choose: bool, accuracy: str = "") -> None:
+        """``accuracy`` is what to call the button for signing in, if it is of use."""
         before = self._before("servers" if choices else "waiting" if testing else "empty")
         self.pages.setCurrentIndex(0)
         self._arrange(testing or bool(choices))
@@ -391,6 +400,8 @@ class SimplePage(QWidget):
         self._testing = testing
         self.again_button.setText(tr("Stop") if testing else tr("Test again"))
         self.again_button.setVisible(can_test or testing)
+        self.accuracy_button.setText(accuracy)
+        self.accuracy_button.setVisible(bool(accuracy) and (can_test or testing))
         for number, card in enumerate(self.cards):
             card.setVisible(number < len(choices))
             if number < len(choices):

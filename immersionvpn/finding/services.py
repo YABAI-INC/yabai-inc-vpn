@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Callable, Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -18,11 +19,15 @@ from ..core import web
 from ..core.storage import Settings
 from ..vpn.tunnel import Tunnel, TunnelError
 from . import netflix
-from .netflix import BLOCKED, ERROR, FULL, ORIGINALS
+from .netflix import BLOCKED, CONFIRMED, ERROR, FULL, ORIGINALS
 
 # The right country, from a service that only says later if it accepts a VPN.
 COUNTRY = "country"
 WRONG_COUNTRY, UNCONFIRMED = "wrong_country", "unconfirmed"
+# It accepts visitors, but is known to refuse members at many such servers. See confirmed.py.
+UNSURE = "unsure"
+
+RETRY_AFTER = 1.5  # Seconds.
 
 Found = tuple[str, str]  # A status, and the country the service sees if it said so.
 
@@ -558,15 +563,17 @@ def verdict(service: Service, found: Iterable[str] | None, expected_country: str
     if not found:
         return ""
     status, region = found
-    if not service.names_country or status not in (FULL, ORIGINALS, COUNTRY):
-        return status
-    if not region or not expected_country:
-        return UNCONFIRMED
-    return status if region.upper() == expected_country.upper() else WRONG_COUNTRY
+    if service.names_country and status in (FULL, ORIGINALS, COUNTRY, CONFIRMED):
+        if not region or not expected_country:
+            return UNCONFIRMED
+        if region.upper() != expected_country.upper():
+            return WRONG_COUNTRY
+    return UNSURE if service is NETFLIX and status == FULL else status
 
 
 def works(service: Service, found: Iterable[str] | None, expected_country: str) -> bool:
-    return verdict(service, found, expected_country) in (FULL, COUNTRY)
+    """As far as is known."""
+    return verdict(service, found, expected_country) in (FULL, COUNTRY, CONFIRMED, UNSURE)
 
 
 async def ask_through(tunnel: Tunnel, service: Service) -> Found:
@@ -612,5 +619,13 @@ def ask_all(services: Iterable[Service]) -> dict[str, Found]:
     services = list(services)
     if not services:
         return {}
+
+    def patiently(service: Service) -> Found:
+        found = ask(service)
+        if found[0] == ERROR:  # Right after connecting, the first answer is sometimes lost.
+            time.sleep(RETRY_AFTER)
+            found = ask(service)
+        return found
+
     with ThreadPoolExecutor(len(services)) as pool:
-        return dict(zip((service.key for service in services), pool.map(ask, services)))
+        return dict(zip((service.key for service in services), pool.map(patiently, services)))

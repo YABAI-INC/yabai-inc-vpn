@@ -109,6 +109,8 @@ class Settings:
     parallel_tests: int = 64
     test_seconds: int = 8
     full_retries: int = 4
+    account_checks: int = 5  # Servers to check with the user's own account. See confirmed.py.
+    share_checks: bool = True  # Tell others which of them work.
     # Connecting
     leak_protection: bool = True
     dns: str = ""
@@ -145,7 +147,8 @@ class Settings:
 
     RANGES = {  # Not a field: it has no annotation.
         "speed_test_count": (1, 30), "parallel_tests": (4, 128), "test_seconds": (4, 30),
-        "full_retries": (0, 10), "connect_seconds": (15, 120), "fallback_attempts": (1, 10),
+        "full_retries": (0, 10), "account_checks": (1, 15), "connect_seconds": (15, 120),
+        "fallback_attempts": (1, 10),
         "host_guests": (1, 20), "host_speed": (1, 200), "host_port": (0, 65535),
     }
 
@@ -269,18 +272,43 @@ class Storage:
         _write(self.folder / "profiles.json",
                {"data": base64.b64encode(system.protect(data.encode())).decode()})
 
-    # Whoever has this could take the server's place in the public list.
-
-    def load_host(self) -> object:
-        saved = _read(self.folder / "host.json").get("data")
+    def _load_secret(self, name: str) -> object:
+        saved = _read(self.folder / name).get("data")
         try:
             return json.loads(system.unprotect(base64.b64decode(saved))) if saved else None
         except (OSError, ValueError, TypeError, binascii.Error):
             return None  # Of another user or computer. A new one is made.
 
-    def save_host(self, data: dict) -> None:
-        _write(self.folder / "host.json", {"data": base64.b64encode(
+    def _save_secret(self, name: str, data: dict) -> None:
+        _write(self.folder / name, {"data": base64.b64encode(
             system.protect(json.dumps(data).encode())).decode()})
+
+    # Whoever has this could take the server's place in the public list.
+
+    def load_host(self) -> object:
+        return self._load_secret("host.json")
+
+    def save_host(self, data: dict) -> None:
+        self._save_secret("host.json", data)
+
+    # Whoever has this could use the user's account with a streaming service.
+
+    def load_accounts(self) -> dict | None:
+        found = self._load_secret("accounts.json")
+        return found if isinstance(found, dict) else None
+
+    def save_accounts(self, data: dict) -> None:
+        if data:
+            self._save_secret("accounts.json", data)
+        else:
+            (self.folder / "accounts.json").unlink(missing_ok=True)
+
+    def load_checks(self) -> list:
+        found = _read(self.folder / "checks.json").get("checks")
+        return found if isinstance(found, list) else []
+
+    def save_checks(self, checks: list) -> None:
+        _write(self.folder / "checks.json", {"checks": checks})
 
     def load_mirrors(self) -> tuple[list[str], dict[str, float]]:
         """Known mirror sites, and until when to leave which of them alone."""

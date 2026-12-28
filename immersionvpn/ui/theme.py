@@ -154,8 +154,8 @@ QPushButton#strip {{ background: {c.raised}; border: none; border-bottom: 1px so
 QPushButton#strip:hover, QPushButton#strip:focus {{ color: {c.accent_hover}; }}
 QPushButton#view {{ background: transparent; border: 1px solid transparent; padding: 14px 14px;
     color: {c.muted}; }}
-QPushButton#view:hover, QPushButton#view:checked {{ color: {c.text}; }}
-QPushButton#view:focus {{ border-color: {c.accent}; }}
+QPushButton#view:hover, QPushButton#view:checked, QPushButton#view:focus {{ color: {c.text};
+    border-color: transparent; }}
 QPushButton#star {{ background: transparent; border: 1px solid transparent; padding: 4px 8px;
     font-size: 17px; color: {c.star}; }}
 QPushButton#star:hover {{ border-color: {c.line}; }}

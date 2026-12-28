@@ -5,7 +5,7 @@ import logging
 import threading
 import time
 
-from ..core.background import Background
+from ..core.background import Background, ignore
 from ..core.storage import FULL_UP, OK, TestResult
 from ..finding import netcheck, services, sources, tester
 from ..finding.servers import FeedError, Server, parse_feed
@@ -199,10 +199,12 @@ class Choosing:
 
     def likeliest(self, servers: list[Server]) -> list[Server]:
         """Those that worked before first, because not all can be tested at the same moment."""
-        results = self.storage.results
+        results, netflix = self.storage.results, services.NETFLIX
 
         def place(server: Server) -> int:
             result = results.get(server.key)
+            if netflix in self._wanted() and self.confirmed.look(netflix.key, server.ip):
+                return -1
             return 1 if not result else {OK: 0, FULL_UP: 1}.get(result.status, 2)
 
         return sorted(servers, key=place)
@@ -219,10 +221,13 @@ class Choosing:
         self.testing, self.tested = list(servers), set()
         self.attempted.update(server.key for server in servers)
         options = tester.Options.from_settings(
-            self.storage.settings, quick, () if quick else self.advanced.filters.wanted())
+            self.storage.settings, quick, () if quick else self.advanced.filters.wanted(),
+            self.confirmed)
         if time_all:
             most = self.storage.settings.RANGES["speed_test_count"][1]
             options.speed_count = max(options.speed_count, min(most, len(servers)))
+
+        Background(lambda _: self.confirmed.fetch(), ignore, ignore)
 
         def result(item) -> None:
             server, outcome = item
@@ -253,6 +258,7 @@ class Choosing:
         cancelled = self.cancel is not None and self.cancel.is_set()
         self.cancel = None
         self.storage.save_results()
+        Background(lambda _: self.confirmed.finish(), ignore, ignore)
         if self._moved:
             self._moved = False
             self.storage.save_profiles()
@@ -277,6 +283,19 @@ class Choosing:
         elif late and not cancelled:
             self._auto_test()
         self.refresh()
+
+    def _account_changed(self) -> None:
+        """What was found about Netflix was seen by somebody else, or by nobody."""
+        for result in self.storage.results.values():
+            result.services.pop("netflix", None)
+        self.storage.save_results()
+        self.attempted.clear()
+        if self.process:
+            self.check_services()
+        elif self.cancel or not self.in_country():
+            self._test_anew()
+        else:
+            self.test(self.likeliest(self.in_country()), quick=True)
 
     def cancel_test(self) -> None:
         self.choosing = False

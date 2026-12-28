@@ -25,6 +25,7 @@ The program is in `immersionvpn/`, in six folders. None of the first four knows 
 | `core/` | What everything else builds on |
 | --- | --- |
 | `storage.py`, `system.py`, `web.py` | Saved data, administrator rights, web requests |
+| `browser.py` | Opening a browser window of its own, for Tor and for signing in |
 | `i18n.py`, `countries.py` | Translations and country names, from one file per language in `languages/` |
 | `backup.py` | Settings in a file or a shared folder |
 | `updates.py`, `problems.py` | Finding a newer version; reports of unexpected errors |
@@ -35,6 +36,7 @@ The program is in `immersionvpn/`, in six folders. None of the first four knows 
 | `servers.py`, `sources.py` | The list; VPN Gate's mirrors, VPNBook, Riseup and imported profiles |
 | `tester.py`, `netcheck.py` | Test servers and rank them |
 | `services.py`, `netflix.py` | What to ask each streaming service, and how to read its answer |
+| `signin.py`, `confirmed.py` | Signing in to Netflix; what its members saw through which server |
 | `filters.py` | Which servers the advanced view shows |
 
 | `vpn/` | Connecting |
@@ -46,6 +48,7 @@ The program is in `immersionvpn/`, in six folders. None of the first four knows 
 | `tor.py` | The browser window that goes through Tor |
 | `helper.py`, `rights.py` | The part with administrator rights, and how the app asks it for something |
 | `killswitch.py`, `layers.py` | The firewall rule that blocks the internet outside the VPN, also while chosen apps go around it |
+| `cutting.py` | Ends connections from before the VPN, which would otherwise stay outside it |
 | `splittunnel.py` | Choosing which apps use the VPN |
 | `inbound.py` | Letting guests of a hosted server through Windows' firewall |
 | `routes.py`, `unix.py` | Removing what a crashed OpenVPN left on Windows; how Linux and Mac do all this |

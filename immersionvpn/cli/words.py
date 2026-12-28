@@ -30,6 +30,8 @@ SETTINGS = {
     "parallel_tests": "Servers to test at once",
     "test_seconds": "Seconds to wait for each server",
     "full_retries": "More tries when a server is full",
+    "account_checks": "Servers to check with your Netflix account, at most, in each test",
+    "share_checks": "Share with other users which servers work with Netflix",
     "test_local": "In the advanced view, test every service of the server's own country",
     "use_mirrors": "Find more VPN Gate servers through its mirror sites",
     "use_tor": "Offer a browser window through Tor",

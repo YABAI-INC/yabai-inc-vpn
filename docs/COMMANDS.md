@@ -77,7 +77,7 @@ Ctrl+C while `connect` or `test` is waiting cancels it.
 
 | Command | What it does |
 | --- | --- |
-| `settings` | Lists the settings. `settings kill_switch` shows one, `settings set kill_switch on` changes it, `settings reset kill_switch` restores it and `settings reset --all` all of them. `settings save FILE` and `settings load FILE` move them, with `--without-profiles` if your VPN profiles should stay out |
+| `settings` | Lists the settings. `settings kill_switch` shows one, `settings set kill_switch on` changes it, `settings reset kill_switch` restores it and `settings reset --all` all of them. Signing in to Netflix, which `account_checks` is about, needs the window. `settings save FILE` and `settings load FILE` move them, with `--without-profiles` if your VPN profiles should stay out |
 | `sync` | Shows the folder that syncs settings; `sync OneDrive` or `sync FOLDER` chooses one, `sync off` none. If it already has settings, say `--theirs` or `--mine`. `--with-profiles` includes your VPN profiles, protected by a password |
 | `apps` | Which apps use the VPN, on Windows: `apps all`, `apps skip FILE` (all but this), `apps only FILE`, `apps add FILE`, `apps remove FILE`. `apps running` lists open ones |
 | `log` | The connection log; `-n 20` shows the last lines, `--follow` goes on |

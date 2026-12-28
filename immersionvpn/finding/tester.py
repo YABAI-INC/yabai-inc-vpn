@@ -21,6 +21,7 @@ from ..core.storage import BROKEN, FULL_UP, OFFLINE, OK, REFUSED, Settings, Test
 from ..vpn.tunnel import Refused, Tunnel, TunnelError, warm_up
 from ..vpn.wireguard import WireGuardTunnel
 from . import netcheck, netflix, services
+from .confirmed import Confirmed
 from .servers import Server
 
 log = logging.getLogger(__name__)
@@ -41,6 +42,11 @@ LOCAL_SECONDS = 8  # For the services of a single country, after the others.
 CROWDED = 85
 # Seconds. A very fast server with two services beats a very slow one with three.
 MISSING_COST = 4
+UNSURE_COST = 2  # About half of those that may work do. See confirmed.py.
+# Dozens of VPN Gate's own servers send their traffic out through a few common addresses. Netflix
+# refused members at all four tried, while 8 of 13 volunteers' own addresses worked (2026-12-27).
+SHARED_COST = 1.5
+ACCOUNT_PAUSE = 1.0  # Between two servers that are checked with the user's account.
 
 Report = Callable[[Server, TestResult], None]  # Twice if the speed follows later.
 
@@ -56,17 +62,20 @@ class Options:
     seconds: float = 8
     retries: int = 4  # When a server is full, a place often frees up at once.
     quick: bool = False  # Stop as soon as there are a few good servers to offer.
+    account_checks: int = 5
+    confirmed: Confirmed | None = None  # What members saw, and the account to see more with.
 
     @classmethod
     def from_settings(cls, settings: Settings, quick: bool = False,
-                      extra: Iterable[services.Service] = ()) -> Options:
+                      extra: Iterable[services.Service] = (),
+                      confirmed: Confirmed | None = None) -> Options:
         wanted = tuple(services.wanted(settings))
         # The advanced view has a column for each service offered, whatever is ticked.
         also = () if quick else tuple({
             s.key: s for s in (*services.shown(settings), *extra) if s not in wanted}.values())
         return cls(wanted, also, settings.test_local and not quick, settings.test_speed,
                    settings.speed_test_count, settings.parallel_tests, settings.test_seconds,
-                   settings.full_retries, quick)
+                   settings.full_retries, quick, settings.account_checks, confirmed)
 
 
 def verdict(server: Server, result: TestResult | None, service: services.Service) -> str:
@@ -110,7 +119,10 @@ def waiting_time(server: Server, result: TestResult) -> float:
 def cost(server: Server, result: TestResult,
          wanted: Iterable[services.Service] = services.MAJOR) -> float:
     """What decides the order: each missing service weighs as much as a slow line."""
-    return waiting_time(server, result) + MISSING_COST * missing(server, result, wanted)
+    unsure = sum(verdict(server, result, service) == services.UNSURE for service in wanted)
+    shared = result.address not in ("", server.ip)
+    return (waiting_time(server, result) + MISSING_COST * missing(server, result, wanted)
+            + (UNSURE_COST + SHARED_COST * shared) * unsure)
 
 
 def rank(servers: Iterable[Server], results: dict[str, TestResult],
@@ -184,10 +196,14 @@ class _Run:
             if self.options.quick:  # The rest would only slow down the measurements.
                 for test in waiting:
                     test.cancel()
+            for server in servers:  # The shared list may have come only now.
+                if server.key in self.results and self._correct(self.results[server.key]):
+                    self.report(server, self.results[server.key])
             if self.options.speed:
                 await self._time_the_best()
             if not self.options.quick:
                 await asyncio.gather(*tests)
+            await self._ask_as_member(servers)
         finally:
             for test in tests:
                 test.cancel()
@@ -230,6 +246,68 @@ class _Run:
             tunnel.close()
         self.open.clear()
 
+    def _correct(self, result: TestResult) -> bool:
+        """Put in what members saw at this address. True if that changed something."""
+        key, found = services.NETFLIX.key, result.services.get(services.NETFLIX.key)
+        if not self.options.confirmed or not found:
+            return False
+        status = self.options.confirmed.apply(key, result.address, found[0])
+        changed, result.services[key] = status != found[0], [status, found[1]]
+        return changed
+
+    async def _ask_as_member(self, servers: list[Server]) -> None:
+        """Check the best few with the user's account, one after another, until there are enough
+        that are sure to work."""
+        known, service = self.options.confirmed, services.NETFLIX
+        account = known.account(service.key) if known else None
+        if not account or service not in self.options.services:
+            return
+        left = min(self.options.account_checks, known.left_today(
+            service.key, self.options.account_checks))
+        sure = 0
+        try:
+            for server in rank(servers, self.results, self.options.services):
+                result = self.results[server.key]
+                if self._correct(result):  # Another server with the same address was asked.
+                    self.report(server, result)
+                answer = verdict(server, result, service)
+                if answer == netflix.CONFIRMED:
+                    sure += 1
+                if sure >= WANTED or left <= 0:
+                    return
+                if answer != services.UNSURE or not result.address:
+                    continue
+                left -= 1
+                known.checking = True
+                self.report(server, result)  # So that the user sees what is going on.
+                sees = await self._member_sees(server, account.cookies)
+                if sees is not None:
+                    known.learn(service.key, result.address, sees)
+                    result = dataclasses.replace(result, services={
+                        **result.services, service.key: [
+                            netflix.CONFIRMED if sees else netflix.ORIGINALS,
+                            result.services[service.key][1]]})
+                    self.results[server.key] = result
+                    self.report(server, result)
+                    sure += sees
+                await asyncio.sleep(ACCOUNT_PAUSE)
+        except netflix.SignedOut:
+            known.ended(service.key)
+        finally:
+            known.checking = False
+
+    async def _member_sees(self, server: Server, cookies: dict[str, str]) -> bool | None:
+        kind = WireGuardTunnel if server.config.proto == "wireguard" else Tunnel
+        try:
+            async with asyncio.timeout(self.options.seconds + 6):
+                tunnel = await kind(server.config).__aenter__()
+                try:
+                    return await netflix.member_through(tunnel, cookies)
+                finally:
+                    tunnel.close()
+        except (TunnelError, TimeoutError):
+            return None
+
     async def _one(self, server: Server) -> None:
         async with self.places:
             result = TestResult(time=time.time())
@@ -238,6 +316,7 @@ class _Run:
             except Exception:
                 log.exception("%s: the test failed", server.hostname)
                 result.status = result.status or BROKEN
+        self._correct(result)
         self.results[server.key] = result
         self.report(server, result)
 

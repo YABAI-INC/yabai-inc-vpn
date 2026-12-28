@@ -245,7 +245,7 @@ def test_run_tells_servers_apart(authority, site, servers):
         "gone": OFFLINE}
     verdicts = {s.hostname: tester.verdict(s, results[s.hostname], services.NETFLIX)
                 for s in tested}
-    assert verdicts["good"] == netflix.FULL and verdicts["originals"] == netflix.ORIGINALS
+    assert verdicts["good"] == services.UNSURE and verdicts["originals"] == netflix.ORIGINALS
     assert verdicts["abroad"] == services.WRONG_COUNTRY and verdicts["gone"] == ""
     assert results["good"].speed > 1 and results["good"].address == "198.51.100.9"
     assert "/big" in fakes[0].requests  # Timed with Netflix's own video.

@@ -1,11 +1,14 @@
 import ipaddress
+import socket
+import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import pytest
 
 from immersionvpn.core import system
-from immersionvpn.vpn import killswitch, layers, routes
+from immersionvpn.vpn import cutting, killswitch, layers, routes
 
 
 def covered(ranges):
@@ -204,6 +207,69 @@ def test_a_wall_that_cannot_be_built_leaves_nothing_behind(monkeypatch, places):
     with pytest.raises(killswitch.KillSwitchError):
         killswitch.block(["198.51.100.7"], "10.211.1.9", around=True)
     assert not windows.rules
+
+
+def row(state, ours, other):
+    return b"".join((state.to_bytes(4, "little"), ipaddress.IPv4Address(ours).packed, b"\0" * 4,
+                     ipaddress.IPv4Address(other).packed, b"\0" * 4))
+
+
+def test_only_connections_around_the_vpn_are_closed():
+    homes, servers = ["192.168.1.5", "2001:db8::5"], ["198.51.100.7"]
+    old = row(5, "192.168.1.5", "203.0.113.9")
+    kept = [row(2, "192.168.1.5", "0.0.0.0"), row(5, "192.168.1.5", "198.51.100.7"),
+            row(5, "192.168.1.5", "192.168.1.1"), row(5, "10.8.0.6", "203.0.113.9"),
+            row(5, "127.0.0.1", "127.0.0.1")]
+    assert list(cutting.older(b"".join([*kept, old]), homes, servers)) == [old]
+    packets = list(layers.older(homes, servers, killswitch.NEARBY))
+    assert packets[1] == (layers._BLOCK, [(layers.LOCAL, "2001:db8::5")])
+    del packets[1]
+    assert not passes(packets, "192.168.1.5", "203.0.113.9")
+    assert passes(packets, "192.168.1.5", "198.51.100.7") and passes(packets, "192.168.1.5", "10.0.0.1")
+    assert passes(packets, "10.8.0.6", "203.0.113.9")
+
+
+def test_a_cut_that_fails_leaves_nothing_behind(monkeypatch):
+    closed = []
+
+    class Broken(Places):
+        broken = True
+
+        def __init__(self, temporary):
+            assert temporary
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(layers, "Layers", Broken)
+    with pytest.raises(OSError):
+        cutting.Cut(["192.168.1.5"], ["198.51.100.7"])
+    assert closed
+
+
+def test_it_waits_until_names_can_be_looked_up(monkeypatch):
+    asked, now = [], threading.Event()
+
+    class Windows:
+        def DnsQuery_W(self, name, *_):
+            asked.append(name)
+            if len(asked) == 1:  # Lost while Windows changes over.
+                now.wait(5)
+                return 1460
+            return 0 if len(asked) == 3 else 9002
+
+    monkeypatch.setattr(cutting.ctypes, "WinDLL", lambda name: Windows(), raising=False)
+    cutting.wait_for_names(pause=0.05)
+    assert len(asked) == 3
+    now.set()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows")
+def test_windows_own_connections_can_be_read():
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        table = cutting._table()
+        port = server.getsockname()[1].to_bytes(2, "big")
+    assert any(table[at + 8:at + 10] == port for at in range(0, len(table), cutting._ROW))
 
 
 def test_an_address_this_computer_does_not_have_cannot_leak():

@@ -24,7 +24,8 @@ VERDICT_NAMES = {
     netflix.FULL: N_("Likely works"), services.COUNTRY: N_("Right country"),
     netflix.ORIGINALS: N_("Originals only"), services.WRONG_COUNTRY: N_("Wrong country"),
     services.UNCONFIRMED: N_("Country unknown"), netflix.BLOCKED: N_("Blocked"),
-    netflix.ERROR: N_("Test failed"),
+    netflix.ERROR: N_("Test failed"), netflix.CONFIRMED: N_("Works"),
+    services.UNSURE: N_("May work"),
 }
 _TIPS = {
     netflix.FULL: N_("The service accepts this server. That is no promise that a video plays."),
@@ -34,6 +35,9 @@ _TIPS = {
     services.WRONG_COUNTRY: N_("The service sees another country."),
     netflix.BLOCKED: N_("The service has recognised the VPN and refuses it."),
     netflix.ERROR: N_("The service gave no clear answer."),
+    netflix.CONFIRMED: N_("Checked with a signed-in account: everything is available."),
+    services.UNSURE: N_("Accepted without signing in, but Netflix refuses many such servers once "
+                        "you sign in. “Increase test accuracy” finds out."),
 }
 
 
@@ -171,14 +175,14 @@ def rename(widget: QWidget, name: str) -> None:
 
 
 def mark(verdict: str) -> str:
-    return ("✓" if verdict in (netflix.FULL, services.COUNTRY) else
-            "?" if verdict in (netflix.ERROR, services.UNCONFIRMED) else "✕")
+    return ("✓" if verdict in (netflix.FULL, services.COUNTRY, netflix.CONFIRMED) else
+            "?" if verdict in (netflix.ERROR, services.UNCONFIRMED, services.UNSURE) else "✕")
 
 
 def shade(verdict: str) -> str:
     c = theme.current
     return {"": "", netflix.FULL: c.good, services.COUNTRY: c.good, netflix.BLOCKED: c.bad,
-            netflix.ERROR: c.muted}.get(verdict, c.warn)
+            netflix.CONFIRMED: c.good, netflix.ERROR: c.muted, services.UNSURE: c.muted}.get(verdict, c.warn)
 
 
 def status_text(verdict: str, region: str = "") -> str:

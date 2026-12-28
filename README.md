@@ -11,7 +11,7 @@ advertising.
 
 1. **Choose a country.** Its servers are tested in about 10 seconds.
 2. **Pick one of the three best**, or press **Choose for me**. You see each server's real speed and whether Netflix, Disney+
-   and Prime Video accept it.
+   and Prime Video accept it. For Netflix, you can [sign in](docs/GUIDE.md#increase-test-accuracy-for-netflix) to be sure.
 
 It also has an [advanced view](docs/GUIDE.md#advanced-view) with every server, a
 [kill switch](docs/GUIDE.md#safety-the-kill-switch-and-updates), tests for

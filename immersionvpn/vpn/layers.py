@@ -5,6 +5,8 @@ So while chosen apps may leave outside the VPN, the kill switch is a ``Wall`` in
 same place as the driver: there, what the driver allows is allowed, and the wall decides
 about everything else.
 
+Without a kill switch, what was open before the VPN is held back here as well; see cutting.py.
+
 Nothing here is written to disk. It outlives this program, but not a restart of the computer.
 Windows only, with administrator rights.
 """
@@ -24,7 +26,9 @@ APPS, NAMES = (uuid.UUID("5c0d9e5a-7f6b-4c1e-9b0e-3a4f1d2c6b71"),
 KEYS = APPS.bytes_le + NAMES.bytes_le  # As the driver wants them.
 _WALL = [uuid.uuid5(APPS, f"wall {number}") for number in range(6)]
 
-_CONNECT_V4 = uuid.UUID("c38d57d1-05a7-4c33-904f-7fbceee60e82")
+_CONNECT_V4, _PACKET_V4, _PACKET_V6 = (uuid.UUID("c38d57d1-05a7-4c33-904f-7fbceee60e82"),
+                                       uuid.UUID("09e61aea-d214-46e2-9b21-b26b0b2f28c8"),
+                                       uuid.UUID("e1735bde-013f-4655-b351-a49e15762df0"))
 LOCAL, REMOTE, PORT = (uuid.UUID("d9ee00de-c1ef-4617-bfe3-ffd8f5a08957"),
                        uuid.UUID("b235ae9a-1d64-49b8-a44c-5ff3d9095045"),
                        uuid.UUID("c35a604d-d22b-4e1a-91b4-68f674ee674b"))
@@ -59,6 +63,10 @@ class _Network(ctypes.Structure):
     _fields_ = [("address", ctypes.c_uint32), ("mask", ctypes.c_uint32)]
 
 
+class _Network6(ctypes.Structure):
+    _fields_ = [("address", ctypes.c_ubyte * 16), ("length", ctypes.c_uint8)]
+
+
 class _Value(ctypes.Structure):
     """``value`` is a small number, or where a larger thing is."""
     _fields_ = [("kind", ctypes.c_uint32), ("value", ctypes.c_uint64)]
@@ -82,8 +90,10 @@ def _guid(key: uuid.UUID) -> _Guid:
     return _Guid.from_buffer_copy(key.bytes_le)
 
 
-def wall(servers: Iterable[str], tunnel: str, nearby: Iterable[str]
-         ) -> Iterator[tuple[int, list[tuple[uuid.UUID, str | int]]]]:
+Part = tuple[int, list[tuple[uuid.UUID, str | int]]]
+
+
+def wall(servers: Iterable[str], tunnel: str, nearby: Iterable[str]) -> Iterator[Part]:
     """What the wall is made of: an action, and what it applies to. The last that fits decides.
 
     The same as the rules in killswitch.py. Several values for one thing mean any of them.
@@ -97,14 +107,28 @@ def wall(servers: Iterable[str], tunnel: str, nearby: Iterable[str]
         yield _PERMIT, [(REMOTE, f"{server}/32") for server in servers]
 
 
-class Layers:
-    """Two places for filters: the driver's own, and one it needs for looking up names."""
+def older(homes: Iterable[str], servers: Iterable[str], nearby: Iterable[str]) -> Iterator[Part]:
+    """Against connections from before the VPN: they still leave from the computer's own
+    addresses. Everything new leaves from the VPN's."""
+    homes, servers = list(homes), list(servers)
+    for home in homes:
+        yield _BLOCK, [(LOCAL, home)]
+    # Whoever has a public address of their own may also talk to themselves.
+    own = [home for home in homes if ":" not in home]
+    yield _PERMIT, [(REMOTE, each) for each in (*nearby, *own, *servers)]
 
-    def __init__(self):
+
+class Layers:
+    """Two places for filters: the driver's own, and one it needs for looking up names. Or, if
+    ``temporary``, one that decides about single packets, and is gone once this is closed or the
+    program has ended."""
+
+    def __init__(self, temporary: bool = False):
+        self._packets = uuid.uuid4() if temporary else None
         self._api = ctypes.WinDLL("fwpuclnt")
         self._engine = ctypes.c_void_p()
         by_windows = 10
-        session = _Session(text=_Text("Immersion VPN", None))
+        session = _Session(text=_Text("Immersion VPN", None), flags=int(temporary))
         self._check(self._api.FwpmEngineOpen0(
             None, by_windows, None, ctypes.byref(session), ctypes.byref(self._engine)))
 
@@ -117,10 +141,14 @@ class Layers:
         return self
 
     def __exit__(self, *_) -> None:
+        self.close()
+
+    def close(self) -> None:
         self._api.FwpmEngineClose0(self._engine)
 
     def add(self) -> None:
-        for key, name in (APPS, "Immersion VPN apps"), (NAMES, "Immersion VPN apps, names"):
+        for key, name in [(self._packets, "Immersion VPN packets")] if self._packets else [
+                (APPS, "Immersion VPN apps"), (NAMES, "Immersion VPN apps, names")]:
             layer = _Sublayer(key=_guid(key), text=_Text(name, None), weight=0xFFFF)
             self._check(self._api.FwpmSubLayerAdd0(self._engine, ctypes.byref(layer), None),
                         _EXISTS)
@@ -131,11 +159,11 @@ class Layers:
             self._check(self._api.FwpmSubLayerDeleteByKey0(
                 self._engine, ctypes.byref(_guid(key))), _NO_LAYER, _IN_USE)
 
-    def build(self, parts: Iterable[tuple[int, list[tuple[uuid.UUID, str | int]]]] = ()) -> None:
+    def build(self, parts: Iterable[Part] = ()) -> None:
         """Put this wall in the place of any other, or nothing, without a moment in between."""
         self._check(self._api.FwpmTransactionBegin0(self._engine, 0))
         try:
-            for key in _WALL:
+            for key in () if self._packets else _WALL:
                 self._check(self._api.FwpmFilterDeleteByKey0(
                     self._engine, ctypes.byref(_guid(key))), _NO_FILTER)
             for number, (action, what) in enumerate(parts):
@@ -146,16 +174,25 @@ class Layers:
             raise
 
     def _add(self, number: int, action: int, what: list[tuple[uuid.UUID, str | int]]) -> None:
+        key, layer, place = _WALL[number], _CONNECT_V4, APPS
+        if self._packets:
+            six = any(":" in str(value) for _, value in what)
+            key, layer, place = uuid.uuid4(), _PACKET_V6 if six else _PACKET_V4, self._packets
         kept, conditions = [], (_Condition * len(what))()
         for condition, (field, value) in zip(conditions, what):
             condition.field = _guid(field)
             if isinstance(value, int):
                 condition.value = _Value(2, value)
             else:
-                network = ipaddress.IPv4Network(value)
-                kept.append(_Network(int(network.network_address), int(network.netmask)))
-                condition.value = _Value(0x100, ctypes.addressof(kept[-1]))
-        part = _Filter(key=_guid(_WALL[number]), text=_Text("Immersion VPN kill switch", None),
-                       layer=_guid(_CONNECT_V4), sublayer=_guid(APPS), weight=_Value(1, number),
+                network = ipaddress.ip_network(value)
+                if network.version == 6:
+                    raw = (ctypes.c_ubyte * 16)(*network.network_address.packed)
+                    kept.append(_Network6(raw, network.prefixlen))
+                else:
+                    kept.append(_Network(int(network.network_address), int(network.netmask)))
+                condition.value = _Value(0x100 if network.version == 4 else 0x101,
+                                         ctypes.addressof(kept[-1]))
+        part = _Filter(key=_guid(key), text=_Text("Immersion VPN kill switch", None),
+                       layer=_guid(layer), sublayer=_guid(place), weight=_Value(1, number),
                        count=len(what), conditions=conditions, action=action)
         self._check(self._api.FwpmFilterAdd0(self._engine, ctypes.byref(part), None, None))

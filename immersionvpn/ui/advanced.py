@@ -313,7 +313,7 @@ class AdvancedPage(QWidget):
         column = COLUMNS[INDEX[key]]
         needed = QFontMetrics(title).horizontalAdvance(tr(column.title)) + 18
         texts = [tr(name) for name in STATUS_NAMES.values()] if key == "status" else \
-            [tr(VERDICT_NAMES[status]) for status in (FULL, services.COUNTRY)] \
+            [tr(VERDICT_NAMES[status]) for status in (FULL, services.COUNTRY, services.UNSURE)] \
             if key in services.ALL else []
         metrics = self.table.fontMetrics()
         # The status column is sorted at first, so its title also has an arrow.

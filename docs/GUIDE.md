@@ -18,6 +18,14 @@ installs it: the app downloads it, checks it against the SHA-256 that GitHub lis
 updates itself and starts again. On a Mac, and for the Linux package, it opens the download page
 instead. Turn the question off in *Settings → General*.
 
+## Programs that were open before connecting
+
+Windows only. When OpenVPN connects with leak protection on, the app ends the connections that programs opened earlier.
+Otherwise a browser could go on showing websites your own country. Downloads and calls in progress are interrupted. This
+does not happen if you choose which apps use the VPN.
+
+Some websites remember your earlier address all the same. Restarting the browser solves that.
+
 ## Choose which apps use the VPN
 
 Windows only. An option for advanced users, in *Settings → Apps*. Either everything uses the VPN except the apps
@@ -179,6 +187,8 @@ Viu, only the refusal has been seen, because no suitable server was available.
 
 | Result | Meaning |
 | --- | --- |
+| Works | Netflix showed everything to a signed-in account, yours or another user's, within the last day |
+| May work | Netflix accepts visitors from the server. It may still refuse members; see below |
 | Likely works | The service accepts the server, in the right country |
 | Right country | The service sees the right country, but does not say yet if it accepts a VPN |
 | Wrong country | The service sees a different country from the one listed |
@@ -189,9 +199,31 @@ Viu, only the refusal has been seen, because no suitable server was available.
 
 Prime Video never gets further than *Right country*: it checks for VPNs only when a video starts.
 
-You never need to enter a password. The app asks each service one small question that its own
+You need no account for this. The app asks each service one small question that its own
 website or player asks too. This is unofficial. It cannot promise that a video will play, and a
 check may stop working when a service changes its website.
+
+### Increase test accuracy for Netflix
+
+Netflix refuses many servers only once you are signed in: you then see its own productions and little else. Tests
+without an account cannot notice that. In one of ours, 5 of 13 servers that had passed them turned out to be
+refused. *Increase test accuracy*, on the main screen and in *Settings → Testing*, finds out for sure:
+
+1. Sign in on Netflix's own page, in a window of Chrome, Edge or Brave that the app opens and closes again. The app
+   does not read your password. It keeps the session, readable only by you, until you choose *Sign out*.
+2. Choose the profile you watch with. Netflix is stricter with some profiles than with others in the same account.
+3. From then on, each test ends by asking Netflix through the best servers, one after another, whether your profile
+   may watch titles that are not Netflix's own. It stops after three that work.
+
+**This is at your own risk.** [Netflix's terms](https://help.netflix.com/legal/termsofuse) forbid automated access and
+allow it to put an account on hold or end it. It does not publish how many checks are too many. That is why the app
+checks only five servers in each test, and at most five times as many in a day. *Settings → Testing* changes the
+five to anything from 1 to 15.
+
+Results are shared with other users through a small list, unless you turn that off. The list gets the server's address
+and whether it works, and nothing about you or your account. Everybody's app uses the list, also without an account.
+A server stays on it as working for a day and as refused for three, and leaves it earlier if somebody finds that it no
+longer works.
 
 ## What gets installed
 

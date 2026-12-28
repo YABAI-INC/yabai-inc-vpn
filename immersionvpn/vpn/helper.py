@@ -30,7 +30,7 @@ from pathlib import Path
 
 from .. import APP_NAME
 from ..core import system
-from . import engine, inbound, killswitch, programs, routes, splittunnel, unix, wireguard
+from . import cutting, engine, inbound, killswitch, programs, routes, splittunnel, unix, wireguard
 from .config import DEFAULT_DNS, ConfigError, build_config, build_wireguard, from_plain
 
 log = logging.getLogger(__name__)
@@ -77,6 +77,9 @@ class Tasks:
         self._tell = tell
         self._process = None
         self._split: splittunnel.SplitTunnel | None = None
+        self._cut: cutting.Cut | None = None
+        self._cut_for: object = None  # Whether one is on its way, and which.
+        self._cutting = threading.Lock()
         self._blocked = self._opened = False
         self._state = engine.DISCONNECTED
         self._lock = threading.Lock()
@@ -99,8 +102,11 @@ class Tasks:
             if self._process:
                 self._process.stop(wait=12)
             self._end_split()
+            self._end_cut()
             if system.WINDOWS:
                 routes.clean(config.host)
+            cut = system.WINDOWS and leak_protection is True and not (mode and apps)
+            homes = cutting.homes() if cut else []
             home = "" if not mode else self._address()
             unnamed = False  # Whether names would be looked up outside the VPN.
 
@@ -118,10 +124,14 @@ class Tasks:
                             state, message = engine.FAILED, engine.NO_DNS
                 if state == engine.CONNECTED and mode and apps:
                     message = self._start_split(mode, apps, home, config, process)
+                elif state == engine.CONNECTED and homes:
+                    self._cut_older(homes, config, process)
                 elif state == engine.FAILED and not self._blocked \
                         or state == engine.DISCONNECTED:
                     # While the kill switch blocks, chosen apps must keep their way out.
                     self._end_split()
+                if state != engine.CONNECTED:
+                    self._end_cut()
                 self._state = state
                 self._tell({"event": "state", "number": number, "state": state,
                             "message": message, "address": self._inside(config, process)})
@@ -212,6 +222,37 @@ class Tasks:
         if split:
             split.stop()
 
+    def _cut_older(self, homes: list[str], config, process) -> None:
+        """What was open before the VPN would stay outside it; see cutting.py."""
+        self._end_cut()
+        try:
+            server = str(ipaddress.IPv4Address(getattr(process, "server", "") or config.host))
+        except ValueError:  # Known only by its name, and the VPN itself must not be cut off.
+            log.info("Connections from before the VPN stay: the server's address is unknown")
+            return
+        # The VPN may have an address like that of home, and IPv6 of its own.
+        own = {self._inside(config, process), *(a.split("/")[0] for a in config.addresses)}
+        old, this = [home for home in homes if home not in own], object()
+
+        def work() -> None:
+            cutting.wait_for_names()
+            with self._cutting:
+                if self._cut_for is not this:  # The connection has ended meanwhile.
+                    return
+                try:
+                    self._cut = cutting.Cut(old, [server])
+                except OSError as error:
+                    log.warning("Connections from before the VPN stay: %r", error)
+
+        self._cut_for = this
+        threading.Thread(target=work, name="cut", daemon=True).start()
+
+    def _end_cut(self) -> None:
+        with self._cutting:
+            cut, self._cut, self._cut_for = self._cut, None, None
+        if cut:
+            cut.end()
+
     # -- the kill switch ----------------------------------------------------
 
     def block(self, servers: list[str], tunnel: str = "", programs: list[str] = (),
@@ -267,6 +308,7 @@ class Tasks:
         if self._process:
             self._process.stop(wait=12)
         self._end_split()
+        self._end_cut()
         if self._opened:
             self.close_port()
 

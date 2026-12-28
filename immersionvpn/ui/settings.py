@@ -18,9 +18,11 @@ from ..core import backup, countries, system
 from ..core.i18n import tr
 from ..core.storage import LANGUAGES, Settings, Storage
 from ..finding import services, sources
+from ..finding.confirmed import Confirmed
 from ..vpn import programs, splittunnel
 from ..vpn.config import parse_dns
 from . import theme
+from .accuracy import AccuracyDialog, sign_out
 from .dialogs import confirm_driver, confirm_tor
 from .widgets import Flow, InfoButton, color, label, rename
 
@@ -28,12 +30,14 @@ _OTHER = "?"  # A folder that is still to be chosen.
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, storage: Storage, parent: QWidget, page: str = ""):
+    def __init__(self, storage: Storage, parent: QWidget, page: str = "",
+                 confirmed: Confirmed | None = None):
         """``page`` is the one to open first, such as "services"."""
         super().__init__(parent)
         self.setWindowTitle(tr("Settings"))
         self.setMinimumWidth(500)
         self._storage = storage
+        self._confirmed = confirmed or Confirmed(storage)
         self._ticks = storage.settings.services  # On the main screen.
         # What the window should do once this is closed.
         self.remove_driver = self.wants_import = False
@@ -161,6 +165,42 @@ class SettingsDialog(QDialog):
             "parallel_tests", tip=tr("Lower this if testing disturbs your internet")))
         self._row(form, tr("Time limit per server"), self._number("test_seconds", seconds))
         self._row(form, tr("Extra tries when a server is full"), self._number("full_retries"))
+        form.addRow(label("Netflix", "cardTitle"))
+        self.account = label(name="muted", wrap=True)
+        self.account_button = QPushButton()
+        self.account_button.clicked.connect(self._account_clicked)
+        form.addRow(self.account)
+        form.addRow(self.account_button)
+        self._row(form, tr("Servers to check with your account, at most"), self._number(
+            "account_checks", tip=tr("In one test. In a day, at most five times as many.")))
+        form.addRow(self._check(
+            "share_checks", tr("Share the results with other users"),
+            tr("Only the servers' addresses and whether they work are shared. Nothing about you or "
+               "your account.")))
+        self._show_account()
+
+    def _show_account(self) -> None:
+        account = self._confirmed.accounts.get("netflix")
+        if self._confirmed.account("netflix"):
+            text = tr("Signed in. Profile: {name}", name=account.profile)
+        elif account:
+            text = tr("Netflix has ended the session.")
+        else:
+            text = tr("Netflix refuses many VPN servers only after you sign in. The usual tests "
+                      "run without an account, so they cannot see that.")
+        self.account.setText(text)
+        self.account_button.setText(
+            tr("Sign out") if self._confirmed.account("netflix") else
+            tr("Sign in to Netflix again") if account else tr("Increase test accuracy"))
+
+    def _account_clicked(self) -> None:
+        if self._confirmed.account("netflix"):
+            sign_out(self._confirmed)
+        elif AccuracyDialog(self._storage, self._confirmed, self).exec():
+            for name in ("account_checks", "share_checks"):  # They were asked for there, too.
+                box, value = self._boxes[name], getattr(self._storage.settings, name)
+                box.setChecked(value) if isinstance(box, QCheckBox) else box.setValue(value)
+        self._show_account()
 
     def _build_services(self) -> None:
         settings = self._storage.settings
@@ -461,6 +501,7 @@ class SettingsDialog(QDialog):
     def _clear_results(self) -> None:
         self._storage.results.clear()
         self._storage.save_results()
+        self._confirmed.forget()
         self.clear_results.setEnabled(False)
 
     def _clear_hidden(self) -> None:

@@ -5,6 +5,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from immersionvpn.core import system, updates
+from immersionvpn.core.storage import FULL_UP, OFFLINE
 from immersionvpn.finding import netcheck, services
 from immersionvpn.ui import connecting, globe, window
 from immersionvpn.vpn import engine, killswitch
@@ -27,7 +28,7 @@ def test_connect_check_and_disconnect(win):
     assert win.simple.status.text() == "Connected to Japan"
     assert "192.0.2.9" in win.simple.where.text()
     shown = [text.text() for text in win.simple.services.labels]
-    assert shown[:2] == ["Netflix", "✓  Likely works"] and len(shown) == 6
+    assert shown[:2] == ["Netflix", "?  May work"] and len(shown) == 6
     assert not win.advanced.test_button.isEnabled()  # It would test the VPN.
     win.simple.disconnect_button.click()
     until(lambda: win.process is None)
@@ -358,6 +359,19 @@ def test_a_server_that_stays_silent_is_left_for_the_next(win, monkeypatch):
     FakeProcess.made[1].on_state(engine.CONNECTED, "")
     until(lambda: win.checked)
     assert win._fallbacks == [] and win.state == engine.CONNECTED
+
+
+def test_a_server_that_cannot_be_reached_is_no_longer_offered(win):
+    run_test(win)
+    first, second, *_ = win.rank(win.in_country("JP"), win.storage.results)
+    for server, message, status in ((first, engine.SILENT, OFFLINE), (second, engine.REFUSED, FULL_UP)):
+        made = len(FakeProcess.made)
+        win.connect_to(server)
+        until(lambda: len(FakeProcess.made) > made and FakeProcess.made[-1].started)
+        FakeProcess.made[-1].on_state(engine.FAILED, message)
+        until(lambda: win.process is None)
+        assert win.storage.results[server.key].status == status
+        assert server not in win.rank(win.in_country("JP"), win.storage.results)
 
 
 def test_a_silent_server_the_user_chose_is_asked_again(win, monkeypatch):

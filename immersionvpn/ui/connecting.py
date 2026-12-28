@@ -17,6 +17,7 @@ from .. import APP_NAME
 from ..core import countries, system, web
 from ..core.background import Background, ignore
 from ..core.i18n import N_, tr
+from ..core.storage import FULL_UP, OFFLINE
 from ..finding import netcheck, netflix, services, sources
 from ..finding.servers import Server
 from ..vpn import engine, killswitch, programs, splittunnel, wireguard
@@ -253,6 +254,9 @@ class Connecting:
             self.refresh()
             return
         self.process = None
+        if state == engine.FAILED and \
+                message in (engine.REFUSED, engine.SILENT, engine.NO_ANSWER):
+            self._server_failed(message)
         if self._fallbacks:  # None are left once the user ends it, or it works.
             self._connect(self._fallbacks.pop(0))
             return
@@ -271,6 +275,13 @@ class Connecting:
             self.say(tr("VPN disconnected"), self._lost_text() if self._dropped
                      else tr(self.problem), only_hidden=True)
         self.refresh()
+
+    def _server_failed(self, message: str) -> None:
+        """What a test said about this server is no longer true, so do not offer it again."""
+        result = self.storage.results.get(self.connected_server.key)
+        if result and not self.connected_server.config.needs_login:
+            result.status = FULL_UP if message == engine.REFUSED else OFFLINE
+            self.storage.save_results()
 
     def _on_traffic(self, attempt: int, down: int, up: int) -> None:
         if attempt == self._attempt:
@@ -362,7 +373,22 @@ class Connecting:
                     self.storage.save_results()
             self.refresh()
 
-        Background(lambda _: services.ask_all(wanted), finished, lambda error: finished({}))
+        def ask(_) -> dict:
+            found, address = services.ask_all(wanted), seen.ip
+            if "netflix" in found:
+                self.confirmed.fetch()
+
+                def still_there() -> bool:
+                    now = netcheck.current_address(5, 1)
+                    return bool(now) and now.ip == address
+
+                status, region = found["netflix"]
+                found["netflix"] = self.confirmed.over_connection(
+                    "netflix", address, status, still_there), region
+            return found
+
+        seen = self.address
+        Background(ask, finished, lambda error: finished({}))
 
     def connection_detail(self) -> tuple[str, bool]:
         """What to say about the connection, and whether it is a problem."""

@@ -26,11 +26,13 @@ from ..core.background import Background, ignore
 from ..core.i18n import tr
 from ..core.storage import Profile, Settings, Storage
 from ..finding import netcheck, services, sources
+from ..finding.confirmed import Confirmed
 from ..finding.servers import Server
 from ..hosting.host import Host, Status
 from ..vpn import engine, rights, splittunnel, tor
 from ..vpn.config import ConfigError
 from . import motion, theme, tray
+from .accuracy import AccuracyDialog
 from .advanced import AdvancedPage
 from .choosing import Choosing
 from .connecting import Connecting
@@ -68,6 +70,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         super().__init__()
         self.storage = storage
         self.rights = rights.Rights()
+        self.confirmed = Confirmed(storage)
         self.servers: list[Server] = []
         self.lists: dict[str, list[Server]] = {}  # The same, by source.
         self.log_lines: deque[str] = deque(maxlen=1000)
@@ -199,6 +202,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         self.simple = SimplePage(services.shown(self.storage.settings))
         self.simple.service_ticked.connect(self._service_ticked)
         self.simple.country_chosen.connect(self.choose_country)
+        self.simple.accuracy_asked.connect(self.increase_accuracy)
         self.simple.services_asked.connect(lambda: self.open_settings("services"))
         self.simple.starred.connect(self._star)
         self.simple.server_chosen.connect(self.connect_to)
@@ -394,6 +398,8 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         results = self.storage.results
         if self.choosing:
             message = tr("Finding the best server for you…")
+        elif self.confirmed.checking:
+            message = tr("Checking the best servers with your Netflix account…")
         elif testing and code:
             count = self._count_good()
             message = (tr("Testing servers in {country}… Good ones so far: {n}",
@@ -422,7 +428,14 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
             self.storage.settings.favourites, message=message,
             testing=testing, done=len(self.tested), total=max(1, len(self.testing)),
             can_test=bool(code and self.in_country()),
-            can_choose=bool(code and self.in_country()) and not self.choosing)
+            can_choose=bool(code and self.in_country()) and not self.choosing,
+            accuracy=self._accuracy_text())
+
+    def _accuracy_text(self) -> str:
+        if services.NETFLIX not in self._wanted() or self.confirmed.account("netflix"):
+            return ""
+        return (tr("Sign in to Netflix again") if "netflix" in self.confirmed.accounts
+                else tr("Increase test accuracy"))
 
     def _show_usage(self) -> None:
         """Once a second, so nothing else is brought up to date for it."""
@@ -552,11 +565,18 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
 
     # -- other windows ------------------------------------------------------
 
+    def increase_accuracy(self) -> None:
+        if AccuracyDialog(self.storage, self.confirmed, self).exec():
+            self._account_changed()
+
     def open_settings(self, page: str = "") -> None:
         settings = self.storage.settings
-        before = copy.deepcopy(settings)
-        dialog = SettingsDialog(self.storage, self, page)
-        if dialog.exec():
+        before, account = copy.deepcopy(settings), self.confirmed.accounts.get("netflix")
+        dialog = SettingsDialog(self.storage, self, page, self.confirmed)
+        accepted = dialog.exec()
+        if self.confirmed.accounts.get("netflix") is not account:  # Whatever was pressed last.
+            self._account_changed()
+        if accepted:
             self.settings_changed(before)
             if dialog.remove_driver:
                 Background(lambda _: self.rights.remove_driver(), ignore, ignore)

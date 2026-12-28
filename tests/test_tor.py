@@ -8,6 +8,7 @@ import time
 
 import pytest
 
+from immersionvpn.core import browser
 from immersionvpn.core import web
 from immersionvpn.vpn import engine, tor
 
@@ -136,7 +137,7 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setattr(tor.system, "is_admin", lambda: False)
     (tmp_path / "control.cookie").write_bytes(b"cookie")
     monkeypatch.setattr(tor, "install", lambda folder: folder / "tor.exe")
-    monkeypatch.setattr(tor, "find_browser", lambda: "chrome.exe")
+    monkeypatch.setattr(tor.browsers, "find", lambda: "chrome.exe")
     monkeypatch.setattr(tor, "fetch", lambda *a: b'{"IsTor": true, "IP": "0.0.0.20"}')
     (tmp_path / "geoip").write_text("16,31,DE\n")
 
@@ -194,7 +195,7 @@ def test_no_window_without_tor(run, monkeypatch, tmp_path):
     _, fake, states = run(lines=LINES[:2])  # It never finishes connecting.
     until(lambda: states[-1] == (engine.FAILED, tor.NOT_STARTED))
     assert len(fake.commands) == 1
-    monkeypatch.setattr(tor, "find_browser", lambda: None)
+    monkeypatch.setattr(tor.browsers, "find", lambda: None)
     _, fake, states = run()
     until(lambda: states[-1] == (engine.FAILED, tor.NO_BROWSER))
     assert not fake.commands
@@ -202,13 +203,13 @@ def test_no_window_without_tor(run, monkeypatch, tmp_path):
 
 @pytest.mark.skipif(os.name != "nt", reason="Others let open files be moved")
 def test_each_window_gets_a_browser_of_its_own(tmp_path):
-    used, unused = tor.new_profile(tmp_path), tor.new_profile(tmp_path)
+    used, unused = browser.new_profile(tmp_path), browser.new_profile(tmp_path)
     assert not used.exists()  # Nothing had it open.
     used = unused
     with open(used / "open", "w"):
-        third = tor.new_profile(tmp_path)
+        third = browser.new_profile(tmp_path)
         assert used.exists() and third != used
-    assert tor.new_profile(tmp_path).exists() and not used.exists() and not third.exists()
+    assert browser.new_profile(tmp_path).exists() and not used.exists() and not third.exists()
 
 
 def test_a_country_without_exits_is_said_at_once(run):
@@ -261,7 +262,7 @@ def test_with_administrator_rights_tor_runs_from_a_protected_copy(run, tmp_path,
 
     monkeypatch.setattr(tor.system, "admin_only_folder", admin_only)
     opened_with = []
-    monkeypatch.setattr(tor, "open_browser", lambda command, folder: opened_with.append(command))
+    monkeypatch.setattr(tor.browsers, "start", lambda command, *_: opened_with.append(command))
     (tmp_path / "tor.exe").write_bytes(program)
     (tmp_path / "geoip6").write_text("")
     opened, fake, states = run()
@@ -280,21 +281,21 @@ def test_with_administrator_rights_tor_runs_from_a_protected_copy(run, tmp_path,
 
 def test_the_browser_never_gets_administrator_rights(tmp_path, monkeypatch):
     ran, started = [], []
-    monkeypatch.setattr(tor.system, "WINDOWS", True)
-    monkeypatch.setattr(tor.system, "is_admin", lambda: True)
+    monkeypatch.setattr(browser.system, "WINDOWS", True)
+    monkeypatch.setattr(browser.system, "is_admin", lambda: True)
 
     def run(command, env, **options):
         ran.append(env)
-        (tmp_path / "Tor window.lnk").write_bytes(b"shortcut")
-        return tor.subprocess.CompletedProcess(command, 0)
+        (tmp_path / "window.lnk").write_bytes(b"shortcut")
+        return browser.subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr(tor.subprocess, "run", run)
-    monkeypatch.setattr(tor.subprocess, "Popen", lambda command: started.append(command))
-    tor.open_browser(["C:/chrome.exe", "--incognito", "https://x/"], tmp_path)
-    assert ran[0]["TOR_TARGET"] == "C:/chrome.exe"
-    assert ran[0]["TOR_ARGUMENTS"] == "--incognito https://x/"
+    monkeypatch.setattr(browser.subprocess, "run", run)
+    monkeypatch.setattr(browser.subprocess, "Popen", lambda command: started.append(command))
+    browser.start(["C:/chrome.exe", "--incognito", "https://x/"], tmp_path, OSError())
+    assert ran[0]["OWN_TARGET"] == "C:/chrome.exe"
+    assert ran[0]["OWN_ARGUMENTS"] == "--incognito https://x/"
     assert started[0][0].lower().endswith("explorer.exe")  # Explorer opens it, as the user.
-    assert started[0][1] == str(tmp_path / "Tor window.lnk")
-    monkeypatch.setattr(tor.system, "is_admin", lambda: False)
-    tor.open_browser(["C:/chrome.exe"], tmp_path)
+    assert started[0][1] == str(tmp_path / "window.lnk")
+    monkeypatch.setattr(browser.system, "is_admin", lambda: False)
+    browser.start(["C:/chrome.exe"], tmp_path, OSError())
     assert started[-1] == ["C:/chrome.exe"]

@@ -18,3 +18,20 @@ CREATE TABLE IF NOT EXISTS blocked (
   who    TEXT PRIMARY KEY,
   reason TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
+
+-- What signed-in members saw through a server. An entry is gone after one day, or three if the
+-- server was refused.
+CREATE TABLE IF NOT EXISTS checks (
+  service TEXT NOT NULL,
+  ip      TEXT NOT NULL,     -- The address websites see. Not the user's.
+  who     TEXT NOT NULL,     -- Made from the user's address and a salt that is soon thrown away.
+  works   INTEGER NOT NULL,  -- 1 or 0.
+  time    INTEGER NOT NULL,
+  PRIMARY KEY (service, ip, who)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS checks_of ON checks (who);
+
+CREATE TABLE IF NOT EXISTS salts (
+  day  INTEGER PRIMARY KEY,
+  salt TEXT NOT NULL
+);
