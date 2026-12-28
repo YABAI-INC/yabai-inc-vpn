@@ -262,14 +262,7 @@ class Tunnel:
         if self._transport:
             if self._keys:
                 self._send_data(_GOODBYE)  # So the server frees our place at once.
-            if (
-                isinstance(self._transport, asyncio.DatagramTransport)
-                and self._transport.get_write_buffer_size()
-            ):
-                # On Windows, asyncio forgets what still waits to be sent, such as the goodbye.
-                asyncio.get_running_loop().call_later(0.1, self._transport.close)
-            else:
-                self._transport.close()
+            self._transport.close()
 
     # .. opening ............................................................
 

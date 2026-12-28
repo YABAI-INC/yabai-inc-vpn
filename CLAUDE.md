@@ -52,5 +52,3 @@ past it; if you think it is right to, ask first and say why.
 ## Learned from mistakes
 
 Add a line here when something went wrong that a check cannot catch. Remove lines that are no longer true.
-
-- On Windows, closing an asyncio UDP socket drops what still waits to be sent. See `Tunnel.close`.
