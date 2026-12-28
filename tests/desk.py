@@ -7,7 +7,7 @@ from PyQt6.QtCore import QEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from immersionvpn.core import system, updates
+from immersionvpn.core import languages, system, updates
 from immersionvpn.core.background import Background
 from immersionvpn.core.storage import OFFLINE, OK, Storage, TestResult
 from immersionvpn.finding import netcheck, netflix, services, sources, tester
@@ -89,6 +89,7 @@ def win(app, tmp_path, servers, monkeypatch, fake):
     monkeypatch.setattr(engine, "VpnProcess", FakeProcess)
     monkeypatch.setattr(engine, "find_openvpn", lambda: "openvpn")
     monkeypatch.setattr(updates, "check", lambda: None)
+    monkeypatch.setattr(languages, "URL", "")  # No test may ask GitHub.
     monkeypatch.setattr(sources, "collect", lambda storage, report: None)
     monkeypatch.setattr(system, "is_admin", lambda: True)
     monkeypatch.setattr(motion, "RESIZING", 0)  # The window has its new size at once.

@@ -14,17 +14,17 @@ from .widgets import color, label, rename
 
 # Also what the terminal says before hosting starts.
 WARNINGS = (
-    (N_("What guests do looks like you did it"), N_(
+    (N_("Guests' activity appears to come from you"), N_(
         "Websites, your internet provider and the police see your address, not theirs. If a guest "
         "breaks the law, you may be the one who has to explain it.")),
     (N_("Strangers use your internet connection"), N_(
-        "It can become slower, and what they use counts as yours. Do not host if your data is "
-        "limited.")),
+        "It can become slower, and the data guests use counts as yours. Do not host if your data "
+        "is limited.")),
     (N_("Your address becomes public"), N_(
         "While you host, anyone can see your address and country in the public list.")),
     (N_("It may not be allowed"), N_(
         "Many internet providers, workplaces and schools forbid it, and so do some countries. "
-        "Find out first, and only share a connection that is yours.")),
+        "Check first, and share only your own connection.")),
 )
 
 
@@ -55,9 +55,9 @@ class HostPage(QWidget):
         layout.addWidget(self._build_warnings())
         layout.addWidget(self._build_controls(settings))
         layout.addWidget(label(tr(
-            "Guests cannot reach your home network, and the port that spam is sent through is closed "
-            "to them. This app notes on this computer which address was connected when, for {days} "
-            "days, but not what guests visit.",
+            "Guests cannot reach your home network, and the port used for sending spam is "
+            "blocked. This app records on this computer which addresses connected and when, for "
+            "{days} days, but not what guests visit.",
             days=KEPT_DAYS), "muted", wrap=True))
         layout.addStretch(1)
         row = QHBoxLayout(self)
@@ -97,16 +97,16 @@ class HostPage(QWidget):
         grid.setVerticalSpacing(8)
         self.boxes: dict[str, QSpinBox] = {}
         for line, (name, text, suffix) in enumerate((
-                ("host_guests", tr("Guests at once"), ""),
-                ("host_speed", tr("Speed for all of them"), " Mbps"),
+                ("host_guests", tr("Maximum guests at once"), ""),
+                ("host_speed", tr("Total speed for all guests"), " Mbps"),
                 ("host_port", tr("Port"), ""))):
             box = self.boxes[name] = QSpinBox()
             box.setRange(*Settings.RANGES[name])
             if name == "host_port":
                 box.setSpecialValueText(tr("Automatic"))
                 box.setKeyboardTracking(False)  # Only the finished number is of interest.
-                box.setToolTip(tr("Where guests come in. Choose one yourself if you set up your "
-                                  "router by hand. 0 chooses a free one."))
+                box.setToolTip(tr("The port that guests connect to. Set it yourself if you "
+                                  "configure your router manually. 0 picks a free port."))
             box.setValue(getattr(settings, name))
             box.setSuffix(suffix)
             box.setAccessibleName(text)
@@ -148,7 +148,7 @@ class HostPage(QWidget):
         self._off = off = status.state == OFF
         self.state.setText({
             OFF: tr("Not hosting"), STARTING: tr("Starting…"), LISTED: tr("You are hosting a server"),
-            HIDDEN: tr("Nobody can find your server yet"), STOPPING: tr("Ending…")}[status.state])
+            HIDDEN: tr("Your server is not listed yet"), STOPPING: tr("Stopping…")}[status.state])
         c = theme.current
         color(self.state, {LISTED: c.good, HIDDEN: c.warn}.get(status.state, c.text))
         problem = reason or status.problem if off else status.problem

@@ -39,7 +39,7 @@ SHARED = N_(
 TAKEN = N_("Another server is already hosted from your internet connection.")
 BLOCKED = N_("This server was removed from the public list.")
 NO_IPV4 = N_("Hosting needs an internet connection with an IPv4 address.")
-NO_ANSWER = N_("The public list does not answer. The app keeps trying.")
+NO_ANSWER = N_("The public list is not responding. The app will keep trying.")
 _REASONS = {"unreachable": UNREACHABLE, "taken": TAKEN, "blocked": BLOCKED, "ipv4": NO_IPV4}
 FINAL = {TAKEN, BLOCKED, NO_IPV4}  # Trying again soon would change nothing.
 

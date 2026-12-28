@@ -545,7 +545,7 @@ def test_a_folder_with_settings_asks_which_to_use(win, two, tmp_path, monkeypatc
     two[0].settings.sync_folder, two[0].settings.changed = folder, 5.0
     backup.send(two[0])
     monkeypatch.setattr(backup, "cloud_folders", lambda: [("Cloud", folder)])
-    for answer, changed in (("Use those here", 0), ("Replace them with mine", time.time())):
+    for answer, changed in (("Use those settings", 0), ("Replace with my settings", time.time())):
         said = press(monkeypatch, answer)
         win.storage.settings.sync_folder = ""
         dialog = SettingsDialog(win.storage, win)

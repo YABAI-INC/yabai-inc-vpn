@@ -8,6 +8,10 @@ shared through the list on Cloudflare, so that others profit without an account.
 A service may be stricter with some of its users than with others. That one of the less strict
 sees everything helps nobody else, so such answers are only shared once the same session has
 been refused somewhere that looks fine without an account.
+
+Which servers are refused differs even between the profiles of one account. With profile cycling
+the user chooses several, and a server is good if it works with one of them. What was seen is
+therefore kept for each profile. Only the main one, which is asked first, tells the shared list.
 """
 from __future__ import annotations
 
@@ -16,7 +20,8 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field, replace
 
 from .. import LIST_URL
 from ..core import system, web
@@ -49,10 +54,41 @@ class Check:
 @dataclass
 class Account:
     """A session with a service. Kept encrypted; the password is never known to the app."""
-    cookies: dict[str, str] = field(default_factory=dict)
+    cookies: dict[str, str] = field(default_factory=dict)  # Of the main profile.
     profile: str = ""  # Its name, to show it.
     strict: float = 0  # When it was last refused where visitors are not.
     ended: bool = False  # The service has forgotten the session.
+    number: str = ""  # Of the main profile, as the service calls it.
+    profiles: dict[str, str] = field(default_factory=dict)  # All names, by number.
+    cycling: bool = False  # Try the chosen profiles one after another.
+    chosen: list[str] = field(default_factory=list)  # Their numbers.
+    sessions: dict[str, dict[str, str]] = field(default_factory=dict)  # Cookies of the others.
+
+    def session(self, number: str) -> dict[str, str] | None:
+        return self.cookies if number == self.number else self.sessions.get(number)
+
+    def asked(self) -> list[str]:
+        """The profiles that count, the main one first."""
+        others = [number for number in self.chosen
+                  if number != self.number and number in self.sessions] if self.cycling else []
+        return [self.number, *others]
+
+    def name(self, number: str) -> str:
+        return self.profiles.get(number) or (self.profile if number == self.number else "?")
+
+
+def _account(data: dict) -> Account:
+    """From what was saved, perhaps by a version that knew only one profile."""
+    def texts(found: object) -> dict[str, str]:
+        return {str(k): str(v) for k, v in found.items()} if isinstance(found, dict) else {}
+
+    cookies, sessions, chosen = texts(data["cookies"]), data.get("sessions"), data.get("chosen")
+    return Account(
+        cookies, str(data.get("profile", "")), float(data.get("strict") or 0),
+        bool(data.get("ended")), str(data.get("number") or netflix.profile_of(cookies)),
+        texts(data.get("profiles")), bool(data.get("cycling")),
+        [str(number) for number in chosen] if isinstance(chosen, list) else [],
+        {str(k): texts(v) for k, v in sessions.items()} if isinstance(sessions, dict) else {})
 
 
 def _list_url() -> str:
@@ -65,26 +101,24 @@ class Confirmed:
 
     def __init__(self, storage: Storage):
         self._storage = storage
-        self.own: dict[tuple[str, str], Check] = {}
+        self.own: dict[tuple[str, str, str], Check] = {}  # By service, address and profile.
         self.shared: dict[tuple[str, str], Check] = {}
         self._looked = 0.0
         self._found: dict[tuple[str, str], bool] = {}  # Not saved and shared yet.
         self.checking = False  # A test is using the account right now.
-        for item in storage.load_checks():
-            try:
-                service, address, works, moment = item
-                check = Check(bool(works), float(moment))
-            except (TypeError, ValueError):
-                continue
-            if check.counts:
-                self.own[str(service), str(address)] = check
         self.accounts: dict[str, Account] = {}
         for name, data in (storage.load_accounts() or {}).items():
             if name in SERVICES and isinstance(data, dict) and isinstance(data.get("cookies"), dict):
-                self.accounts[name] = Account(
-                    {str(k): str(v) for k, v in data["cookies"].items()},
-                    str(data.get("profile", "")), float(data.get("strict") or 0),
-                    bool(data.get("ended")))
+                self.accounts[name] = _account(data)
+        for item in storage.load_checks():
+            try:
+                service, address, works, moment, *profile = item
+                check = Check(bool(works), float(moment))
+            except (TypeError, ValueError):
+                continue
+            if check.counts:  # Up to version 1.1.1 there was one profile, which was not named.
+                number = profile[0] if profile else self._profiles(str(service))[0]
+                self.own[str(service), str(address), str(number)] = check
 
     # -- the account ------------------------------------------------------------------------
 
@@ -93,10 +127,29 @@ class Confirmed:
         found = self.accounts.get(service)
         return found if found and not found.ended else None
 
-    def signed_in(self, service: str, cookies: dict[str, str], profile: str) -> None:
-        self.accounts[service] = Account(cookies, profile)
-        # What another profile saw says nothing about this one.
+    def _profiles(self, service: str) -> list[str]:
+        account = self.accounts.get(service)
+        return account.asked() if account else [""]
+
+    def signed_in(self, service: str, cookies: dict[str, str], profile: str,
+                  profiles: dict[str, str] | None = None) -> None:
+        self.accounts[service] = Account(
+            cookies, profile, number=netflix.profile_of(cookies), profiles=profiles or {})
+        # It may be another account.
         self.own = {key: check for key, check in self.own.items() if key[0] != service}
+        self.save()
+
+    def use_profiles(self, service: str, chosen: list[str], cycling: bool,
+                     sessions: dict[str, dict[str, str]]) -> None:
+        """Watch with the ``chosen`` profiles, or without ``cycling`` with the first of them.
+        ``sessions`` has the cookies of all of them. The main profile stays if it is there."""
+        before = self.accounts[service]
+        main = before.number if cycling and before.number in chosen else chosen[0]
+        known = {**before.sessions, before.number: before.cookies, **sessions}
+        self.accounts[service] = replace(
+            before, cookies=known.pop(main), number=main, profile=before.name(main),
+            strict=before.strict if main == before.number else 0, cycling=cycling,
+            chosen=list(chosen) if cycling else before.chosen, sessions=known)
         self.save()
 
     def sign_out(self, service: str) -> None:
@@ -119,51 +172,98 @@ class Confirmed:
     def look(self, service: str, address: str) -> bool | None:
         """Whether this address works for members. None: nobody has looked lately. What the
         user's own account saw counts more than what others say."""
-        for known in (self.own, self.shared):
-            check = known.get((service, address))
-            if check and check.counts:
-                return check.works
-        return None
+        own, shared = self.own_sees(service, address), self.shared.get((service, address))
+        if own is not None or not shared or not shared.counts:
+            return own
+        # That somebody else was refused does not mean that all of several profiles are.
+        return shared.works if shared.works or len(self._profiles(service)) == 1 else None
+
+    def _each(self, service: str, address: str) -> dict[str, bool | None]:
+        """What each profile that counts saw there."""
+        checks = {number: self.own.get((service, address, number))
+                  for number in self._profiles(service)}
+        return {number: check.works if check and check.counts else None
+                for number, check in checks.items()}
+
+    def own_sees(self, service: str, address: str) -> bool | None:
+        """Whether one of the profiles works. None: not known for all."""
+        seen = self._each(service, address).values()
+        return True if True in seen else None if None in seen else False
+
+    def settled(self, service: str, address: str) -> bool:
+        """Whether there is nothing to ask. With several profiles, that it works for somebody
+        else does not say with which of them."""
+        if len(self._profiles(service)) == 1:
+            return self.look(service, address) is not None
+        if not self._storage.settings.first_profile_only:
+            return not self.to_ask(service, address)
+        return self.own_sees(service, address) is not None
+
+    def to_ask(self, service: str, address: str) -> list[str]:
+        """The profiles that have not seen this address yet, in the order to try them."""
+        return [number for number, works in self._each(service, address).items() if works is None]
+
+    def seen_by(self, service: str, address: str) -> list[tuple[str, bool | None]]:
+        """With profile cycling: the name of each profile, and whether this address works with
+        it. Empty if none was asked."""
+        account = self.accounts.get(service)
+        if not account or not account.cycling or not address:
+            return []
+        seen = self._each(service, address)
+        return [(account.name(number), works) for number, works in seen.items()] \
+            if any(works is not None for works in seen.values()) else []
 
     def apply(self, service: str, address: str, status: str) -> str:
         """What a test without an account found, corrected by what is known. That test has the
         last word when it says no: whatever is refused to everybody is refused to members."""
         if address and status == netflix.ORIGINALS and self.look(service, address):
-            for known in (self.own, self.shared):
-                known.pop((service, address), None)
+            self.shared.pop((service, address), None)
+            self.own = {key: check for key, check in list(self.own.items())
+                        if key[:2] != (service, address)}
             self._found[service, address] = False  # Whoever counted on it should hear of this.
         known = self.look(service, address) if address and status == netflix.FULL else None
         return status if known is None else netflix.CONFIRMED if known else netflix.ORIGINALS
 
     def over_connection(self, service: str, address: str, status: str,
                         still_there: Callable[[], bool]) -> str:
-        """The same as ``apply``, with the user's account asked over the current connection. That
-        may have ended meanwhile, so ``still_there`` says whether the answer is about it."""
-        account = self.account(service)
+        """The same as ``apply``. If the user wants that, the account is asked over the current
+        connection, which may have ended meanwhile, so ``still_there`` says whether the answer is
+        about it. All profiles that count are asked, to show which of them work here."""
+        # Usually not: a test has just asked, and each question more is a risk for the account.
+        wanted = self._storage.settings.account_on_connect
+        account = self.account(service) if wanted else None
         if account and address and status == netflix.FULL:
+            numbers = account.asked()
             try:
-                sees = netflix.member(account.cookies)
+                with ThreadPoolExecutor(len(numbers)) as pool:  # Each answer takes some seconds.
+                    sees = list(pool.map(netflix.member, map(account.session, numbers)))
             except netflix.SignedOut:
                 self.ended(service)
-                sees = None
-            if sees is not None and still_there():
-                self.learn(service, address, sees)
+                sees = []
+            if any(each is not None for each in sees) and still_there():
+                for number, each in zip(numbers, sees):
+                    if each is not None:
+                        self.learn(service, address, each, number)
                 self.finish()
         return self.apply(service, address, status)
 
-    def learn(self, service: str, address: str, works: bool) -> None:
-        self.own[service, address] = Check(works, time.time())
-        self._found[service, address] = works
+    def learn(self, service: str, address: str, works: bool, number: str | None = None) -> None:
+        """``number`` is the profile that saw it, if not the main one."""
         account = self.accounts.get(service)
+        main = account.number if account else ""
+        self.own[service, address, main if number is None else number] = Check(works, time.time())
+        if number not in (None, main):
+            return
+        self._found[service, address] = works
         if account and not works:
             account.strict = time.time()
 
     def left_today(self, service: str, at_once: int) -> int:
         """How many more servers may be checked with the account, so that somebody who tests all
         day does not stand out."""
-        done = sum(key[0] == service and younger(check.time, DAY)
-                   for key, check in list(self.own.items()))
-        return max(0, TESTS_A_DAY * at_once - done)
+        done = {key[1] for key, check in list(self.own.items())
+                if key[0] == service and younger(check.time, DAY)}
+        return max(0, TESTS_A_DAY * at_once - len(done))
 
     def finish(self) -> None:
         """After a test. Takes a moment, as it tells the list."""
@@ -173,11 +273,10 @@ class Confirmed:
             self._share(found)
 
     def save(self) -> None:
-        self._storage.save_checks([[*key, check.works, check.time]
-                                   for key, check in list(self.own.items()) if check.counts])
-        self._storage.save_accounts({
-            name: {"cookies": item.cookies, "profile": item.profile, "strict": item.strict,
-                   "ended": item.ended} for name, item in self.accounts.items()})
+        self._storage.save_checks([
+            [service, address, check.works, check.time, number]
+            for (service, address, number), check in list(self.own.items()) if check.counts])
+        self._storage.save_accounts({name: asdict(item) for name, item in self.accounts.items()})
 
     # -- the shared list --------------------------------------------------------------------
 

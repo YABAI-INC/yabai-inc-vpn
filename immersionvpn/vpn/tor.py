@@ -57,7 +57,7 @@ SHA256, PROGRAM_SHA256 = _SUMS[_KIND]
 
 NOT_DOWNLOADED = N_("Tor could not be downloaded.")
 NOT_STARTED = N_("Tor could not connect. Some networks block it.")
-NO_EXIT = N_("Tor has no way out in this country right now. Choose another, or none.")
+NO_EXIT = N_("Tor has no exit in this country right now. Choose another country, or none.")
 NO_BROWSER = N_("Chrome, Edge or Brave is needed to open a Tor window.")
 ENDED = N_("Tor has stopped. Pages in its window no longer load.")
 

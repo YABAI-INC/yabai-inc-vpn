@@ -67,6 +67,8 @@ _FONTS = {
     "zh_TW": "Noto Sans CJK TC",
 }
 
+_RIGHT_TO_LEFT = {"ar", "fa", "pnb", "ps", "sd", "ur"}
+
 current = LIGHT
 _loaded: list[int] = []  # Fonts.
 
@@ -82,6 +84,8 @@ def apply(app: QApplication, choice: str) -> None:
     dark = choice == "dark" or (not choice and hints.colorScheme() == Qt.ColorScheme.Dark)
     current = c = DARK if dark else LIGHT
     app.setStyle("Fusion")
+    app.setLayoutDirection(Qt.LayoutDirection.RightToLeft if i18n.language() in _RIGHT_TO_LEFT
+                           else Qt.LayoutDirection.LeftToRight)
     palette = QPalette()
     role = QPalette.ColorRole
     for which, color in (

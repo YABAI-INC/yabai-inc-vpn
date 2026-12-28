@@ -48,7 +48,7 @@ NOT_DOWNLOADED = N_("The driver could not be downloaded.")
 NOT_INSTALLED = N_("The driver could not be installed.")
 IN_USE = N_("Mullvad VPN is installed and uses the same driver, so choosing apps is not "
             "possible here.")
-FAILED = N_("Choosing apps did not work this time, so every app is treated the same.")
+FAILED = N_("Your choice of apps could not be applied, so all apps are treated the same.")
 
 _STARTED, _INITIALIZED, _READY, _ENGAGED, _ZOMBIE = 1, 2, 3, 4, 5
 

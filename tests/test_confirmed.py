@@ -88,15 +88,15 @@ def test_profiles_and_choosing_one(monkeypatch):
 
 def test_what_is_known_expires(known):
     now = time.time()
-    known.own = {("netflix", "1.0.0.1"): Check(True, now - DAY + 60),
-                 ("netflix", "1.0.0.2"): Check(True, now - DAY - 60),
-                 ("netflix", "1.0.0.3"): Check(False, now - DAY - 60),
-                 ("netflix", "1.0.0.4"): Check(False, now - 3 * DAY - 60)}
+    known.own = {("netflix", "1.0.0.1", ""): Check(True, now - DAY + 60),
+                 ("netflix", "1.0.0.2", ""): Check(True, now - DAY - 60),
+                 ("netflix", "1.0.0.3", ""): Check(False, now - DAY - 60),
+                 ("netflix", "1.0.0.4", ""): Check(False, now - 3 * DAY - 60)}
     assert [known.look("netflix", f"1.0.0.{n}") for n in range(1, 6)] == [
         True, None, False, None, None]
     known.save()
     again = Confirmed(known._storage)
-    assert set(again.own) == {("netflix", "1.0.0.1"), ("netflix", "1.0.0.3")}
+    assert set(again.own) == {("netflix", "1.0.0.1", ""), ("netflix", "1.0.0.3", "")}
 
 
 def test_which_knowledge_counts_most(known):
@@ -134,6 +134,96 @@ def test_the_session_is_kept_apart_and_can_be_forgotten(known):
 def test_the_session_is_encrypted(known):
     known.signed_in("netflix", COOKIES, "Me")
     assert "secret-one" not in (known._storage.folder / "accounts.json").read_text("utf-8")
+
+
+# -- several profiles ---------------------------------------------------------------
+
+A, B, C = ("A" * 26, "B" * 26, "C" * 26)
+NAMES = {A: "First", B: "Second", C: "<Third>"}
+
+
+def session(number):
+    return {"NetflixId": f"v%3D3%26pg%3D{number}", "SecureNetflixId": number}
+
+
+def cycle(known, *chosen, cycling=True):
+    known.signed_in("netflix", session(A), "First", dict(NAMES))
+    known.use_profiles("netflix", list(chosen), cycling, {n: session(n) for n in chosen})
+
+
+def test_one_profile_that_works_is_enough(known):
+    cycle(known, A, B, C)
+    assert known.seen_by("netflix", HERE) == []  # Nobody has looked.
+    known.learn("netflix", HERE, False)
+    assert known.look("netflix", HERE) is None and known.to_ask("netflix", HERE) == [B, C]
+    known.learn("netflix", HERE, True, B)
+    assert known.look("netflix", HERE) and known.settled("netflix", HERE)
+    assert known.seen_by("netflix", HERE) == [("First", False), ("Second", True), ("<Third>", None)]
+    known.finish()
+    again = Confirmed(known._storage)
+    assert again.seen_by("netflix", HERE) == known.seen_by("netflix", HERE)
+    assert again.accounts == known.accounts
+    cycle_off = again.accounts["netflix"]
+    again.use_profiles("netflix", [A], False, {})
+    assert again.look("netflix", HERE) is False and not again.seen_by("netflix", HERE)
+    again.use_profiles("netflix", [B], False, {})  # What it saw before is not forgotten.
+    account = again.account("netflix")
+    assert again.look("netflix", HERE) and account.profile == "Second" and account.cookies == session(B)
+    assert account is not cycle_off and account.chosen == [A, B, C]
+
+
+def test_all_profiles_refused(known):
+    cycle(known, A, B)
+    for number in (A, B):
+        known.learn("netflix", HERE, False, number)
+    assert known.look("netflix", HERE) is False and known.settled("netflix", HERE)
+
+
+def test_what_others_say_with_several_profiles(known):
+    cycle(known, A, B)
+    known.shared["netflix", HERE] = Check(False, time.time())
+    assert known.look("netflix", HERE) is None  # One of ours may work.
+    known.shared["netflix", HERE] = Check(True, time.time())
+    assert known.look("netflix", HERE) and not known.settled("netflix", HERE)  # But which?
+
+
+def test_only_the_main_profile_tells_the_list(known):
+    cycle(known, A, B)
+    known.learn("netflix", HERE, False, B)
+    assert not known._found and not known.account("netflix").strict
+    known.learn("netflix", HERE, False, A)
+    assert known._found == {("netflix", HERE): False} and known.account("netflix").strict
+
+
+def test_the_account_of_an_earlier_version_is_understood(tmp_path):
+    storage = Storage(tmp_path)
+    storage.save_accounts({"netflix": {"cookies": session(A), "profile": "Me", "strict": 5.0,
+                                       "ended": False}})
+    storage.save_checks([["netflix", HERE, True, time.time()]])
+    known = Confirmed(storage)
+    account = known.account("netflix")
+    assert account.number == A and account.asked() == [A] and account.name(A) == "Me"
+    assert known.look("netflix", HERE) and not account.cycling
+
+
+def test_connecting_leaves_the_account_alone_unless_the_user_wants_it(known, monkeypatch):
+    def member(cookies):
+        raise AssertionError("asked")
+
+    monkeypatch.setattr(netflix, "member", member)
+    cycle(known, A, B)
+    assert known.over_connection("netflix", HERE, netflix.FULL, lambda: True) == netflix.FULL
+    known.learn("netflix", HERE, True, B)  # What the test before found still counts.
+    assert known.over_connection("netflix", HERE, netflix.FULL, lambda: True) == netflix.CONFIRMED
+
+
+def test_over_a_connection_all_profiles_are_asked(known, monkeypatch):
+    cycle(known, A, B, C)
+    known._storage.settings.account_on_connect = True
+    monkeypatch.setattr(netflix, "member", lambda cookies: {A: False, B: True, C: True}[
+        netflix.profile_of(cookies)])
+    assert known.over_connection("netflix", HERE, netflix.FULL, lambda: True) == netflix.CONFIRMED
+    assert [works for _, works in known.seen_by("netflix", HERE)] == [False, True, True]
 
 
 # -- the shared list --------------------------------------------------------------
@@ -240,7 +330,7 @@ def test_no_more_servers_are_checked_than_allowed(check, known):
     found, asked = check([member_pages(f"192.0.2.{n}", NO) for n in range(1, 6)], account_checks=2)
     assert sorted(found) == [netflix.FULL] * 3 + [netflix.ORIGINALS] * 2
     assert sorted(asked) == [0, 0, 0, 3, 3]
-    known.own = {("netflix", f"198.51.100.{n}"): Check(False, time.time()) for n in range(10)}
+    known.own = {("netflix", f"198.51.100.{n}", ""): Check(False, time.time()) for n in range(10)}
     _, asked = check([member_pages("192.0.2.9", NO)], account_checks=2)
     assert asked == [0]  # Five tests' worth in one day.
 
@@ -264,6 +354,48 @@ def test_an_ended_session_stops_the_checks(check, known):
     found, asked = check([member_pages(f"192.0.2.{n}", b"", status=401) for n in (1, 2)])
     assert found == [netflix.FULL] * 2 and sum(asked) == 1
     assert not known.account("netflix") and "netflix" in known.accounts and not known.own
+
+
+def test_profiles_are_tried_until_one_works(check, known, monkeypatch):
+    asked = []
+
+    async def member_through(tunnel, cookies):
+        asked.append(netflix.profile_of(cookies))
+        return asked[-1] == B
+
+    monkeypatch.setattr(netflix, "member_through", member_through)
+    cycle(known, A, B, C)
+    assert check([member_pages("192.0.2.1", NO)])[0] == [netflix.CONFIRMED] and asked == [A, B]
+    known.use_profiles("netflix", [A, C], True, {})
+    # The first is known to be refused here, so only the other one is asked.
+    assert check([member_pages("192.0.2.1", NO)])[0] == [netflix.ORIGINALS] and asked == [A, B, C]
+
+
+def test_all_profiles_are_tried_if_the_user_wants_that(check, known, monkeypatch):
+    asked = []
+
+    async def member_through(tunnel, cookies):
+        asked.append(netflix.profile_of(cookies))
+        return asked[-1] == A
+
+    monkeypatch.setattr(netflix, "member_through", member_through)
+    cycle(known, A, B, C)
+    assert check([member_pages("192.0.2.1", NO)])[0] == [netflix.CONFIRMED] and asked == [A]
+    known._storage.settings.first_profile_only = False
+    for _ in range(2):  # The first is known already, and the second time all are.
+        found, _ = check([member_pages("192.0.2.1", NO)], first_profile_only=False)
+        assert found == [netflix.CONFIRMED] and asked == [A, B, C]
+    assert [works for _, works in known.seen_by("netflix", "192.0.2.1")] == [True, False, False]
+
+
+def test_it_is_found_out_which_profile_works_where_others_were_let_in(check, known, monkeypatch):
+    async def member_through(tunnel, cookies):
+        return False
+
+    monkeypatch.setattr(netflix, "member_through", member_through)
+    cycle(known, A, B)
+    known.shared["netflix", "192.0.2.1"] = Check(True, time.time())
+    assert check([member_pages("192.0.2.1", NO)])[0] == [netflix.ORIGINALS]
 
 
 def test_confirmed_servers_come_first(servers):  # noqa: F811
@@ -370,8 +502,116 @@ def test_signing_out_in_the_settings(win, netflix_site):  # noqa: F811
 
 def test_a_member_check_over_a_connection_that_has_ended_does_not_count(known, monkeypatch):
     monkeypatch.setattr(netflix, "member", lambda cookies: False)
+    known._storage.settings.account_on_connect = True
     known.signed_in("netflix", COOKIES, "Me")
     assert known.over_connection("netflix", HERE, netflix.FULL, lambda: False) == netflix.FULL
     assert not known.own
     assert known.over_connection("netflix", HERE, netflix.FULL, lambda: True) == netflix.ORIGINALS
     assert known.look("netflix", HERE) is False
+
+
+def open_menu(menu):
+    menu.list.aboutToShow.emit()
+    return menu
+
+
+def close_menu(menu):
+    menu.list.aboutToHide.emit()
+    until(lambda: not menu._busy)
+
+
+def test_choosing_other_profiles(win, fake, netflix_site, monkeypatch):  # noqa: F811
+    entered, warned = [], []
+
+    def enter(cookies, number):
+        entered.append(number)
+        if number == C:
+            raise web.WebError("locked")
+        return session(number)
+
+    monkeypatch.setattr(netflix, "enter", enter)
+    monkeypatch.setattr(accuracy.QMessageBox, "warning", lambda *a: warned.append(a[-1]))
+    win.confirmed.signed_in("netflix", session(A), "First", dict(NAMES))
+    choose(win, "JP")
+    until(lambda: not win.cancel)
+    menu, tests = win.simple.profile_menu, len(fake.calls)
+    assert menu.isVisible() and "First" in menu.text()
+    assert not open_menu(menu).all.isVisible()
+    close_menu(menu)
+    assert not entered and len(fake.calls) == tests  # Nothing was changed.
+
+    open_menu(menu).items[B].trigger()  # Another one instead.
+    close_menu(menu)
+    assert win.confirmed.account("netflix").asked() == [B] and "Second" in menu.text()
+    until(lambda: len(fake.calls) > tests and not win.cancel)
+
+    open_menu(menu).cycle.trigger()  # At first all are ticked.
+    assert menu.all.isVisible() and all(item.isChecked() for item in menu.items.values())
+    menu.all.trigger()
+    assert not any(item.isChecked() for item in menu.items.values())
+    menu.all.trigger()
+    close_menu(menu)
+    account = win.confirmed.account("netflix")
+    assert account.cycling and account.asked() == [B, A] and entered == [B, C]
+    assert len(warned) == 1 and "<Third>" in warned[0]
+    assert "2" in menu.text() and "3" in menu.text()
+
+    open_menu(menu).items[A].trigger()
+    close_menu(menu)
+    assert win.confirmed.account("netflix").asked() == [B]
+
+
+def test_a_menu_with_nothing_ticked_changes_nothing(win, netflix_site):  # noqa: F811
+    cycle(win.confirmed, A, B)
+    before, menu = win.confirmed.account("netflix"), win.simple.profile_menu
+    open_menu(menu)
+    for number in (A, B):
+        menu.items[number].trigger()
+    close_menu(menu)
+    assert win.confirmed.account("netflix") is before
+
+
+def test_profiles_are_looked_up_for_an_account_of_an_earlier_version(win, netflix_site):  # noqa: F811
+    win.confirmed.signed_in("netflix", session(A), "First")
+    menu = open_menu(win.simple.profile_menu)
+    assert not menu.items
+    until(lambda: menu.items)
+    assert list(menu.items) == [A, B] and menu.items[A].isChecked()
+
+
+def test_the_list_of_profiles_can_be_refreshed(win, netflix_site, monkeypatch):  # noqa: F811
+    cycle(win.confirmed, A, B)
+    menu, sent = open_menu(win.simple.profile_menu), {A: "Renamed", C: "New"}  # B was deleted.
+    monkeypatch.setattr(netflix, "profiles", lambda cookies: sent)
+    menu.again.trigger()
+    assert not menu.again.isEnabled()
+    until(lambda: not menu._asked)
+    assert list(menu.items) == [A, C] and menu.again.isEnabled()
+    assert menu.items[A].isChecked() and not menu.items[C].isChecked()
+    assert win.confirmed.account("netflix").profiles == sent
+    sent = {}  # Without an answer, the list stays.
+    menu.again.trigger()
+    until(lambda: not menu._asked)
+    assert list(menu.items) == [A, C]
+    assert any("did not show your profiles" in each.text() for each in menu.list.actions())
+
+
+def test_the_profiles_are_listed_when_pointing_at_netflix(win, fake):  # noqa: F811
+    cycle(win.confirmed, A, B, C)
+    win.confirmed.learn("netflix", "192.0.2.50", False, A)
+    win.confirmed.learn("netflix", "192.0.2.50", True, B)
+    choose(win, "JP")
+    until(lambda: not win.cancel)
+    for result in win.storage.results.values():
+        result.address, result.services["netflix"] = "192.0.2.50", [netflix.CONFIRMED, "JP"]
+    win.refresh()
+    tips = [each.toolTip() for each in win.simple.cards[0].services.labels
+            if each.text() == "✓ Netflix"]
+    assert len(tips) == 1 and "✕</span>&nbsp; First" in tips[0] and "✓</span>&nbsp; Second" in tips[0]
+    assert "–</span>&nbsp; &lt;Third&gt; (not checked)" in tips[0]
+    assert [each.text() for each in win.simple.cards[0].services.labels
+            if each.font().underline()] == ["✓ Netflix"]
+    win.confirmed.use_profiles("netflix", [B], False, {})
+    win.refresh()
+    assert not any("First" in each.toolTip() or each.font().underline()
+                   for each in win.simple.cards[0].services.labels)

@@ -30,7 +30,7 @@ KEPT_DAYS = 90
 
 PORT_USED = N_("Another program on this computer uses this port. Choose another one.")
 PORT_REFUSED = N_("This computer does not let the app use this port. Choose another one.")
-PORT_USELESS = N_("The list cannot check this port, which is meant for mail. Choose another one.")
+PORT_USELESS = N_("The list cannot check this port because it is reserved for email. Choose another one.")
 PORT_ELSEWHERE = N_("Your router uses this port for another device. Stop hosting and choose another "
                     "port.")
 NOT_STARTED = N_("The server could not be started.")

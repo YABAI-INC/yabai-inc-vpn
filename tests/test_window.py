@@ -395,7 +395,7 @@ def test_filters_are_remembered_and_cleared(win, adv):
     assert names(win) == ["vpn4"] and not adv.offline_box.isEnabled()
     adv.numbers["max_users"].setValue(3)
     assert names(win) == []
-    again = advanced.AdvancedPage(Storage(win.storage.folder))
+    again = advanced.AdvancedPage(Storage(win.storage.folder), win.confirmed)
     assert again.filters == adv.filters and again.numbers["max_users"].value() == 3
     assert again.country_menu.ticked() == ["JP", "KR"] and again.more_button.isChecked()
     adv.clear_button.click()
@@ -424,7 +424,7 @@ def test_empty_cells_say_why(win, adv, servers):
 
     for key in ("speed", "netflix", "local"):
         text, reason = why("vpn1", key)
-        assert text == "–" and "every place is taken" in reason
+        assert text == "–" and "running but full" in reason
     assert why("vpn1", "status")[0] == "Server full"
     assert "Test selected" in why("vpn3", "speed")[1]
 
@@ -563,7 +563,7 @@ def test_the_panel_beside_the_table_has_room_for_every_language(win, monkeypatch
 def test_the_selector_names_each_language_in_itself(win):
     box = SettingsDialog(win.storage, win).language
     shown = [box.itemText(number) for number in range(box.count())]
-    assert shown[0] == "Same as this computer" and {"English", "Español", "日本語"} < set(shown)
+    assert shown[0] == "Use system setting" and {"English", "Español", "日本語"} < set(shown)
 
 
 def test_language_switch_while_connected(win, monkeypatch):

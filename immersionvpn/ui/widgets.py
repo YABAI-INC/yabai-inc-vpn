@@ -1,6 +1,7 @@
 """Small pieces that both screens use."""
 from __future__ import annotations
 
+import html
 from collections.abc import Callable, Iterable
 from functools import lru_cache
 from pathlib import Path
@@ -28,16 +29,16 @@ VERDICT_NAMES = {
     services.UNSURE: N_("May work"),
 }
 _TIPS = {
-    netflix.FULL: N_("The service accepts this server. That is no promise that a video plays."),
-    services.COUNTRY: N_("The service shows this country, but only says whether it accepts a VPN "
-                         "when a video starts."),
+    netflix.FULL: N_("The service accepts this server, but videos may still not play."),
+    services.COUNTRY: N_("The service sees the right country. It checks for VPNs only when a "
+                         "video starts."),
     netflix.ORIGINALS: N_("The service has recognised the VPN and offers only its own titles."),
     services.WRONG_COUNTRY: N_("The service sees another country."),
     netflix.BLOCKED: N_("The service has recognised the VPN and refuses it."),
     netflix.ERROR: N_("The service gave no clear answer."),
     netflix.CONFIRMED: N_("Checked with a signed-in account: everything is available."),
     services.UNSURE: N_("Accepted without signing in, but Netflix refuses many such servers once "
-                        "you sign in. “Increase test accuracy” finds out."),
+                        "you are signed in. Use “Increase test accuracy” to check."),
 }
 
 
@@ -198,6 +199,20 @@ def tip(verdict: str) -> str:
     return tr(_TIPS[verdict]) if verdict in _TIPS else ""
 
 
+def profiles_tip(text: str, seen: list[tuple[str, bool | None]]) -> str:
+    """``text``, and below it which Netflix profiles work with a server."""
+    if not seen:
+        return text
+    c, lines = theme.current, []
+    for name, works in seen:
+        sign, value = {True: ("✓", c.good), False: ("✕", c.bad), None: ("–", c.muted)}[works]
+        more = f" ({tr('not checked')})" if works is None else ""
+        lines.append(f'<span style="color: {value}">{sign}</span>&nbsp; {html.escape(name + more)}')
+    # Otherwise a tip has the colour of what it belongs to.
+    return (f'<div style="color: {c.text}"><p>{html.escape(text)}</p>'
+            f"<p>{'<br>'.join(lines)}</p></div>")
+
+
 class Verdicts(QWidget):
     """What each service said, as short marks in rows or as a small table."""
 
@@ -213,28 +228,38 @@ class Verdicts(QWidget):
             self._layout.setColumnStretch(self._across, 1)
         self._layout.setContentsMargins(0, 0, 0, 0)
 
-    def show_results(self, found: dict[str, list[str]], country: str) -> None:
+    def show_results(self, found: dict[str, list[str]], country: str,
+                     seen: list[tuple[str, bool | None]] = ()) -> None:
+        """``seen`` is what each Netflix profile saw, if there are several."""
         items = []
+        working = ", ".join(name for name, works in seen if works)
         for key, service in services.ALL.items():  # Always in the same order.
             answer = found.get(key)
             if not answer:
                 continue
             verdict = services.verdict(service, answer, country)
+            profiles = seen if service is services.NETFLIX else ()
+            about, more = profiles_tip(tip(verdict), profiles), bool(profiles)
             if self.table:
-                items += [(service.name, theme.current.muted, verdict),
-                          (f"{mark(verdict)}  {status_text(verdict, answer[1])}",
-                           shade(verdict), verdict)]
+                text = status_text(verdict, answer[1])
+                if working and verdict == netflix.CONFIRMED:
+                    text += f" ({working})"  # The profile to watch with.
+                items += [(service.name, theme.current.muted, about, more),
+                          (f"{mark(verdict)}  {text}", shade(verdict), about, more)]
             else:
-                items.append((f"{mark(verdict)} {service.name}", shade(verdict), verdict))
+                items.append((f"{mark(verdict)} {service.name}", shade(verdict), about, more))
         while len(self.labels) < len(items):
             widget, number = label(), len(self.labels)
             self._layout.addWidget(widget, number // self._across, number % self._across)
             self.labels.append(widget)
         for widget in self.labels[len(items):]:
             widget.hide()
-        for widget, (text, value, verdict) in zip(self.labels, items):
+        for widget, (text, value, about, more) in zip(self.labels, items):
             widget.setText(text)
-            widget.setToolTip(tip(verdict))
+            font = widget.font()
+            font.setUnderline(more)  # There is a list to see when pointing at it.
+            widget.setFont(font)
+            widget.setToolTip(about)
             color(widget, value)
             widget.show()
         self.setVisible(bool(items))
@@ -384,7 +409,7 @@ class StepBox(QSpinBox):
         return (moves or some or ahead)[0]
 
 
-class _StayingMenu(QMenu):
+class StayingMenu(QMenu):
     """A menu that stays open while its items are ticked."""
 
     @staticmethod
@@ -420,7 +445,7 @@ class CheckMenu(QPushButton):
         self._ticked: list[str] = []
         self._names: dict[str, str] = {}
         self._alls: list[tuple[object, list[str]]] = []  # Each "Select all", and what it ticks.
-        self.list = _StayingMenu(self)
+        self.list = StayingMenu(self)
         self.setMenu(self.list)
 
     def fill(self, groups: list[tuple[str, list[tuple[str, str]]]]) -> None:
@@ -433,7 +458,7 @@ class CheckMenu(QPushButton):
         for title, items in groups:
             menu = self.list
             if title:
-                menu = _StayingMenu(title.replace("&", "&&"), self.list)
+                menu = StayingMenu(title.replace("&", "&&"), self.list)
                 self.list.addMenu(menu)
                 if len(items) > 1:
                     self._add_all([key for key, _ in items], menu)
@@ -526,12 +551,12 @@ class TorPanel(QFrame):
             text = tr("Starting Tor…") + (f" {message} %" if message else "")
         elif state == engine.CONNECTED:
             address, _, code = message.partition(" ")
-            text = tr("The Tor window shows you as {address} ({country}). Everything else keeps "
-                      "your usual address.", address=address, country=countries.name(code, "?"))
+            text = tr("Websites in the Tor window see {address} ({country}). Everything else "
+                      "uses your normal address.", address=address, country=countries.name(code, "?"))
         elif state == engine.FAILED:
             text = tr(message)
         else:
-            text = tr("All other windows and apps keep your usual address.")
+            text = tr("All other windows and apps use your normal address.")
         self.status.setText(text)
 
 

@@ -9,7 +9,7 @@ from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QMessageBox, QProgressDialog, QPushButton, QWidget
 
 from .. import APP_NAME
-from ..core import system, updates
+from ..core import languages, system, updates
 from ..core.background import Background, ignore
 from ..core.i18n import tr
 from ..vpn import programs
@@ -24,6 +24,8 @@ class Updating:
         """For newer versions, and for a kill switch that a crash left blocking."""
         if self.storage.settings.check_updates:
             Background(lambda _: updates.check(), self.found_release, ignore)
+        Background(lambda _: languages.renew(self.storage),
+                   lambda changed: self._rebuild() if changed else None, ignore)
         Background(lambda _: self._clear_old_block(), self._found_old_block, ignore)
         if system.WINDOWS:  # Elsewhere the system keeps it up to date, or we bring it.
             if self.storage.settings.skipped_program != programs.OPENVPN.version:

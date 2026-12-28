@@ -28,11 +28,9 @@ from .engine import CONNECTED, CONNECTING, DISCONNECTED, FAILED, LOST
 
 log = logging.getLogger(__name__)
 
-DECLINED = N_("Windows was not allowed to make changes, which connecting needs. Try again and "
-              "choose Yes.") if system.WINDOWS else N_(
-    "The permission that connecting needs was not given. Try again and enter your password.")
-NO_HELPER = N_("The part of the app that connects could not be started. Restart the app and try "
-               "again.")
+DECLINED = N_("Connecting needs permission to make changes in Windows. Try again and choose Yes.") if system.WINDOWS else N_(
+    "Permission to connect was not given. Try again and enter your password.")
+NO_HELPER = N_("The app's connection helper could not be started. Restart the app and try again.")
 ASKING = N_("Windows asks for permission. Choose Yes.") if system.WINDOWS else N_(
     "Enter your password in the system's window.")
 # See packaging/linux.py.

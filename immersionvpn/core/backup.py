@@ -21,7 +21,7 @@ from .. import APP_NAME, FILE_NAME
 from ..finding.servers import FeedError, parse_feed
 from . import system
 from .i18n import N_
-from .storage import Profile, Settings, Storage, _load, _read, _write, modern
+from .storage import LANGUAGES, Profile, Settings, Storage, _load, _read, _write, modern
 
 log = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ LIMIT = 5_000_000
 _KIND = "immersion-vpn settings"
 
 UNREADABLE = N_("This is not a settings file of this app.")
-LOCKED = N_("The password for your profiles in this file is different.")
+LOCKED = N_("The password for the profiles in this file is not correct.")
 
 # These describe this computer, or what happened on it.
 _STAYS = {
@@ -96,6 +96,8 @@ def unpack(storage: Storage, text: str, password: str = "") -> None:
         profiles = _open_profiles(data["profiles"], password)
     given = {name: value for name, value in modern(data["settings"]).items()
              if name in SHARED}
+    if given.get("language") not in LANGUAGES:  # One that was added on the other computer.
+        given.pop("language", None)
     # Read like the app's own file: anything of the wrong type is left as it is here.
     before = asdict(storage.settings)
     merged: Settings = _load(Settings, {**before, **given})

@@ -6,6 +6,7 @@ import binascii
 import json
 import logging
 import os
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -21,6 +22,9 @@ LANGUAGES = {  # "" follows the computer.
     "": "", "en": "English", "es": "Español", "fr": "Français", "de": "Deutsch",
     "pt": "Português (Brasil)", "ja": "日本語", "ko": "한국어", "zh_CN": "简体中文", "zh_TW": "繁體中文",
 }
+OURS = frozenset(LANGUAGES)  # Those that come with the app.
+ADDED: dict[str, Path] = {}  # The files of further ones the user has added. See languages.py.
+LANGUAGE_CODE = re.compile(r"[a-z]{2,3}(_[A-Z]{2})?")
 
 RESULT_LIFETIME = 24 * 60 * 60
 FRESH = 10 * 60  # Recent enough to offer a server without testing it again.
@@ -84,6 +88,16 @@ def _read(path: Path) -> dict:
         return {}
 
 
+def find_languages(folder: Path) -> None:
+    """Offer the languages that were added."""
+    for path in (folder / "languages").glob("*.json"):
+        data = _read(path)
+        if (path.stem not in OURS and LANGUAGE_CODE.fullmatch(path.stem)
+                and isinstance(data.get("name"), str)
+                and isinstance(data.get("texts"), dict) and isinstance(data.get("countries"), dict)):
+            LANGUAGES[path.stem], ADDED[path.stem] = data["name"], path
+
+
 @dataclass
 class Settings:
     notice_accepted: bool = False
@@ -110,6 +124,8 @@ class Settings:
     test_seconds: int = 8
     full_retries: int = 4
     account_checks: int = 5  # Servers to check with the user's own account. See confirmed.py.
+    first_profile_only: bool = True  # Stop asking about a server once one profile works.
+    account_on_connect: bool = False  # Also ask with it after each time of connecting.
     share_checks: bool = True  # Tell others which of them work.
     # Connecting
     leak_protection: bool = True
@@ -230,6 +246,7 @@ class Storage:
     def __init__(self, folder: Path | None = None):
         self.saved: Callable[[], object] = lambda: None  # Called after saving the settings.
         self.folder = folder or data_dir()
+        find_languages(self.folder)  # Before the settings, which may name one of them.
         self.settings: Settings = _load(
             Settings, modern(_read(self.folder / "settings.json")))
         self.settings.tidy()

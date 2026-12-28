@@ -21,7 +21,7 @@ from ..core.storage import BROKEN, FULL_UP, OFFLINE, OK, REFUSED, Settings, Test
 from ..vpn.tunnel import Refused, Tunnel, TunnelError, warm_up
 from ..vpn.wireguard import WireGuardTunnel
 from . import netcheck, netflix, services
-from .confirmed import Confirmed
+from .confirmed import Account, Confirmed
 from .servers import Server
 
 log = logging.getLogger(__name__)
@@ -63,6 +63,7 @@ class Options:
     retries: int = 4  # When a server is full, a place often frees up at once.
     quick: bool = False  # Stop as soon as there are a few good servers to offer.
     account_checks: int = 5
+    first_profile_only: bool = True
     confirmed: Confirmed | None = None  # What members saw, and the account to see more with.
 
     @classmethod
@@ -75,7 +76,8 @@ class Options:
             s.key: s for s in (*services.shown(settings), *extra) if s not in wanted}.values())
         return cls(wanted, also, settings.test_local and not quick, settings.test_speed,
                    settings.speed_test_count, settings.parallel_tests, settings.test_seconds,
-                   settings.full_retries, quick, settings.account_checks, confirmed)
+                   settings.full_retries, quick, settings.account_checks,
+                   settings.first_profile_only, confirmed)
 
 
 def verdict(server: Server, result: TestResult | None, service: services.Service) -> str:
@@ -257,7 +259,8 @@ class _Run:
 
     async def _ask_as_member(self, servers: list[Server]) -> None:
         """Check the best few with the user's account, one after another, until there are enough
-        that are sure to work."""
+        that are sure to work. With several profiles, each server is asked until one of them
+        works, or if the user prefers that, for all of them."""
         known, service = self.options.confirmed, services.NETFLIX
         account = known.account(service.key) if known else None
         if not account or service not in self.options.services:
@@ -271,42 +274,62 @@ class _Run:
                 if self._correct(result):  # Another server with the same address was asked.
                     self.report(server, result)
                 answer = verdict(server, result, service)
-                if answer == netflix.CONFIRMED:
+                settled = known.settled(service.key, result.address)
+                if settled and answer == netflix.CONFIRMED:
                     sure += 1
                 if sure >= WANTED or left <= 0:
                     return
-                if answer != services.UNSURE or not result.address:
+                if answer not in (services.UNSURE, netflix.CONFIRMED) or settled \
+                        or not result.address:
                     continue
                 left -= 1
                 known.checking = True
                 self.report(server, result)  # So that the user sees what is going on.
-                sees = await self._member_sees(server, account.cookies)
-                if sees is not None:
-                    known.learn(service.key, result.address, sees)
+                sees = await self._members_see(
+                    server, account, known.to_ask(service.key, result.address),
+                    self.options.first_profile_only)
+                if sees:
+                    for number, works in sees.items():
+                        known.learn(service.key, result.address, works, number)
                     result = dataclasses.replace(result, services={
                         **result.services, service.key: [
-                            netflix.CONFIRMED if sees else netflix.ORIGINALS,
+                            known.apply(service.key, result.address, netflix.FULL),
                             result.services[service.key][1]]})
                     self.results[server.key] = result
                     self.report(server, result)
-                    sure += sees
+                    sure += known.own_sees(service.key, result.address) is True
                 await asyncio.sleep(ACCOUNT_PAUSE)
         except netflix.SignedOut:
             known.ended(service.key)
         finally:
             known.checking = False
 
-    async def _member_sees(self, server: Server, cookies: dict[str, str]) -> bool | None:
+    async def _members_see(self, server: Server, account: Account,
+                           numbers: list[str], first_only: bool) -> dict[str, bool]:
+        """Whether this server works with these profiles, with ``first_only`` until one of them
+        does. Those without a clear answer are left out."""
         kind = WireGuardTunnel if server.config.proto == "wireguard" else Tunnel
+        seen: dict[str, bool] = {}
+        tunnel = None
         try:
-            async with asyncio.timeout(self.options.seconds + 6):
-                tunnel = await kind(server.config).__aenter__()
-                try:
-                    return await netflix.member_through(tunnel, cookies)
-                finally:
-                    tunnel.close()
+            for number in numbers:
+                cookies = account.session(number)
+                if not cookies:
+                    continue
+                async with asyncio.timeout(self.options.seconds + 6):
+                    if not tunnel:
+                        tunnel = await kind(server.config).__aenter__()
+                    works = await netflix.member_through(tunnel, cookies)
+                if works is not None:
+                    seen[number] = works
+                if works and first_only:
+                    break
         except (TunnelError, TimeoutError):
-            return None
+            pass
+        finally:
+            if tunnel:
+                tunnel.close()
+        return seen
 
     async def _one(self, server: Server) -> None:
         async with self.places:

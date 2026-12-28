@@ -57,7 +57,8 @@ your phone* panel proposed in PLATFORMS.md would cover.
 | Real download speed | `test_speed`, `speed_test_count` | Yes | Yes | Yes | Planned | Planned |
 | Ask full servers again | `full_retries` | Yes | Yes | Yes | Planned | Planned |
 | Netflix, Disney+ and Prime Video | | Yes | Yes | Yes | Planned | Planned |
-| Check the best servers for Netflix with the user's own account | `account_checks` | Yes | Yes | Yes | Planned | No |
+| Check the best servers for Netflix with the user's own account | `account_checks`, `account_on_connect` | Yes | Yes | Yes | Planned | No |
+| Switch the Netflix profile, or try several in turn and see which of them work | `first_profile_only` | Yes | Yes | Yes | Planned | No |
 | Learn from others which servers work with Netflix, and tell them | `share_checks` | Yes | Yes | Yes | Planned | No |
 | Services of single countries | `extra_services`, `removed_services`, `test_local` | Yes | Yes | Yes | Later | Planned |
 
@@ -99,6 +100,7 @@ The server itself has been tried on Windows and Linux. Hosting with the whole ap
 | Feature | Settings | Windows | Mac | Linux | Android | iPhone |
 | --- | --- | --- | --- | --- | --- | --- |
 | Nine languages | `language` | Yes | Yes | Yes | Planned | Planned |
+| Further languages, added from the project's page on GitHub | | Yes | Yes | Yes | Later | Later |
 | Light and dark | `theme` | Yes | Yes | Yes | Planned | Planned |
 | Settings in a file, or synced through the user's own cloud folder | `sync_folder`, `changed` | Yes | Yes | Yes | Later | No |
 | New versions found and installed from inside the app | `check_updates` | Yes | Later | Yes | System | No |
@@ -122,7 +124,7 @@ another version has in common with this one.
 | `services.py`, `netflix.py` | Yes | What to ask each streaming service |
 | `confirmed.py` | Yes | What signed-in members saw, and the shared list of it |
 | `signin.py`, `browser.py` | Partly | Signing in to a service in a browser window |
-| `filters.py`, `countries.py`, `i18n.py` | Yes | Filtering, country names, translations |
+| `filters.py`, `countries.py`, `i18n.py`, `languages.py` | Yes | Filtering, country names, translations |
 | `storage.py`, `backup.py`, `problems.py` | Yes | Saved data, settings on several computers, reports |
 | `host.py`, `guests.py`, `relay.py`, `directory.py`, `router.py` | Yes | Hosting a server, and the public list of them |
 | `engine.py`, `wireguard.py`, `programs.py` | Partly | Running and installing the real VPN programs |

@@ -199,10 +199,11 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         for widget in (settings, more):
             top.addWidget(widget)
 
-        self.simple = SimplePage(services.shown(self.storage.settings))
+        self.simple = SimplePage(services.shown(self.storage.settings), self.confirmed)
         self.simple.service_ticked.connect(self._service_ticked)
         self.simple.country_chosen.connect(self.choose_country)
         self.simple.accuracy_asked.connect(self.increase_accuracy)
+        self.simple.profiles_changed.connect(self._account_changed)
         self.simple.services_asked.connect(lambda: self.open_settings("services"))
         self.simple.starred.connect(self._star)
         self.simple.server_chosen.connect(self.connect_to)
@@ -211,7 +212,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         self.simple.stop.connect(self.cancel_test)
         self.simple.disconnect_asked.connect(self.disconnect_vpn)
         self.simple.check_services.connect(self.check_services)
-        self.advanced = AdvancedPage(self.storage)
+        self.advanced = AdvancedPage(self.storage, self.confirmed)
         self.advanced.connect_asked.connect(self.connect_to)
         self.advanced.connect_best.connect(self.connect_best_shown)
         self.advanced.disconnect_asked.connect(self.disconnect_vpn)
@@ -370,7 +371,12 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
             {s.key: self.services[s.key] for s in self._wanted() if s.key in self.services},
             problem=problem, busy=self.is_busy(),
             can_check=self.verified and not self.checking_services, usage=self.usage(),
-            favourite=server.key in self.storage.settings.favourites)
+            favourite=server.key in self.storage.settings.favourites, seen=self._seen_by_profiles())
+
+    def _seen_by_profiles(self) -> list[tuple[str, bool | None]]:
+        """Which Netflix profiles work with the current connection."""
+        return self.confirmed.seen_by(
+            "netflix", self.address.ip if self.verified and self.address else "")
 
     def _show_advanced(self, testing: bool, active: bool) -> None:
         detail, problem = self.connection_detail()
@@ -388,7 +394,8 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
             code=self.seen_country() if active else "", busy=self.is_busy(), active=active,
             testing=testing, loading=self.loading, done=len(self.tested),
             total=max(1, len(self.testing)),
-            can_check=self.verified and not self.checking_services, usage=self.usage())
+            can_check=self.verified and not self.checking_services, usage=self.usage(),
+            seen=self._seen_by_profiles() if active else [])
         self.advanced.refresh()
 
     def _show_choices(self, testing: bool) -> None:
@@ -402,7 +409,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
             message = tr("Checking the best servers with your Netflix account…")
         elif testing and code:
             count = self._count_good()
-            message = (tr("Testing servers in {country}… Good ones so far: {n}",
+            message = (tr("Testing servers in {country}… Good servers so far: {n}",
                           country=place, n=count) if count else
                        tr("Testing servers in {country}. This takes about 10 seconds.",
                           country=place))
@@ -513,11 +520,11 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Warning)
         box.setWindowTitle(APP_NAME)
-        box.setText(tr("Something went wrong that should not have."))
+        box.setText(tr("An unexpected error occurred."))
         box.setInformativeText(tr(
-            "You can probably go on. If it keeps happening, please report it. The report opens on "
-            "a web page, where you see all of it before you send it. Addresses and logins are "
-            "taken out."))
+            "You can probably continue. If it keeps happening, please report it. The report "
+            "opens on a web page, where you can review it before sending. Addresses and logins "
+            "are removed."))
         box.setDetailedText(problems.clean(details))
         send = box.addButton(tr("Report a problem…").rstrip("…"), QMessageBox.ButtonRole.ActionRole)
         box.addButton(tr("Close"), QMessageBox.ButtonRole.RejectRole)
@@ -573,6 +580,8 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         settings = self.storage.settings
         before, account = copy.deepcopy(settings), self.confirmed.accounts.get("netflix")
         dialog = SettingsDialog(self.storage, self, page, self.confirmed)
+        dialog.profile_menu.changed.connect(  # Opening a profile may take longer than the dialog.
+            lambda: dialog.isHidden() and self._account_changed())
         accepted = dialog.exec()
         if self.confirmed.accounts.get("netflix") is not account:  # Whatever was pressed last.
             self._account_changed()
@@ -584,7 +593,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
                 self._install_driver()
             elif (settings.split_mode, settings.split_apps) != (
                     before.split_mode, before.split_apps) and self.process:
-                self.say(APP_NAME, tr("Your choice of apps counts from the next connection."))
+                self.say(APP_NAME, tr("Your choice of apps takes effect with the next connection."))
             if dialog.profile_program:  # What the user asked for in the dialog comes last.
                 self.install_program(dialog.profile_program)
             elif dialog.wants_import:
@@ -631,7 +640,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
             self.storage.settings.split_mode = splittunnel.OFF
             self.storage.save_settings()
 
-        self.install("driver", tr("Installing the driver for choosing apps…"), ignore, failed)
+        self.install("driver", tr("Installing the driver for app selection…"), ignore, failed)
 
     # -- taking the settings elsewhere --------------------------------------
 
@@ -678,9 +687,9 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
                 dialog.password.text())
         if unusable:
             QMessageBox.warning(self, APP_NAME, tr(
-                "These files could not be used:\n{files}\n\nA profile must hold everything in "
-                "one file, and use OpenVPN or WireGuard for all traffic. More → Connection log "
-                "says what is wrong.", files="\n".join(unusable[:10])))
+                "These files could not be used:\n{files}\n\nA profile must be a single file that "
+                "sends all traffic through OpenVPN or WireGuard. For details, see More → "
+                "Connection log.", files="\n".join(unusable[:10])))
         if found:
             self.add_profiles(found)
 
@@ -766,8 +775,8 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         if config.password or (server.source == sources.OWN and config.key):
             answer = QMessageBox.warning(
                 self, tr("Save profile…").rstrip("…"),
-                tr("This profile holds your password or private key. In the saved file, anyone "
-                   "who can open it can read them and use your VPN account.\n\nSave it anyway?"),
+                tr("This profile contains your password or private key. Anyone who can open the "
+                   "saved file can read them and use your VPN account.\n\nSave it anyway?"),
                 QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Cancel,
                 QMessageBox.StandardButton.Cancel)
             if answer != QMessageBox.StandardButton.Save:
@@ -793,7 +802,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
             self.hide()
             if self.host:  # Each time, as nobody should share their connection unknowingly.
                 self.tray.say(tr("You are hosting a server"), tr(
-                    "Guests can still use your connection. To end that, right-click the icon "
+                    "Guests can still use your connection. To stop this, right-click the icon "
                     "beside the clock and choose Quit."))
             elif not settings.tray_explained:
                 settings.tray_explained = True

@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 
 DISCONNECT_FIRST = N_("Disconnect from the VPN first. Guests need your own connection.")
 UNBLOCK_FIRST = N_("The kill switch blocks the internet. Unblock it first.")
-ENDED = N_("Hosting ended because you connected to a VPN.")
+ENDED = N_("Hosting stopped because you connected to a VPN.")
 DIARY = "guests.log"
 
 
@@ -75,7 +75,7 @@ class Hosting:
             status.problem = status.problem or self._host_ended
             self._host_ended = ""
             if status.problem:
-                self.say(tr("Not hosting any more"), tr(status.problem), only_hidden=True)
+                self.say(tr("Hosting stopped"), tr(status.problem), only_hidden=True)
         self.last_host = status
         self._show_host()
         self._show_tray()

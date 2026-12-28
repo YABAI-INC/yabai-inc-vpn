@@ -12,10 +12,12 @@ from ..core import countries
 from ..core.i18n import tr
 from ..core.storage import TestResult
 from ..finding import services
+from ..finding.confirmed import Confirmed
 from ..finding.servers import Server
 from ..finding.tester import CROWDED
 from ..vpn import engine
 from . import globe, motion, theme
+from .accuracy import ProfileMenu
 from .globe import BUSY, DONE, IDLE, PROBLEM, Globe
 from .widgets import FLAG, Flow, Verdicts, Waiting, color, flag, label, rename
 
@@ -58,7 +60,7 @@ class ServerCard(QFrame):
         row.addWidget(self.button)
 
     def show_server(self, server: Server, result: TestResult, wanted: list[services.Service],
-                    ready: bool, favourite: bool) -> None:
+                    ready: bool, favourite: bool, seen: list[tuple[str, bool | None]] = ()) -> None:
         self.server = server
         show_star(self.star, favourite)
         speed = speed_text(result)
@@ -70,7 +72,7 @@ class ServerCard(QFrame):
             self.title.setText(tr("Measuring speed…") if not ready else tr("Speed not measured"))
         self.services.show_results(
             {s.key: result.services[s.key] for s in wanted if s.key in result.services},
-            server.country_code)
+            server.country_code, seen)
         details = [tr("{ping} ms", ping=result.ping), server.hostname]
         if server.sessions > CROWDED:
             details.append(tr("busy"))
@@ -88,6 +90,7 @@ def show_star(button: QPushButton, favourite: bool) -> None:
 class SimplePage(QWidget):
     country_chosen = pyqtSignal(str)
     accuracy_asked = pyqtSignal()
+    profiles_changed = pyqtSignal()
     services_asked = pyqtSignal()  # The settings, where more of them can be added.
     starred = pyqtSignal(object)
     server_chosen = pyqtSignal(object)
@@ -98,9 +101,10 @@ class SimplePage(QWidget):
     check_services = pyqtSignal()
     service_ticked = pyqtSignal(str, bool)
 
-    def __init__(self, shown: list[services.Service]):
+    def __init__(self, shown: list[services.Service], confirmed: Confirmed):
         """``shown`` are the services that can be ticked."""
         super().__init__()
+        self._confirmed = confirmed
         self._shown = shown
         self._testing = False
         self._seen = ""  # What kind of picture is shown. Another one comes smoothly.
@@ -162,12 +166,16 @@ class SimplePage(QWidget):
             lambda: (self.stop if self._testing else self.again).emit())
         self.accuracy_button = QPushButton()
         self.accuracy_button.setToolTip(tr(
-            "Checks the best servers with your Netflix account, which the usual tests cannot"))
+            "Checks the best servers with your Netflix account for more accurate results"))
         self.accuracy_button.clicked.connect(self.accuracy_asked)
         self.accuracy_button.hide()
+        self.profile_menu = ProfileMenu(self._confirmed)
+        self.profile_menu.changed.connect(self.profiles_changed)
+        self.profile_menu.hide()
         self._line = line = QHBoxLayout()
         line.addWidget(self.message, 1)
         line.addWidget(self.accuracy_button)
+        line.addWidget(self.profile_menu)
         line.addWidget(self.again_button)
         self.cards = [ServerCard() for _ in range(CHOICES)]
         self.choose_button = QPushButton(tr("Choose for me"), objectName="choose")
@@ -240,7 +248,7 @@ class SimplePage(QWidget):
                                   if compact else middle)
         self._line.setDirection(QBoxLayout.Direction.LeftToRight if compact
                                 else QBoxLayout.Direction.TopToBottom)
-        for button in (self.accuracy_button, self.again_button):
+        for button in (self.accuracy_button, self.profile_menu, self.again_button):
             self._line.setAlignment(button, Qt.AlignmentFlag(0) if compact else middle)
         self._ticks.setColumnStretch(0, int(not compact))
         self._known.center = not compact
@@ -269,6 +277,8 @@ class SimplePage(QWidget):
         for number, button in enumerate(self.open_buttons):
             button.clicked.connect(lambda *_, n=number: self._open(n))
         self._sites: list[str] = []
+        self.connected_profile_menu = ProfileMenu(self._confirmed)
+        self.connected_profile_menu.changed.connect(self.profiles_changed)
         self.services_button = QPushButton(tr("Check streaming services again"), objectName="quiet")
         self.services_button.clicked.connect(self.check_services)
         self.disconnect_button = QPushButton(tr("Disconnect"), objectName="danger")
@@ -287,6 +297,7 @@ class SimplePage(QWidget):
         layout.addWidget(self.usage)
         layout.addSpacing(4)
         layout.addWidget(self.services, alignment=center)
+        layout.addWidget(self.connected_profile_menu, alignment=center)
         opening = QHBoxLayout()
         opening.addStretch(1)
         for button in self.open_buttons:
@@ -381,7 +392,7 @@ class SimplePage(QWidget):
             usable = not country or services.offered_in(service, country)
             box.setChecked(service in wanted)
             box.setEnabled(usable)
-            box.setToolTip("" if usable else tr("Does not exist in the chosen country"))
+            box.setToolTip("" if usable else tr("Not available in the selected country"))
 
     def show_choices(self, choices: list[tuple[Server, TestResult]],
                      wanted: list[services.Service], favourites: list[str], *, message: str,
@@ -402,11 +413,15 @@ class SimplePage(QWidget):
         self.again_button.setVisible(can_test or testing)
         self.accuracy_button.setText(accuracy)
         self.accuracy_button.setVisible(bool(accuracy) and (can_test or testing))
+        self.profile_menu.show_account()
+        self.profile_menu.setVisible(services.NETFLIX in wanted and (can_test or testing)
+                                     and bool(self._confirmed.account("netflix")))
         for number, card in enumerate(self.cards):
             card.setVisible(number < len(choices))
             if number < len(choices):
                 card.show_server(*choices[number], wanted, ready=not testing,
-                                 favourite=choices[number][0].key in favourites)
+                                 favourite=choices[number][0].key in favourites,
+                                 seen=self._confirmed.seen_by("netflix", choices[number][1].address))
         for number, card in enumerate(self.waiting):
             card.setVisible(testing and number >= len(choices))
         self.choose_button.setEnabled(can_choose)
@@ -415,7 +430,8 @@ class SimplePage(QWidget):
 
     def show_connection(self, state: str, country: str, code: str, detail: str, server: Server,
                         found: dict[str, list[str]], *, problem: bool, busy: bool,
-                        can_check: bool, usage: str, favourite: bool) -> None:
+                        can_check: bool, usage: str, favourite: bool,
+                        seen: list[tuple[str, bool | None]] = ()) -> None:
         before = self._before("connection")
         if self.pages.currentIndex() != 1:
             self.pages.setCurrentIndex(1)
@@ -432,7 +448,10 @@ class SimplePage(QWidget):
         self.where.setText(detail)
         self.where.setVisible(bool(detail))
         self.connected_globe.show_state(code, PROBLEM if problem else BUSY if busy else DONE)
-        self.services.show_results(found, code)
+        self.services.show_results(found, code, seen)
+        self.connected_profile_menu.show_account()
+        self.connected_profile_menu.setVisible(
+            can_check and "netflix" in found and bool(self._confirmed.account("netflix")))
         self._server = server
         self.server_line.setText(server.hostname)
         show_star(self.star, favourite)

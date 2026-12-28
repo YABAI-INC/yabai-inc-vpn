@@ -27,6 +27,7 @@ The program is in `immersionvpn/`, in six folders. None of the first four knows 
 | `storage.py`, `system.py`, `web.py` | Saved data, administrator rights, web requests |
 | `browser.py` | Opening a browser window of its own, for Tor and for signing in |
 | `i18n.py`, `countries.py` | Translations and country names, from one file per language in `languages/` |
+| `languages.py` | Further languages the user adds. They are in [languages/](../languages/) at the top of the repository |
 | `backup.py` | Settings in a file or a shared folder |
 | `updates.py`, `problems.py` | Finding a newer version; reports of unexpected errors |
 | `background.py` | Work that must not hold up the window |

@@ -60,8 +60,8 @@ class Connecting:
         box.setWindowTitle(tr("{name} is needed", name=program.name))
         box.setIconPixmap(QIcon(system.asset("openvpnwarning.png")).pixmap(QSize(72, 72)))
         box.setText(tr("{name} is not installed.", name=program.name))
-        box.setInformativeText(tr("This free program makes the actual connection. You can test "
-                                  "servers without it, but not connect."))
+        box.setInformativeText(tr("This free program is needed to connect. You can test servers "
+                                  "without it."))
         install = (box.addButton(tr("Install it now"), QMessageBox.ButtonRole.AcceptRole)
                    if programs.installable() else None)
         website = box.addButton(tr("Open its website"), QMessageBox.ButtonRole.ActionRole)

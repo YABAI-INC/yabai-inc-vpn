@@ -118,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
         flag("--reset", "back to the first state"))
     add("columns", "List or choose the columns of the advanced view", act("show", "hide"),
         some("names", "columns"))
-    add("forget", "Forget all test results")
+    add("forget", "Clear all test results")
     # Services, sources and profiles
     add("services", "List streaming services, or choose them",
         arg("action", "tick or untick: what servers should work with; add or remove: what the app "

@@ -37,6 +37,12 @@ not affiliated with Mullvad. If Mullvad's own app is installed, this option cann
 connection drops and the kill switch blocks the internet, apps that go around the VPN stay online, but may not find
 new websites until you are connected again.
 
+## Add a language
+
+Nine languages come with the app. For others, open *Settings → General → Get more languages…*, choose
+*Add*, then *Save*. Those are machine translations, so expect rough wording. They are downloaded from this project's page on GitHub, and renewed when the app is
+updated.
+
 ## Sync settings across devices
 
 *Settings → Data* syncs your settings and favourites through your own account with Google Drive,
@@ -50,7 +56,7 @@ unless you set a password, which encrypts them.
 The *Host view* shares your internet connection, so that other users of this app can see the internet from your
 country. It is off until you turn it on there. Think about it first:
 
-- **What guests do looks like you did it.** Websites, your internet provider and the police see your address.
+- **Guests' activity appears to come from you.** Websites, your internet provider and the police see your address.
 - They use your bandwidth and your data. You choose how many may come at once and how fast they may be.
 - Your address and country are in a public list while you host.
 - Many internet providers, workplaces and schools forbid it, and so do some countries.
@@ -101,8 +107,7 @@ written, and Russia, which blocks Tor, none. The app counts them once Tor runs a
 the chosen country has none.
 
 **With a free account elsewhere**, more servers can be added as your own profiles: Proton VPN and
-URnetwork both let you download a WireGuard file, and the settings link to the right pages. Psiphon
-works only with its own app.
+URnetwork both let you download a WireGuard file, and the settings link to the right pages.
 This app is not affiliated with any of these services.
 
 ## Advanced view
@@ -131,7 +136,7 @@ Shows every server with its ping, real speed, streaming services, address, users
 | Status | Meaning |
 | --- | --- |
 | Works | The server let the app in and carried traffic |
-| Server full | It is running, but every place is taken. It turned the app away several times, so nothing could be tested through it. Places often free up: try again later |
+| Server full | The server is running but full. It refused several attempts, so its speed and services could not be tested. Places often free up, so try again later |
 | No traffic | It answered, but nothing came through. Common in Russia, where networks seem to silence VPNs |
 | Offline | It did not answer |
 | Login refused | The user name or password of one of your own profiles is wrong |
@@ -215,10 +220,27 @@ refused. *Increase test accuracy*, on the main screen and in *Settings → Testi
 3. From then on, each test ends by asking Netflix through the best servers, one after another, whether your profile
    may watch titles that are not Netflix's own. It stops after three that work.
 
+**Switching profiles.** The *Netflix profile* button on the main screen, and in *Settings → Testing*, changes the
+profile without signing in again. The servers are then tested anew. *Refresh the list* there finds profiles that you
+made since.
+
+**Profile cycling.** Each server refuses different profiles. Turn on *Profile cycling* in the same list, and tick
+several profiles or *Select all*. If Netflix refuses one of them on a server, the app tries the next, and the server
+counts as working when one does. Point at the underlined *Netflix* beside a server to see which profiles work (✓), which are refused
+(✕) and which were not checked (–). The search stops at the first
+profile that works. To check all of them on each server, turn off *Profile cycling: stop at the first profile that
+works* in *Settings → Testing*. Once you are connected, the app names those that work. It cannot change the profile in your browser: choose one of these there yourself. Profiles locked with a PIN cannot
+be used.
+
 **This is at your own risk.** [Netflix's terms](https://help.netflix.com/legal/termsofuse) forbid automated access and
 allow it to put an account on hold or end it. It does not publish how many checks are too many. That is why the app
 checks only five servers in each test, and at most five times as many in a day. *Settings → Testing* changes the
-five to anything from 1 to 15.
+five to anything from 1 to 15. With profile cycling, the same number of servers can take several times as many
+questions, so tick only profiles that you use.
+
+After connecting, the app checks the streaming services again, but without your account: it relies on what the test
+found. *Also check with your account after connecting*, in *Settings → Testing*, asks Netflix with each chosen
+profile every time. It is off at first, to spare your account questions that are rarely needed.
 
 Results are shared with other users through a small list, unless you turn that off. The list gets the server's address
 and whether it works, and nothing about you or your account. Everybody's app uses the list, also without an account.

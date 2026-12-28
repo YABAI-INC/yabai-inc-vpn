@@ -38,18 +38,19 @@ class Source:
 
 OPTIONAL = (
     Source(BOOK, "VPNBook", N_(
-        "Free servers in the United States, Canada, the United Kingdom, Germany and France, paid "
-        "for by advertisements and donations. Streaming services often recognise them."),
+        "Free servers in the United States, Canada, the United Kingdom, Germany and France, "
+        "funded by ads and donations. Streaming services often recognise them as VPNs."),
         "https://www.vpnbook.com/"),
     Source(RISEUP, "Riseup", N_(
         "A non-profit group that says it does not log your address. Servers in France, the "
-        "Netherlands, Canada and the United States. It lives from donations, so please give "
-        "something if you use it."),
+        "Netherlands, Canada and the United States. It is funded by donations, so please "
+        "consider giving if you use it."),
         "https://riseup.net/vpn"),
 )
 COMMUNITY = Source(directory.SOURCE, "YABAI INC. community", N_(
-    "Other users of this app who share their own internet connection. They can see which sites you "
-    "visit, and note your address and when you were connected. Needs WireGuard."),
+    "Servers that other users of this app share through their own internet connection. They can "
+    "see which sites you visit, and may record your address and connection times. Needs "
+    "WireGuard."),
     REPOSITORY + "#host-a-server")
 TOR = Source("tor", "Tor", N_(
     "Opens a separate browser window that goes through Tor. Slow, and most streaming services "
@@ -58,17 +59,12 @@ TOR = Source("tor", "Tor", N_(
 WITH_ACCOUNT = (
     Source("proton", "Proton VPN", N_(
         "A company that runs its own servers and says it keeps no logs. Choose “WireGuard” and "
-        "“Windows” on its page. Free accounts have few countries to choose from."),
+        "“Windows” on its page. Free accounts offer only a few countries."),
         "https://account.protonvpn.com/downloads"),
     Source("urnetwork", "URnetwork", N_(
         "Uses other people's home connections. A free account can have one profile. If you also "
         "install its own app, others may use your connection too."),
         "https://ur.io/app/proxies"),
-)
-# This cannot be built in without an agreement with its makers.
-ELSEWHERE = (
-    Source("psiphon", "Psiphon", N_("Made to get around censorship. Lets you choose a country."),
-           "https://psiphon.ca/en/download.html"),
 )
 NAMES = {GATE: "VPN Gate", **{s.key: s.name for s in (*OPTIONAL, COMMUNITY)},
          OWN: N_("My profiles")}

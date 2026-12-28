@@ -364,5 +364,5 @@ class Choosing:
         if self.rank(shown, self._fresh_results()):
             self._connect_best(shown)
         else:
-            self.problem = "Test the servers first, so that the best one is known."
+            self.problem = "Test the servers first to find the best one."
             self.refresh()

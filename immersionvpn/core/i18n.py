@@ -1,7 +1,7 @@
 """Translations. English text is the key, so a missing one still reads well.
 
 Each language is a file in the folder "languages", with the app's texts and the
-names of countries.
+names of countries. The user can add more: see languages.py.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
-from .storage import LANGUAGES
+from .storage import ADDED, LANGUAGES
 
 FOLDER = Path(__file__).resolve().parents[1] / "languages"
 _language = "en"
@@ -18,7 +18,8 @@ _language = "en"
 
 @lru_cache(maxsize=None)
 def load(language: str) -> dict[str, dict[str, str]]:
-    return json.loads((FOLDER / f"{language}.json").read_text(encoding="utf-8"))
+    path = ADDED.get(language) or FOLDER / f"{language}.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def system_language() -> str:

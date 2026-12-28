@@ -19,10 +19,9 @@ STATUS_NAMES = {
     REFUSED: N_("Login refused"),
 }
 STATUS_TIPS = {
-    OK: N_("The server let us in and carried traffic."),
-    FULL_UP: N_("The server is running, but every place is taken. It turned us away several times, "
-                "so its speed and services could not be tested. Places often free up: try again "
-                "later."),
+    OK: N_("The server accepted the connection and passed traffic."),
+    FULL_UP: N_("The server is running but full. It refused several attempts, so its speed and "
+                "services could not be tested. Places often free up, so try again later."),
     OFFLINE: N_("The server did not answer."),
     BROKEN: N_("The server answered, but no traffic came through."),
     REFUSED: N_("The server did not accept the user name or password."),
@@ -44,22 +43,22 @@ COLUMNS = (
     Column("star", "★", N_("Favourites")),
     Column("country", N_("Country")),
     Column("name", N_("Server")),
-    Column("status", N_("Status"), N_("Whether the server let us in and carried traffic")),
+    Column("status", N_("Status"), N_("Whether the server accepted the connection and passed traffic")),
     Column("ping", N_("Ping"), N_("Round trip from this computer. Lower is better."), True),
     Column("speed", N_("Speed"), N_("Measured by downloading through the server"), True),
     *(Column(service.key, service.name, N_("Whether the service accepts this server"))
       for service in services.ALL.values()),  # Only those offered are shown.
     Column("local", N_("Local services"),
-           N_("How many services of the server's own country accept it. Select a server to see "
-              "which.")),
+           N_("How many streaming services of the server's country accept it. Select a server to "
+              "see which ones.")),
     Column("users", N_("Users"), N_("Servers with about 90 users or more are often full"), True),
     Column("protocol", N_("Protocol")),
     Column("exit", N_("Exit address"), N_("The address websites see")),
-    Column("record", N_("Track record"), N_("How many of our tests it passed"), True),
-    Column("claimed", N_("Claimed speed"), N_("VPN Gate's own figure. It is rarely true."), True),
+    Column("record", N_("Track record"), N_("How many of your tests the server passed"), True),
+    Column("claimed", N_("Claimed speed"), N_("Reported by VPN Gate. It is rarely accurate."), True),
     Column("uptime", N_("Uptime"), "", True),
     Column("operator", N_("Operator")),
-    Column("source", N_("Source"), N_("Who offers this server")),
+    Column("source", N_("Source"), N_("Who provides this server")),
     Column("tested", N_("Tested"), "", True),
 )
 INDEX = {column.key: number for number, column in enumerate(COLUMNS)}
@@ -145,10 +144,10 @@ def why_empty(key: str, server: Server, result: TestResult | None) -> str:
     if result.status != OK:
         return tr(STATUS_TIPS.get(result.status, "The server did not answer."))
     if key == "speed":
-        return tr("Only the most promising servers are timed, to keep tests short. To measure this "
-                  "one, select it and choose “Test selected”.")
+        return tr("To keep tests short, speed is measured only for the most promising servers. "
+                  "To measure this one, select it and choose “Test selected”.")
     if key == "local" and not services.local_to(server.country_code):
-        return tr("We know no service of this country to test.")
+        return tr("There are no services to test for this country.")
     return tr("Not tested yet.")
 
 

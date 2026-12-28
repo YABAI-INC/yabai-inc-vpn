@@ -18,6 +18,7 @@ from ..finding import services, sources
 from ..finding.filters import UNTESTED, UNUSABLE, Filters
 from ..finding.netflix import FULL
 from ..finding.servers import Server
+from ..finding.confirmed import Confirmed
 from ..finding.tester import verdict
 from ..vpn import engine
 from .columns import COLUMNS, INDEX, STATUS_NAMES, cell_text, local_results, source_name
@@ -56,9 +57,9 @@ class AdvancedPage(QWidget):
     remove_profiles = pyqtSignal(list)
     check_services = pyqtSignal()
 
-    def __init__(self, storage: Storage):
+    def __init__(self, storage: Storage, confirmed: Confirmed):
         super().__init__()
-        self.storage = storage
+        self.storage, self._confirmed = storage, confirmed
         self.servers: list[Server] = []
         self._tested = ""  # How far a test is.
         self._testing = self._active = self._loading = False
@@ -113,13 +114,14 @@ class AdvancedPage(QWidget):
         self.match_box = QComboBox()
         self.match_box.addItem(tr("All of them"), False)
         self.match_box.addItem(tr("At least one"), True)
-        self.match_box.setToolTip(tr("Whether a server must work with all of the ticked services"))
+        self.match_box.setToolTip(tr("Whether a server must work with all selected services or "
+                                     "with at least one"))
         self.match_box.setAccessibleName(self.match_box.toolTip())
         self.search_box = QLineEdit()
         self.search_box.setPlaceholderText(tr("Search"))
         self.search_box.setToolTip(tr(
-            "Name, address, operator or port. Every word must match; put - before a word to "
-            "leave out what contains it."))
+            "Search by name, address, operator or port. All words must match. Put - before a "
+            "word to exclude it."))
         self.search_box.setMinimumWidth(110)
         self.search_box.setClearButtonEnabled(True)
         self.more_button = QPushButton(objectName="filter")
@@ -148,12 +150,12 @@ class AdvancedPage(QWidget):
         self.protocol_box.setAccessibleName(tr("Protocol"))
         self.numbers: dict[str, StepBox] = {}
         for name, unit, about in (
-            ("min_speed", " Mbps", tr("Servers whose speed was not measured are left out.")),
-            ("max_ping", " ms", tr("Servers that did not answer yet are left out.")),
+            ("min_speed", " Mbps", tr("Servers without a measured speed are hidden.")),
+            ("max_ping", " ms", tr("Servers that have not answered yet are hidden.")),
             ("max_users", "", ""), ("min_uptime", " h", ""),
             ("min_record", " %", tr(
-                "The share of your own earlier tests in which the server worked. Servers that were "
-                "never tested are left out.")),
+                "Percentage of your earlier tests in which the server worked. Servers that were "
+                "never tested are hidden.")),
         ):
             self.numbers[name] = box = StepBox(
                 _STEPS[name], name.startswith("max"), lambda n=name: self._values(n))
@@ -166,10 +168,10 @@ class AdvancedPage(QWidget):
         for box in self.numbers.values():
             box.setFixedWidth(max(92, widest))
         self.offline_box = QCheckBox(tr("Hide unusable"))
-        self.offline_box.setToolTip(tr("Hide servers that are offline or carried no traffic"))
+        self.offline_box.setToolTip(tr("Hide servers that are offline or passed no traffic"))
         self.star_box = QCheckBox(tr("Favourites"))
-        self.same_box = QCheckBox(tr("Seen in the listed country"))
-        self.same_box.setToolTip(tr("Websites see an address in the country that VPN Gate lists"))
+        self.same_box = QCheckBox(tr("Listed country confirmed"))
+        self.same_box.setToolTip(tr("Websites see an address in the country listed for the server"))
         self.more = QFrame(objectName="card")
         grid = Flow(18, columns=True)
         for text, box in (
@@ -210,7 +212,7 @@ class AdvancedPage(QWidget):
         self.search_box.textChanged.connect(self.refresh)
 
     def _build_table(self) -> None:
-        self.model = ServerModel(self.storage)
+        self.model = ServerModel(self.storage, self._confirmed)
         self.table = FrozenTable()
         self.table.setModel(self.model)
         self.table.setFont(QGuiApplication.font())  # Windows would use another for tables.
@@ -558,8 +560,8 @@ class AdvancedPage(QWidget):
         results = self.storage.results
         if any(self.filters.unanswered(server, results.get(server.key))
                for server in self._to_test()):
-            return tr("No tested server matches these filters, but some have not been tested for "
-                      "them yet. Choose “Test shown servers”.")
+            return tr("No tested servers match these filters, but some servers have not been "
+                      "fully tested yet. Choose “Test shown servers”.")
         if self.unusable_button.isVisibleTo(self):
             return tr("None of these servers worked in the latest test. Test them again later, or "
                       "choose another country.")
@@ -586,7 +588,8 @@ class AdvancedPage(QWidget):
             **{key: cell_text(key, one, result, False)
                for key in ("country", "protocol", "exit", "uptime", "operator", "source")}}
         self.selected_services.show_results(
-            result.services if result else {}, one.country_code if one else "")
+            result.services if result else {}, one.country_code if one else "",
+            self._confirmed.seen_by("netflix", result.address) if result else ())
         for key, widget in self.details.items():
             widget.setText(values.get(key) or "–")
         self._update_buttons()
@@ -664,7 +667,7 @@ class AdvancedPage(QWidget):
             action.setChecked(not self.table.isColumnHidden(number))
             action.toggled.connect(lambda on, n=number: self._show_column(n, on))
         menu.addSeparator()
-        menu.addAction(tr("Restore the usual widths"), self._usual_widths)
+        menu.addAction(tr("Reset column widths"), self._usual_widths)
         menu.exec(place)
 
     def _show_column(self, number: int, on: bool) -> None:
@@ -699,7 +702,8 @@ class AdvancedPage(QWidget):
 
     def show_state(self, *, state: str, detail: str, shade: str, found: dict,
                    code: str, busy: bool, active: bool, testing: bool, loading: bool, done: int,
-                   total: int, can_check: bool, usage: str) -> None:
+                   total: int, can_check: bool, usage: str,
+                   seen: list[tuple[str, bool | None]] = ()) -> None:
         self._active, self._testing, self._loading = active, testing, loading
         self.status.setText({
             engine.DISCONNECTED: tr("Not connected"), engine.CONNECTING: tr("Connecting…"),
@@ -710,7 +714,7 @@ class AdvancedPage(QWidget):
         self.status_detail.setText(detail)
         self.status_detail.setVisible(bool(detail))
         self.show_usage(usage)
-        self.services.show_results(found, code)
+        self.services.show_results(found, code, seen)
         self.spinner.setVisible(busy)
         self.services_button.setVisible(can_check)
         self.progress.setRange(0, 0 if loading and not testing else total)

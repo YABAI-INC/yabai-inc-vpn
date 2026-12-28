@@ -9,11 +9,12 @@ from PyQt6.QtWidgets import QAbstractItemView, QTableView
 from ..core.i18n import tr
 from ..core.storage import FULL_UP, OK, Storage, TestResult
 from ..finding import services
+from ..finding.confirmed import Confirmed
 from ..finding.servers import Server
 from ..finding.tester import verdict
 from . import theme
 from .columns import COLUMNS, INDEX, LAST, STATUS_TIPS, cell_text, sort_value, why_empty
-from .widgets import flag, shade, tip
+from .widgets import flag, profiles_tip, shade, tip
 
 
 class ServerModel(QAbstractTableModel):
@@ -23,9 +24,9 @@ class ServerModel(QAbstractTableModel):
     calls back into Python for every comparison while results stream in.
     """
 
-    def __init__(self, storage: Storage):
+    def __init__(self, storage: Storage, confirmed: Confirmed):
         super().__init__()
-        self.storage = storage
+        self.storage, self._confirmed = storage, confirmed
         self.rows: list[Server] = []
         self.column, self.descending = INDEX["status"], False
 
@@ -90,7 +91,7 @@ class ServerModel(QAbstractTableModel):
             if result and key == "status":
                 return tr(STATUS_TIPS.get(result.status, "")) or None
             if key in services.ALL and (text := tip(verdict(server, result, services.ALL[key]))):
-                return text
+                return profiles_tip(text, self._confirmed.seen_by(key, result.address))
             return why_empty(key, server, result) or None
         if role == Qt.ItemDataRole.TextAlignmentRole and COLUMNS[index.column()].right:
             return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter

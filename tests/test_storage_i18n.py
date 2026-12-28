@@ -121,7 +121,14 @@ def _texts():
                 yield node.args[0].value
 
 
-OTHERS = [code for code in storage.LANGUAGES if code not in ("", "en")]
+FURTHER = ROOT / "languages"  # Those the user can add.
+INDEX = json.loads((FURTHER / "index.json").read_text(encoding="utf-8"))
+OTHERS = [code for code in storage.LANGUAGES if code not in ("", "en")] + list(INDEX)
+
+
+def load(language):
+    return json.loads((FURTHER / f"{language}.json").read_text(encoding="utf-8")) \
+        if language in INDEX else i18n.load(language)
 
 
 @pytest.mark.parametrize("language", OTHERS)
@@ -130,7 +137,7 @@ def test_everything_is_translated(language):
     spoken = {reason for _, reason in engine._REASONS} | {engine.LOST}
     for path in (ROOT / "immersionvpn").rglob("*.py"):
         spoken |= set(re.findall(r'self\.problem = "([^"]+)"', path.read_text(encoding="utf-8")))
-    texts = set(i18n.load(language)["texts"])
+    texts = set(load(language)["texts"])
     assert not (set(_texts()) | spoken) - texts - {"★", "–", ""} - names
     unused = texts - set(_texts()) - spoken
     assert unused <= {"The server took too long to respond.", "OpenVPN stopped unexpectedly."}
@@ -141,16 +148,18 @@ def test_translations_keep_their_blanks(language):
     def blanks(text):
         return {name for _, name, _, _ in string.Formatter().parse(text) if name}
 
-    for english, other in i18n.load(language)["texts"].items():
+    for english, other in load(language)["texts"].items():
         assert other.strip() == other and other, english
         assert blanks(english) == blanks(other), english
         assert english.count("\n") == other.count("\n"), english
-    assert set(i18n.load(language)["countries"]) == set(i18n.load("en")["countries"])
-    assert all(i18n.load(language)["countries"].values())
+    assert set(load(language)["countries"]) == set(i18n.load("en")["countries"])
+    assert all(load(language)["countries"].values())
 
 
 def test_every_language_file_can_be_chosen():
     assert {path.stem for path in i18n.FOLDER.glob("*.json")} == set(storage.LANGUAGES) - {""}
+    assert {path.stem for path in FURTHER.glob("*.json")} == {*INDEX, "index"}
+    assert not set(INDEX) & set(storage.LANGUAGES)
 
 
 @pytest.mark.parametrize("wanted, language", [

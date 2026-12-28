@@ -3,15 +3,17 @@ from __future__ import annotations
 
 from collections import deque
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QInputDialog, QLineEdit, QMessageBox,
-    QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
+    QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QInputDialog,
+    QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from .. import APP_NAME
-from ..core import backup, system
+from ..core import backup, i18n, languages, system
+from ..core.background import Background
 from ..core.i18n import tr
-from ..core.storage import Storage
+from ..core.storage import ADDED, LANGUAGES, Storage
 from .widgets import label, rename
 
 
@@ -22,8 +24,8 @@ def save_settings_file(storage: Storage, parent: QWidget) -> None:
     if storage.profiles:
         password, given = QInputDialog.getText(
             parent, tr("Save settings to a file…").rstrip("…"), tr(
-                "To include your VPN profiles, choose a password for the file.\n"
-                "Leave it empty to save everything except them."), QLineEdit.EchoMode.Password)
+                "To include your VPN profiles, choose a password for the file.\nLeave it empty "
+                "to save everything else."), QLineEdit.EchoMode.Password)
         if not given:
             return
     save_text(parent, backup.FILE, backup.pack(storage, password))
@@ -40,8 +42,8 @@ def load_settings_file(storage: Storage, parent: QWidget) -> bool:
         password = ""
         if backup.has_profiles(text):
             password, given = QInputDialog.getText(
-                parent, title, tr("The password for the VPN profiles in this file.\n"
-                                  "Leave it empty to load everything except them."),
+                parent, title, tr("The password for the VPN profiles in this file.\nLeave it "
+                                  "empty to load everything else."),
                 QLineEdit.EchoMode.Password)
             if not given:
                 return False
@@ -68,12 +70,12 @@ class LoginDialog(QDialog):
         shown = ", ".join(names[:5]) + (" …" if len(names) > 5 else "")
         form.addRow(label(shown, "cardTitle", wrap=True))
         form.addRow(label(tr(
-            "These profiles need a user name and password. Many VPN services give you special ones "
-            "for OpenVPN, so look on the page where you got the files."), wrap=True))
+            "These profiles need a user name and password. Many VPN services use separate ones "
+            "for OpenVPN, so check the page where you got the files."), wrap=True))
         form.addRow(label(tr("User name")), self.username)
         form.addRow(label(tr("Password")), self.password)
-        form.addRow(label(tr("They are saved encrypted, for this Windows user only.")
-                          if system.WINDOWS else tr("Only you can read where they are saved."),
+        form.addRow(label(tr("They are encrypted and can only be read by this Windows user.")
+                          if system.WINDOWS else tr("They are saved in a folder that only you can read."),
                           "muted", wrap=True))
         buttons = QDialogButtonBox()
         save = buttons.addButton(tr("Save"), QDialogButtonBox.ButtonRole.AcceptRole)
@@ -82,6 +84,95 @@ class LoginDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
+
+
+class LanguagesDialog(QDialog):
+    """Further languages to add. ``added`` is the last one the user took."""
+
+    def __init__(self, storage: Storage, parent: QWidget):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Get more languages…").rstrip("…"))
+        self.setMinimumSize(420, 360)
+        self._storage = storage
+        self.added = ""
+        self._offered: dict[str, str] = {}
+        self.buttons: dict[str, QPushButton] = {}
+        self.about = label(tr("These languages are downloaded from this project's page on "
+                              "GitHub."), "muted", wrap=True)
+        self.state = label(wrap=True)
+        self.again = QPushButton(tr("Try again"))
+        self.again.clicked.connect(self._load)
+        self._area = QScrollArea()
+        self._area.setFrameShape(QFrame.Shape.NoFrame)
+        self._area.setWidgetResizable(True)
+        close = QPushButton(tr("Close"))
+        close.clicked.connect(self.reject)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
+        layout.addWidget(self.about)
+        layout.addWidget(self.state)
+        layout.addWidget(self.again, 0, Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(self._area, 1)
+        layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        self._load()
+
+    def _load(self) -> None:
+        self._show(tr("Loading languages…"))
+        Background(lambda _: languages.available(), self._found, self._failed)
+
+    def _found(self, offered: dict[str, str]) -> None:
+        self._offered = offered
+        self._show("" if offered else tr("No more languages are available yet."))
+
+    def _failed(self, _) -> None:
+        self._show(tr("The languages could not be loaded. Check your internet connection and "
+                      "try again."), failed=True)
+
+    def _show(self, state: str = "", failed: bool = False) -> None:
+        self.state.setText(state)
+        self.state.setVisible(bool(state))
+        self.again.setVisible(failed)
+        page = QWidget()
+        grid = QGridLayout(page)
+        grid.setContentsMargins(0, 0, 8, 0)
+        grid.setColumnStretch(0, 1)
+        self.buttons = {}
+        # Those the user has can be removed without the internet, too.
+        names = {**self._offered, **{code: LANGUAGES[code] for code in ADDED}}
+        for row, (code, name) in enumerate(sorted(names.items(), key=lambda item: item[1])):
+            button = QPushButton(tr("Remove") if code in ADDED else tr("Add"))
+            button.setAccessibleName(f"{button.text()}: {name}")
+            button.clicked.connect(lambda _, c=code: self._remove(c) if c in ADDED else self._add(c))
+            if code in ADDED and code in (self._storage.settings.language, i18n.language()):
+                button.setEnabled(False)
+                button.setToolTip(tr("This language is in use."))
+            grid.addWidget(label(name), row, 0)
+            grid.addWidget(button, row, 1)
+            self.buttons[code] = button
+        grid.setRowStretch(len(names), 1)
+        page.setAutoFillBackground(False)
+        self._area.setWidget(page)
+        self._area.viewport().setAutoFillBackground(False)
+
+    def _add(self, code: str) -> None:
+        def done(_) -> None:
+            self.added = code
+            self._show()
+
+        self._show(tr("Loading languages…"))
+        for button in self.buttons.values():
+            button.setEnabled(False)
+        Background(lambda _: languages.add(self._storage, code, self._offered[code]),
+                   done, self._failed)
+
+    def _remove(self, code: str) -> None:
+        try:
+            languages.remove(code)
+        except OSError:
+            return  # It is still there, and still listed.
+        self.added = "" if self.added == code else self.added
+        self._show()
 
 
 class LogDialog(QDialog):
@@ -130,7 +221,7 @@ def confirm_driver(parent: QWidget) -> bool:
     box.setText(tr("This needs a driver."))
     box.setInformativeText(tr(
         "It was made and signed by Mullvad, another VPN service, and is downloaded when you save "
-        "the settings. It only runs while you are connected, and you can remove it here at any "
+        "the settings. It runs only while you are connected, and you can remove it here at any "
         "time."))
     accept = box.addButton(tr("Install it"), QMessageBox.ButtonRole.AcceptRole)
     box.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
