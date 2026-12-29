@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from immersionvpn.core import system, updates
 from immersionvpn.core.storage import FULL_UP, OFFLINE
-from immersionvpn.finding import netcheck, services
+from immersionvpn.finding import netcheck, netflix, services
 from immersionvpn.ui import connecting, globe, window
 from immersionvpn.vpn import engine, killswitch
 
@@ -40,6 +40,19 @@ def test_connect_check_and_disconnect(win):
     win.simple.disconnect_button.click()
     until(lambda: win.process is None)
     assert offered(win)
+
+
+@pytest.mark.parametrize("seen, status", [(True, netflix.CONFIRMED), (None, netflix.ERROR)])
+def test_what_a_member_saw_counts_if_netflix_does_not_answer(win, monkeypatch, seen, status):
+    monkeypatch.setattr(services, "ask_all", lambda wanted: {"netflix": (netflix.ERROR, "")})
+    process = connect(win)
+    result = win.storage.results[win.connected_server.key]
+    result.address, result.services["netflix"] = "192.0.2.9", [netflix.FULL, "JP"]
+    if seen:
+        win.confirmed.learn("netflix", "192.0.2.9", seen)
+    process.on_state(engine.CONNECTED, "")
+    until(lambda: win.services)
+    assert win.services["netflix"] == [status, "JP" if seen else ""]
 
 
 def test_warns_when_address_did_not_change(win, monkeypatch):

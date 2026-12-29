@@ -380,9 +380,16 @@ class Connecting:
             settings.last_server = self.connected_server.key
             self.storage.save_settings()
 
-    def check_services(self) -> None:
-        """Ask over the real connection, as a browser would."""
-        settings, server = self.storage.settings, self.connected_server
+    def _region_before(self, server: Server, address: str) -> str:
+        """Netflix's country in the test before, if a member's result for this address is known. That
+        still counts if Netflix does not answer now."""
+        result = self.storage.results.get(server.key)
+        if not result or result.address != address or self.confirmed.look("netflix", address) is None:
+            return ""
+        return result.services.get("netflix", ("", ""))[1]
+
+    def _services_to_ask(self, server: Server) -> list[services.Service]:
+        settings = self.storage.settings
         wanted = [s for s in self._wanted() if services.offered_in(s, server.country_code)]
         if settings.advanced:
             extra = services.local_to(server.country_code) if settings.test_local else []
@@ -399,6 +406,12 @@ class Connecting:
                     )
                 }.values()
             )
+        return wanted
+
+    def check_services(self) -> None:
+        """Ask over the real connection, as a browser would."""
+        server = self.connected_server
+        wanted = self._services_to_ask(server)
         if not self.verified or self.checking_services or not wanted:
             return
         attempt = self._attempt
@@ -429,6 +442,8 @@ class Connecting:
                     return bool(now) and now.ip == address
 
                 status, region = found["netflix"]
+                if status == netflix.ERROR and before:
+                    status, region = netflix.FULL, before
                 found["netflix"] = (
                     self.confirmed.over_connection("netflix", address, status, still_there),
                     region,
@@ -436,6 +451,7 @@ class Connecting:
             return found
 
         seen = self.address
+        before = self._region_before(server, seen.ip)
         Background(ask, finished, lambda error: finished({}))
 
     def connection_detail(self) -> tuple[str, bool]:
