@@ -200,6 +200,14 @@ def test_one_profile_that_works_is_enough(known):
     assert account is not cycle_off and account.chosen == [A, B, C]
 
 
+def test_what_only_another_profile_saw_is_remembered(known, shared_list):
+    cycle(known, A, B)
+    known.learn("netflix", HERE, False, B)
+    known.finish()
+    assert Confirmed(known._storage).to_ask("netflix", HERE) == [A]
+    assert not shared_list.got  # Only the main one tells others.
+
+
 def test_all_profiles_refused(known):
     cycle(known, A, B)
     for number in (A, B):

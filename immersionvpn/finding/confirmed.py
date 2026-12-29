@@ -119,7 +119,8 @@ class Confirmed:
         self.shared: dict[tuple[str, str], Check] = {}
         self._next_look = 0.0
         self._unsent: dict[tuple[str, str], Check] = {}  # The list did not answer.
-        self._found: dict[tuple[str, str], bool] = {}  # Not saved and shared yet.
+        self._found: dict[tuple[str, str], bool] = {}  # Not shared yet.
+        self._unsaved = False
         self.checking = False  # A test is using the account right now.
         self.accounts: dict[str, Account] = {}
         for name, data in (storage.load_accounts() or {}).items():
@@ -244,6 +245,7 @@ class Confirmed:
         if address and status == netflix.ORIGINALS and self.look(service, address):
             self.shared.pop((service, address), None)
             self.own = {key: check for key, check in list(self.own.items()) if key[:2] != (service, address)}
+            self._unsaved = True
             self._found[service, address] = False  # Whoever counted on it should hear of this.
         known = self.look(service, address) if address and status == netflix.FULL else None
         return status if known is None else netflix.CONFIRMED if known else netflix.ORIGINALS
@@ -277,6 +279,7 @@ class Confirmed:
         account = self.accounts.get(service)
         main = account.number if account else ""
         self.own[service, address, main if number is None else number] = Check(works, time.time())
+        self._unsaved = True  # Also what only another profile saw.
         if number not in (None, main):
             return
         self._found[service, address] = works
@@ -294,7 +297,8 @@ class Confirmed:
     def finish(self) -> None:
         """After a test. Takes a moment, as it tells the list."""
         found, self._found = self._found, {}
-        if found:
+        if self._unsaved:
+            self._unsaved = False
             self.save()
         waiting = {key: check for key, check in self._unsent.items() if younger(check.time, SEND_WITHIN)}
         self._unsent = {}
