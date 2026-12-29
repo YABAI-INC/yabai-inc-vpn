@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QScrollArea
 
 from immersionvpn.ui.settings import SettingsDialog
 from immersionvpn.vpn import engine
@@ -45,6 +46,13 @@ def test_pictures(win, look, language):
     dialog = SettingsDialog(win.storage, win)
     dialog.show()
     take("settings", dialog)
+    dialog.tabs.setCurrentIndex(1)
+    page = dialog.tabs.currentWidget()
+    area = page if isinstance(page, QScrollArea) else page.findChild(QScrollArea)
+    area.ensureWidgetVisible(dialog._boxes["share_checks"])
+    take("settings-netflix", dialog)
+    dialog.use_account.setChecked(False)
+    take("settings-netflix-off", dialog)
     dialog.close()
     win.set_view("simple")
     connect(win).on_state(engine.CONNECTED, "")

@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix የእርስዎን መገለጫዎች አላሳየም። ከአፍታ በኋላ እንደገና ይሞክሩ።",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix ይህን መገለጫ አልከፈተም። በፒን የተቆለፈ ከሆነ ሌላ ይምረጡ ወይም መቆለፊያውን ያስወግዱት።",
     "Increase test accuracy": "የሙከራ ትክክለኛነትን ጨምር",
+    "Check servers with your Netflix account": "በኔትፍሊክስ መለያዎ አገልጋዮችን ያረጋግጡ",
+    "Turn this off to stop these checks. You stay signed in.": "እነዚህን ቼኮች ለማቆም ይህንን ያጥፉ። ወደ መለያዎ እንደገቡ ይቆያሉ።",
     "Servers to check with your account (maximum)": "በመለያዎ የሚፈትሹ አገልጋዮች (ከፍተኛ)",
     "Share the results with other users": "ውጤቶቹን ለሌሎች ተጠቃሚዎች ያካፍሉ።",
     "Profile": "መገለጫ",

@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix bai nuna bayanan martabarku ba. A sake gwadawa nan da wani lokaci.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix bai buɗe wannan bayanin ba. Idan an kulle shi da PIN, zaɓi wani, ko cire makullin.",
     "Increase test accuracy": "Ƙara daidaiton gwaji",
+    "Check servers with your Netflix account": "Duba sabobin tare da asusun Netflix ɗin ku",
+    "Turn this off to stop these checks. You stay signed in.": "Kashe wannan don dakatar da waɗannan cak ɗin. Kuna ci gaba da shiga cikin asusunku.",
     "Servers to check with your account (maximum)": "Sabar don bincika da asusunku (mafi girma)",
     "Share the results with other users": "Raba sakamakon tare da sauran masu amfani",
     "Profile": "Bayanan martaba",

@@ -137,6 +137,7 @@ class Settings:
     parallel_tests: int = 64
     test_seconds: int = 8
     full_retries: int = 4
+    use_account: bool = True  # Check with the user's own account, if there is one.
     account_checks: int = 5  # Servers to check with the user's own account. See confirmed.py.
     first_profile_only: bool = True  # Stop asking about a server once one profile works.
     account_on_connect: bool = False  # Also ask with it after each time of connecting.

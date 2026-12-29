@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix не показав ваші профілі. Повторіть спробу за мить.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix не відкрив цей профіль. Якщо він заблокований PIN-кодом, виберіть інший або зніміть блокування.",
     "Increase test accuracy": "Підвищити точність тесту",
+    "Check servers with your Netflix account": "Перевірте сервери за допомогою облікового запису Netflix",
+    "Turn this off to stop these checks. You stay signed in.": "Вимкніть це, щоб зупинити ці перевірки. Ви залишаєтесь у своєму обліковому записі.",
     "Servers to check with your account (maximum)": "Сервери для перевірки з вашим обліковим записом (максимум)",
     "Share the results with other users": "Поділіться результатами з іншими користувачами",
     "Profile": "Профіль",

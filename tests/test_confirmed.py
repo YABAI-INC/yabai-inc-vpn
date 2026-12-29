@@ -613,6 +613,61 @@ def test_signing_out_in_the_settings(win, netflix_site):
     until(lambda: netflix_site == [COOKIES])  # Netflix ends the session, too.
 
 
+def test_the_account_can_be_turned_off_and_stays_signed_in(known, monkeypatch):
+    cycle(known, A, B)
+    settings = known._storage.settings
+    settings.account_on_connect = True
+    known.learn("netflix", HERE, True)
+    known.shared["netflix", "192.0.2.78"] = Check(True, time.time())
+    asked = []
+    monkeypatch.setattr(netflix, "member", lambda cookies: asked.append(cookies))
+    settings.use_account = False
+    assert known.account("netflix") is None and known.signed("netflix")
+    assert known.over_connection("netflix", HERE, netflix.FULL, lambda: True) == netflix.FULL and not asked
+    assert known.look("netflix", HERE) is None and not known.seen_by("netflix", HERE)
+    assert known.look("netflix", "192.0.2.78") is True  # What others saw still counts.
+    known.save()
+    again = Confirmed(Storage(known._storage.folder))  # Nothing is lost.
+    assert again.account("netflix").asked() == [A, B] and again.look("netflix", HERE) is True
+
+
+def test_turning_the_account_off_in_the_settings(win, fake, netflix_site, monkeypatch):
+    win.confirmed.signed_in("netflix", session(A), "First", dict(NAMES))
+    choose(win, "JP")
+    until(lambda: not win.cancel)
+    assert win.simple.profile_menu.isVisible()
+
+    def turn(on):
+        def answer(dialog):
+            dialog.use_account.setChecked(on)
+            for name in ("account_checks", "first_profile_only", "account_on_connect"):
+                assert dialog._boxes[name].isEnabled() == on
+            assert dialog.profile_menu.isEnabled() == on and "First" in dialog.account.text()
+            assert dialog.account_button.isEnabled() and dialog.account_button.text() == "Sign out"
+            dialog._save()
+            return True
+
+        monkeypatch.setattr(SettingsDialog, "exec", answer)
+        tests = len(fake.calls)
+        win.open_settings("testing")
+        until(lambda: len(fake.calls) > tests and not win.cancel)
+
+    turn(False)
+    assert not win.simple.profile_menu.isVisible() and not win.simple.accuracy_button.isVisible()
+    assert win.confirmed.signed("netflix") and not netflix_site
+    turn(True)
+    assert win.simple.profile_menu.isVisible() and win.confirmed.account("netflix").profile == "First"
+
+
+def test_without_an_account_the_switch_changes_nothing_else(win):
+    dialog = SettingsDialog(win.storage, win, "testing", win.confirmed)
+    assert dialog.use_account.isChecked() and dialog.account_button.isEnabled()
+    dialog.use_account.setChecked(False)
+    assert not dialog.account_button.isEnabled() and not dialog.account.isEnabled()
+    dialog.use_account.setChecked(True)
+    assert dialog.account_button.isEnabled() and dialog.account_button.text() == "Increase test accuracy"
+
+
 def test_a_member_check_over_a_connection_that_has_ended_does_not_count(known, monkeypatch):
     monkeypatch.setattr(netflix, "member", lambda cookies: False)
     known._storage.settings.account_on_connect = True

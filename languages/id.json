@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix tidak menampilkan profil Anda. Coba lagi sebentar lagi.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix tidak membuka profil ini. Jika dikunci dengan PIN, pilih profil lain atau hapus kuncinya.",
     "Increase test accuracy": "Tingkatkan akurasi pengujian",
+    "Check servers with your Netflix account": "Periksa server dengan akun Netflix Anda",
+    "Turn this off to stop these checks. You stay signed in.": "Matikan untuk menghentikan pemeriksaan ini. Anda tetap masuk.",
     "Servers to check with your account (maximum)": "Server yang diperiksa dengan akun Anda (maksimum)",
     "Share the results with other users": "Bagikan hasil dengan pengguna lain",
     "Profile": "Profil",

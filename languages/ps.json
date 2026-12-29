@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix ستاسو پروفایلونه ندي ښودلي. په یوه شیبه کې بیا هڅه وکړئ.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix دا پروفایل نه دی خلاص کړی. که چیرې دا د PIN سره تړل شوی وي، بل یو غوره کړئ، یا قلف لیرې کړئ.",
     "Increase test accuracy": "د ازموینې دقت زیات کړئ",
+    "Check servers with your Netflix account": "د خپل Netflix حساب سره سرورونه چیک کړئ",
+    "Turn this off to stop these checks. You stay signed in.": "د دې چکونو د بندولو لپاره دا بند کړئ. تاسو خپل حساب ته ننوتل پاتې شئ.",
     "Servers to check with your account (maximum)": "ستاسو د حساب سره چک کولو لپاره سرورونه (اعظمي)",
     "Share the results with other users": "پایلې د نورو کاروونکو سره شریک کړئ",
     "Profile": "پروفایل",

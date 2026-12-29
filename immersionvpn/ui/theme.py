@@ -246,6 +246,7 @@ QCheckBox::indicator {{ width: 15px; height: 15px; border: 1px solid {c.muted}; 
 QCheckBox::indicator:checked {{ background: {tick_back}; border-color: {tick_back};
     image: url("{tick}"); }}
 QCheckBox::indicator:focus {{ border: 2px solid {c.accent}; }}
+QCheckBox::indicator:checked:disabled {{ background: {c.muted}; border-color: {c.muted}; }}
 QCheckBox:disabled {{ color: {c.muted}; }}
 QComboBox, QLineEdit {{ background: {c.surface}; border: 1px solid {c.edge};
     border-radius: 4px; padding: 6px 9px; selection-background-color: {c.selection};

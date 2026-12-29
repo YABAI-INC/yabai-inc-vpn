@@ -133,18 +133,29 @@ class Confirmed:
             except (TypeError, ValueError):
                 continue
             if check.counts:  # Up to version 1.1.1 there was one profile, which was not named.
-                number = profile[0] if profile else self._profiles(str(service))[0]
+                account = self.accounts.get(str(service))
+                number = profile[0] if profile else account.number if account else ""
                 self.own[str(service), str(address), str(number)] = check
 
     # -- the account ------------------------------------------------------------------------
 
+    @property
+    def allowed(self) -> bool:
+        """The user can turn off that accounts are used, and stays signed in."""
+        return self._storage.settings.use_account
+
     def account(self, service: str) -> Account | None:
-        """One that can be used."""
+        """One that may be used now."""
+        return self.signed(service) if self.allowed else None
+
+    def signed(self, service: str) -> Account | None:
+        """One that could be used."""
         found = self.accounts.get(service)
         return found if found and not found.ended else None
 
     def _profiles(self, service: str) -> list[str]:
-        account = self.accounts.get(service)
+        """Those that count. Without them, only what others saw does."""
+        account = self.accounts.get(service) if self.allowed else None
         return account.asked() if account else [""]
 
     def signed_in(
@@ -229,7 +240,7 @@ class Confirmed:
     def seen_by(self, service: str, address: str) -> list[tuple[str, bool | None]]:
         """With profile cycling: the name of each profile, and whether this address works with
         it. Empty if none was asked."""
-        account = self.accounts.get(service)
+        account = self.accounts.get(service) if self.allowed else None
         if not account or not account.cycling or not address:
             return []
         seen = self._each(service, address)

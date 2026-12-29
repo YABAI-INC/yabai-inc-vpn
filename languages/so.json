@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix ma muujin muuqaalladaada Isku day mar kale in yar gudaheed",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix ma furin astaantan. Haddii ay ku xiran tahay PIN, door mid kale, ama ka saar qufulka.",
     "Increase test accuracy": "Kordhi saxnaanta imtixaanka",
+    "Check servers with your Netflix account": "Ku hubi server-yada akoonkaaga Netflix",
+    "Turn this off to stop these checks. You stay signed in.": "Dami tan si aad u joojiso jeegaga. Waxaad ku jiraysaa akoonkaaga",
     "Servers to check with your account (maximum)": "Servers si aad ugu hubiso akoonkaaga (ugu badnaan)",
     "Share the results with other users": "La wadaag natiijooyinka isticmaalayaasha kale",
     "Profile": "Profile",

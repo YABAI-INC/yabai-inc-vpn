@@ -255,7 +255,7 @@ class ProfileMenu(QPushButton):
 
     def show_account(self) -> None:
         """Bring the button up to date."""
-        account = self._confirmed.account("netflix")
+        account = self._confirmed.signed("netflix")
         if not account:
             return
         names = [account.name(number) for number in account.asked()]
@@ -273,7 +273,7 @@ class ProfileMenu(QPushButton):
         self.setEnabled(not self._busy)
 
     def _open(self) -> None:
-        account = self._confirmed.account("netflix")
+        account = self._confirmed.signed("netflix")
         if not account:
             return
         self._cycling = account.cycling
@@ -284,7 +284,7 @@ class ProfileMenu(QPushButton):
 
     def _refresh(self) -> None:
         """Ask Netflix for the profiles again. The user may have made another one."""
-        account = self._confirmed.account("netflix")
+        account = self._confirmed.signed("netflix")
         if not account or self._asked:
             return
         self._asked, before = True, account.profiles
@@ -296,7 +296,7 @@ class ProfileMenu(QPushButton):
 
         def found(profiles: dict[str, str]) -> None:
             self._asked = False
-            now = self._confirmed.account("netflix")
+            now = self._confirmed.signed("netflix")
             if profiles and now and now.profiles is before:  # Not another account meanwhile.
                 now.profiles = profiles
                 self._confirmed.save()
@@ -307,7 +307,7 @@ class ProfileMenu(QPushButton):
         Background(lambda _: netflix.profiles(account.cookies), found, lambda error: found({}))
 
     def _fill(self, problem: str = "") -> None:
-        account = self._confirmed.account("netflix")
+        account = self._confirmed.signed("netflix")
         self.list.clear()
         self.cycle = self.all = self.again = None
         self.items = {}
@@ -353,7 +353,7 @@ class ProfileMenu(QPushButton):
         self.all.setText(tr("Deselect all") if len(self._ticked) >= len(self.items) else tr("Select all"))
 
     def _cycle(self, on: bool) -> None:
-        account = self._confirmed.account("netflix")
+        account = self._confirmed.signed("netflix")
         self._cycling = on
         if account:
             before = [number for number in account.chosen if number in self.items]
@@ -376,7 +376,7 @@ class ProfileMenu(QPushButton):
             self.list.close()
 
     def _closed(self) -> None:
-        account = self._confirmed.account("netflix")
+        account = self._confirmed.signed("netflix")
         # In the order of the list. With none ticked, everything stays as it was.
         chosen = [number for number in self.items if number in self._ticked]
         if (
@@ -399,7 +399,7 @@ class ProfileMenu(QPushButton):
 
         def entered(sessions) -> None:
             self._busy = False
-            if self._confirmed.account("netflix") is account:  # Not signed out meanwhile.
+            if self._confirmed.signed("netflix") is account:  # Not signed out meanwhile.
                 if sessions:
                     self._confirmed.use_profiles("netflix", list(sessions), cycling, sessions)
                     self.changed.emit()
@@ -417,6 +417,13 @@ class ProfileMenu(QPushButton):
         self._busy = True
         self.show_account()
         Background(enter, entered, lambda error: entered({}))
+
+
+def invitation(confirmed: Confirmed) -> str:
+    """What the button for signing in says, or nothing if there is no need for it."""
+    if confirmed.account("netflix") or not confirmed.allowed:
+        return ""
+    return tr("Sign in to Netflix again") if "netflix" in confirmed.accounts else tr("Increase test accuracy")
 
 
 def sign_out(confirmed: Confirmed) -> None:

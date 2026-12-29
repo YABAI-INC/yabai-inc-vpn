@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "لم يعرض Netflix ملفات التعريف الخاصة بك. حاول مرة أخرى بعد قليل.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "لم يفتح Netflix هذا الملف الشخصي. إذا كان مقفلاً باستخدام رمز PIN، فاختر رمزًا آخر أو قم بإزالة القفل.",
     "Increase test accuracy": "زيادة دقة الاختبار",
+    "Check servers with your Netflix account": "تحقق من الخوادم باستخدام حساب Netflix الخاص بك",
+    "Turn this off to stop these checks. You stay signed in.": "قم بإيقاف تشغيل هذا لإيقاف عمليات التحقق هذه. يمكنك البقاء مسجلا الدخول إلى حسابك.",
     "Servers to check with your account (maximum)": "خوادم للتحقق من حسابك (الحد الأقصى)",
     "Share the results with other users": "مشاركة النتائج مع مستخدمين آخرين",
     "Profile": "حساب تعريفي",

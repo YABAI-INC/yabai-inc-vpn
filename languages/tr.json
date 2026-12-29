@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix profillerinizi göstermedi. Birazdan tekrar deneyin.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix bu profili açmadı. Bir PIN ile kilitlenmişse başka bir tane seçin veya kilidi kaldırın.",
     "Increase test accuracy": "Test doğruluğunu artırın",
+    "Check servers with your Netflix account": "Netflix hesabınızla sunucuları kontrol edin",
+    "Turn this off to stop these checks. You stay signed in.": "Bu kontrolleri durdurmak için bunu kapatın. Hesabınızda oturum açmış durumda kalırsınız.",
     "Servers to check with your account (maximum)": "Hesabınızı kontrol edecek sunucular (maksimum)",
     "Share the results with other users": "Sonuçları diğer kullanıcılarla paylaşın",
     "Profile": "Profil",

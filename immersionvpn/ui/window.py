@@ -43,7 +43,7 @@ from ..hosting.host import Host, Status
 from ..vpn import engine, rights, splittunnel, tor
 from ..vpn.config import ConfigError
 from . import motion, theme, tray
-from .accuracy import AccuracyDialog
+from .accuracy import AccuracyDialog, invitation
 from .advanced import AdvancedPage
 from .choosing import Choosing
 from .connecting import Connecting
@@ -483,16 +483,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
             total=max(1, len(self.testing)),
             can_test=bool(code and self.in_country()),
             can_choose=bool(code and self.in_country()) and not self.choosing,
-            accuracy=self._accuracy_text(),
-        )
-
-    def _accuracy_text(self) -> str:
-        if services.NETFLIX not in self._wanted() or self.confirmed.account("netflix"):
-            return ""
-        return (
-            tr("Sign in to Netflix again")
-            if "netflix" in self.confirmed.accounts
-            else tr("Increase test accuracy")
+            accuracy=invitation(self.confirmed) if services.NETFLIX in self._wanted() else "",
         )
 
     def _show_usage(self) -> None:
@@ -640,7 +631,10 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
             lambda: dialog.isHidden() and self._account_changed()
         )
         accepted = dialog.exec()
-        if self.confirmed.accounts.get("netflix") is not account:  # Whatever was pressed last.
+        now = self.confirmed.accounts.get("netflix")
+        if (
+            now is not account or now and settings.use_account != before.use_account
+        ):  # Whatever was pressed last.
             self._account_changed()
         if accepted:
             self.settings_changed(before)

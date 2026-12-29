@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix haikuonyesha wasifu wako. Jaribu tena baada ya muda mfupi.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix haikufungua wasifu huu. Ikiwa imefungwa kwa PIN, chagua nyingine, au uondoe kufuli.",
     "Increase test accuracy": "Ongeza usahihi wa mtihani",
+    "Check servers with your Netflix account": "Angalia seva na akaunti yako ya Netflix",
+    "Turn this off to stop these checks. You stay signed in.": "Zima hii ili kukomesha ukaguzi huu. Unakaa umeingia kwenye akaunti yako.",
     "Servers to check with your account (maximum)": "Seva za kuangalia na akaunti yako (kiwango cha juu)",
     "Share the results with other users": "Shiriki matokeo na watumiaji wengine",
     "Profile": "Wasifu",

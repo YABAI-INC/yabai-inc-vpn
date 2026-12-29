@@ -41,7 +41,7 @@ from ..vpn.config import parse_dns
 from . import theme
 from .accuracy import AccuracyDialog, ProfileMenu, sign_out
 from .dialogs import LanguagesDialog, confirm_driver, confirm_tor
-from .widgets import Flow, InfoButton, color, label, rename
+from .widgets import Flow, InfoButton, Switch, color, label, rename
 
 _OTHER = "?"  # A folder that is still to be chosen.
 
@@ -85,8 +85,8 @@ class SettingsDialog(QDialog):
         self._boxes[name] = box
         self._pages[list(self._pages)[-1]].append(name)
 
-    def _check(self, name: str, text: str, tip: str = "") -> QCheckBox:
-        box = QCheckBox(text)
+    def _check(self, name: str, text: str, tip: str = "", kind: type[QCheckBox] = QCheckBox) -> QCheckBox:
+        box = kind(text)
         box.setChecked(getattr(self._storage.settings, name))
         box.setToolTip(tip)
         self._add(name, box)
@@ -224,6 +224,14 @@ class SettingsDialog(QDialog):
         self._row(form, tr("Time limit per server"), self._number("test_seconds", seconds))
         self._row(form, tr("Retries when a server is full"), self._number("full_retries"))
         form.addRow(label("Netflix", "cardTitle"))
+        self.use_account = self._check(
+            "use_account",
+            tr("Check servers with your Netflix account"),
+            tr("Turn this off to stop these checks. You stay signed in."),
+            Switch,
+        )
+        self.use_account.toggled.connect(self._show_account)
+        form.addRow(self.use_account)
         self.account = label(name="muted", wrap=True)
         self.account_button = QPushButton()
         self.account_button.clicked.connect(self._account_clicked)
@@ -270,11 +278,17 @@ class SettingsDialog(QDialog):
                 ),
             )
         )
+        self._account_rows = [
+            each
+            for name in ("account_checks", "first_profile_only", "account_on_connect")
+            for each in (self._boxes[name], form.labelForField(self._boxes[name]))
+            if each
+        ]
         self._show_account()
 
     def _show_account(self) -> None:
         account = self._confirmed.accounts.get("netflix")
-        if self._confirmed.account("netflix"):
+        if self._confirmed.signed("netflix"):
             text = tr("Signed in. Profile: {name}", name=", ".join(map(account.name, account.asked())))
         elif account:
             text = tr("Netflix has ended the session.")
@@ -285,17 +299,22 @@ class SettingsDialog(QDialog):
             )
         self.account.setText(text)
         self.profile_menu.show_account()
-        self.profile_menu.setVisible(bool(self._confirmed.account("netflix")))
+        self.profile_menu.setVisible(bool(self._confirmed.signed("netflix")))
         self.account_button.setText(
             tr("Sign out")
-            if self._confirmed.account("netflix")
+            if self._confirmed.signed("netflix")
             else tr("Sign in to Netflix again")
             if account
             else tr("Increase test accuracy")
         )
+        on = self.use_account.isChecked()
+        for each in (self.account, self.profile_menu, *self._account_rows):
+            each.setEnabled(on)
+        # Signing out is always possible.
+        self.account_button.setEnabled(on or bool(self._confirmed.signed("netflix")))
 
     def _account_clicked(self) -> None:
-        if self._confirmed.account("netflix"):
+        if self._confirmed.signed("netflix"):
             sign_out(self._confirmed)
         elif AccuracyDialog(self._storage, self._confirmed, self).exec():
             for name in ("account_checks", "share_checks"):  # They were asked for there, too.

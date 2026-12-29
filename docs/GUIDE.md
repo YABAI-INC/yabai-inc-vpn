@@ -238,6 +238,9 @@ checks only five servers in each test, and at most five times as many in a day. 
 five to anything from 1 to 15. With profile cycling, the same number of servers can take several times as many
 questions, so tick only profiles that you use.
 
+**To stop for a while,** turn off *Check servers with your Netflix account* in *Settings → Testing*. The app then sends
+nothing from your account, and you stay signed in for when you turn it on again.
+
 After connecting, the app checks the streaming services again, but without your account: it relies on what the test
 found. *Also check with your account after connecting*, in *Settings → Testing*, asks Netflix with each chosen
 profile every time. It is off at first, to spare your account questions that are rarely needed.

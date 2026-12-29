@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix ले तपाईंको प्रोफाइलहरू देखाउँदैन। केही क्षणमा पुन: प्रयास गर्नुहोस्।",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix ले यो प्रोफाइल खोलेन। यदि यो PIN मार्फत लक गरिएको छ भने, अर्को छनौट गर्नुहोस्, वा लक हटाउनुहोस्।",
     "Increase test accuracy": "परीक्षण शुद्धता बढाउनुहोस्",
+    "Check servers with your Netflix account": "आफ्नो Netflix खाता संग सर्भर जाँच गर्नुहोस्",
+    "Turn this off to stop these checks. You stay signed in.": "यी जाँचहरू रोक्न यसलाई बन्द गर्नुहोस्। तपाईं आफ्नो खातामा लग इन रहनुहोस्।",
     "Servers to check with your account (maximum)": "तपाईको खातासँग जाँच गर्न सर्भरहरू (अधिकतम)",
     "Share the results with other users": "अन्य प्रयोगकर्ताहरूसँग परिणाम साझेदारी गर्नुहोस्",
     "Profile": "प्रोफाइल",

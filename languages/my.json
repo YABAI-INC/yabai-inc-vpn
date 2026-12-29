@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix သည် သင့်ပရိုဖိုင်များကို မပြခဲ့ပါ။ ခဏအကြာတွင် ထပ်စမ်းကြည့်ပါ။",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix သည် ဤပရိုဖိုင်ကို ဖွင့်မထားပါ။ ပင်နံပါတ်ဖြင့် လော့ခ်ချထားပါက အခြားတစ်ခုကို ရွေးချယ်ပါ သို့မဟုတ် လော့ခ်ကို ဖယ်ရှားပါ။",
     "Increase test accuracy": "စမ်းသပ်မှု တိကျမှုကို မြှင့်တင်ပါ။",
+    "Check servers with your Netflix account": "သင်၏ Netflix အကောင့်ဖြင့် ဆာဗာများကို စစ်ဆေးပါ။",
+    "Turn this off to stop these checks. You stay signed in.": "ဤစစ်ဆေးမှုများကိုရပ်တန့်ရန် ၎င်းကိုပိတ်ပါ။ သင်သည် သင့်အကောင့်သို့ ဝင်ရောက်နေပါသည်။",
     "Servers to check with your account (maximum)": "သင့်အကောင့်ဖြင့် စစ်ဆေးရန် ဆာဗာများ (အမြင့်ဆုံး)",
     "Share the results with other users": "ရလဒ်များကို အခြားအသုံးပြုသူများနှင့် မျှဝေပါ။",
     "Profile": "ကိုယ်ရေးအကျဉ်း",

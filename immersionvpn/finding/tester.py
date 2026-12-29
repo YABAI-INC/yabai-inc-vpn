@@ -302,7 +302,7 @@ class _Run:
                 settled = known.settled(service.key, result.address)
                 if settled and answer == netflix.CONFIRMED:
                     sure += 1
-                if sure >= WANTED or left <= 0:
+                if sure >= WANTED or left <= 0 or not known.account(service.key):  # Perhaps just turned off.
                     return
                 if answer not in (services.UNSURE, netflix.CONFIRMED) or settled or not result.address:
                     continue

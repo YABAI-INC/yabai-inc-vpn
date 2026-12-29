@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix heeft je profielen niet weergegeven. Probeer het zo nog eens.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix heeft dit profiel niet geopend. Als het is vergrendeld met een pincode, kies dan een andere pincode of verwijder het slot.",
     "Increase test accuracy": "Verhoog de testnauwkeurigheid",
+    "Check servers with your Netflix account": "Controleer servers met uw Netflix-account",
+    "Turn this off to stop these checks. You stay signed in.": "Schakel dit uit om deze controles te stoppen. U blijft ingelogd.",
     "Servers to check with your account (maximum)": "Servers om te controleren met uw account (maximaal)",
     "Share the results with other users": "Deel de resultaten met andere gebruikers",
     "Profile": "Profiel",

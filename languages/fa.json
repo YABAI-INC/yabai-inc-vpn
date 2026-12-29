@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "نتفلیکس نمایه های شما را نشان نداد. یک لحظه دیگر دوباره امتحان کنید.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "نتفلیکس این نمایه را باز نکرد. اگر با پین قفل شده است، یکی دیگر را انتخاب کنید یا قفل را بردارید.",
     "Increase test accuracy": "افزایش دقت تست",
+    "Check servers with your Netflix account": "سرورها را با حساب نتفلیکس خود بررسی کنید",
+    "Turn this off to stop these checks. You stay signed in.": "برای متوقف کردن این بررسی‌ها، آن را خاموش کنید. شما وارد حساب کاربری خود می شوید.",
     "Servers to check with your account (maximum)": "سرورهایی برای بررسی با حساب خود (حداکثر)",
     "Share the results with other users": "نتایج را با سایر کاربران به اشتراک بگذارید",
     "Profile": "نمایه",

@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix 冇顯示你嘅個人檔案。一陣再試下。",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix 冇開呢個個人檔案。如果佢用 PIN 碼鎖定，請揀另一個，或者移除個鎖。",
     "Increase test accuracy": "提高測試準確度",
+    "Check servers with your Netflix account": "用你嘅 Netflix 帳戶檢查伺服器",
+    "Turn this off to stop these checks. You stay signed in.": "閂呢個就可以停止呢啲檢查。你會繼續登入你嘅帳戶。",
     "Servers to check with your account (maximum)": "要同你嘅帳戶檢查嘅伺服器（最多）",
     "Share the results with other users": "同其他用戶分享結果",
     "Profile": "人物簡介",

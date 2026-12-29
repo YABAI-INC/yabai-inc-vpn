@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix உங்கள் சுயவிவரங்களைக் காட்டவில்லை. சிறிது நேரத்தில் மீண்டும் முயற்சிக்கவும்.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "இந்த சுயவிவரத்தை Netflix திறக்கவில்லை. பின்னுடன் பூட்டப்பட்டிருந்தால், இன்னொன்றைத் தேர்ந்தெடுக்கவும் அல்லது பூட்டை அகற்றவும்.",
     "Increase test accuracy": "சோதனை துல்லியத்தை அதிகரிக்கவும்",
+    "Check servers with your Netflix account": "உங்கள் நெட்ஃபிக்ஸ் கணக்கு மூலம் சர்வர்களைச் சரிபார்க்கவும்",
+    "Turn this off to stop these checks. You stay signed in.": "இந்த சோதனைகளை நிறுத்த இதை முடக்கவும். உங்கள் கணக்கில் உள்நுழைந்திருக்கிறீர்கள்.",
     "Servers to check with your account (maximum)": "உங்கள் கணக்கை சரிபார்க்க சேவையகங்கள் (அதிகபட்சம்)",
     "Share the results with other users": "பிற பயனர்களுடன் முடிவுகளைப் பகிரவும்",
     "Profile": "சுயவிவரம்",

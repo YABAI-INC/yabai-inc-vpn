@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix không hiển thị hồ sơ của bạn. Hãy thử lại sau giây lát.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix không mở hồ sơ này. Nếu nó bị khóa bằng mã PIN, hãy chọn mã khác hoặc tháo khóa.",
     "Increase test accuracy": "Tăng độ chính xác của bài kiểm tra",
+    "Check servers with your Netflix account": "Kiểm tra máy chủ bằng tài khoản Netflix của bạn",
+    "Turn this off to stop these checks. You stay signed in.": "Tắt tính năng này để dừng các hoạt động kiểm tra này. Bạn vẫn đăng nhập vào tài khoản của bạn.",
     "Servers to check with your account (maximum)": "Máy chủ để kiểm tra tài khoản của bạn (tối đa)",
     "Share the results with other users": "Chia sẻ kết quả với người dùng khác",
     "Profile": "Hồ sơ",

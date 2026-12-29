@@ -57,7 +57,7 @@ your phone* panel proposed in PLATFORMS.md would cover.
 | Real download speed | `test_speed`, `speed_test_count` | Yes | Yes | Yes | Planned | Planned |
 | Ask full servers again | `full_retries` | Yes | Yes | Yes | Planned | Planned |
 | Netflix, Disney+ and Prime Video | | Yes | Yes | Yes | Planned | Planned |
-| Check the best servers for Netflix with the user's own account | `account_checks`, `account_on_connect` | Yes | Yes | Yes | Planned | No |
+| Check the best servers for Netflix with the user's own account, or pause that and stay signed in | `use_account`, `account_checks`, `account_on_connect` | Yes | Yes | Yes | Planned | No |
 | Switch the Netflix profile, or try several in turn and see which of them work | `first_profile_only` | Yes | Yes | Yes | Planned | No |
 | Learn from others which servers work with Netflix, and tell them | `share_checks` | Yes | Yes | Yes | Planned | No |
 | Services of single countries | `extra_services`, `removed_services`, `test_local` | Yes | Yes | Yes | Later | Planned |

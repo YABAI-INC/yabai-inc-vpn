@@ -21,6 +21,7 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
+    QCheckBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -399,6 +400,54 @@ class ViewSwitch(QWidget):
         for number in self._marked:
             place = self.buttons[number].geometry()
             painter.drawEllipse(QPointF(place.right() - 7, place.center().y() + 1), 3, 3)
+
+
+class Switch(QCheckBox):
+    """Turns a whole feature on or off, while a tick is for a detail of it."""
+
+    WIDE, HIGH = 34, 18
+
+    def sizeHint(self) -> QSize:
+        text = self.fontMetrics().size(Qt.TextFlag.TextShowMnemonic, self.text())
+        return QSize(self.WIDE + 9 + text.width() + 4, max(self.HIGH + 4, text.height()))
+
+    def hitButton(self, place: QPoint) -> bool:
+        return self.rect().contains(place)
+
+    def paintEvent(self, event) -> None:
+        c, on, right = theme.current, self.isChecked(), self.isRightToLeft()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        left = self.width() - self.WIDE - 1 if right else 1
+        track = QRectF(left, (self.height() - self.HIGH) / 2, self.WIDE, self.HIGH)
+        # The same colours as a tick.
+        back = QColor((c.strong if c is theme.LIGHT else c.action) if on else c.surface)
+        painter.setPen(
+            QPen(
+                QColor(c.accent if self.hasFocus() else back if on else c.muted), 2 if self.hasFocus() else 1
+            )
+        )
+        painter.setBrush(back)
+        painter.drawRoundedRect(track.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(c.surface if on else c.muted))
+        size = self.HIGH - 8
+        painter.drawRoundedRect(
+            QRectF(
+                track.right() - size - 4 if on != right else track.left() + 4, track.top() + 4, size, size
+            ),
+            2,
+            2,
+        )
+        painter.setPen(QColor(c.text if self.isEnabled() else c.muted))
+        gap = self.WIDE + 9
+        painter.drawText(
+            self.rect().adjusted(0 if right else gap, 0, -gap if right else 0, 0),
+            Qt.AlignmentFlag.AlignVCenter
+            | (Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft)
+            | Qt.TextFlag.TextShowMnemonic,
+            self.text(),
+        )
 
 
 class InfoButton(QPushButton):

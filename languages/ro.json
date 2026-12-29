@@ -426,6 +426,8 @@
     "Netflix did not show your profiles. Try again in a moment.": "Netflix nu ți-a afișat profilurile. Încercați din nou peste un moment.",
     "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix nu a deschis acest profil. Dacă este blocat cu un PIN, alegeți altul sau eliminați blocarea.",
     "Increase test accuracy": "Creșteți precizia testului",
+    "Check servers with your Netflix account": "Verificați serverele cu contul dvs. Netflix",
+    "Turn this off to stop these checks. You stay signed in.": "Dezactivați această opțiune pentru a opri aceste verificări. Rămâneți conectat la contul dvs.",
     "Servers to check with your account (maximum)": "Servere de verificat cu contul dvs. (maximum)",
     "Share the results with other users": "Partajați rezultatele cu alți utilizatori",
     "Profile": "Profil",

@@ -35,7 +35,7 @@
   "long": {
     "immersionvpn/finding/services.py": 985,
     "immersionvpn/ui/advanced.py": 938,
-    "immersionvpn/ui/window.py": 922
+    "immersionvpn/ui/window.py": 916
   },
   "silenced": {
     "noqa": 13,

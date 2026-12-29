@@ -30,6 +30,7 @@ SETTINGS = {
     "parallel_tests": "Servers to test at once",
     "test_seconds": "Seconds to wait for each server",
     "full_retries": "More tries when a server is full",
+    "use_account": "Check servers with your Netflix account. Off keeps you signed in",
     "account_checks": "Servers to check with your Netflix account, at most, in each test",
     "first_profile_only": "With profile cycling, stop at the first Netflix profile that works on a server",
     "account_on_connect": "Also check with your Netflix account after connecting",
