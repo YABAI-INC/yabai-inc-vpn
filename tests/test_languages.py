@@ -147,3 +147,12 @@ def test_without_the_internet_it_can_be_tried_again(github, win):
     more.again.click()
     until(lambda: "it" in more.buttons)
     assert more.again.isHidden() and more.state.isHidden()
+
+
+@pytest.mark.parametrize("language", ["en", "de", "fr", "ja"])
+def test_the_settings_are_wide_enough_for_their_texts(github, win, language):
+    """Long texts were cut off in German, as only the titles of the pages were measured."""
+    i18n.set_language(language)
+    dialog = SettingsDialog(win.storage, win)
+    dialog.show()
+    assert dialog.width() >= dialog.layout().minimumSize().width()

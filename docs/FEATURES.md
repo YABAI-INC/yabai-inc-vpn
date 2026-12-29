@@ -46,7 +46,7 @@ your phone* panel proposed in PLATFORMS.md would cover.
 | Prevent leaks through IPv6 and name lookups | `leak_protection`, `dns` | Yes | Yes | Yes | Planned | No |
 | Kill switch | `kill_switch` | Yes | Yes | Yes | System | No |
 | Choose which apps use the VPN | `split_mode`, `split_apps` | Yes | No | Later | Later | No |
-| Icon beside the clock; closing only hides the window | `keep_in_tray`, `tray_explained` | Yes | Yes | Yes | System | No |
+| Icon beside the clock; closing the window minimizes to it, only while connected, or quits | `on_close`, `tray_explained` | Yes | Yes | Yes | System | No |
 | Start together with the computer | `start_with_system` | Yes | Yes | Yes | System | No |
 
 ## Testing servers

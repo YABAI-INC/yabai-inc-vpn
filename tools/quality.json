@@ -15,7 +15,7 @@
     "immersionvpn/ui/columns.py sort_value": 16,
     "immersionvpn/ui/connecting.py _on_vpn_state": 11,
     "immersionvpn/ui/settings.py _defaults": 11,
-    "immersionvpn/ui/window.py closeEvent": 15,
+    "immersionvpn/ui/window.py closeEvent": 13,
     "immersionvpn/ui/window.py settings_changed": 11,
     "immersionvpn/vpn/config.py _login": 12,
     "immersionvpn/vpn/config.py build_config": 11,
@@ -35,7 +35,7 @@
   "long": {
     "immersionvpn/finding/services.py": 985,
     "immersionvpn/ui/advanced.py": 938,
-    "immersionvpn/ui/window.py": 945
+    "immersionvpn/ui/window.py": 922
   },
   "silenced": {
     "noqa": 13,

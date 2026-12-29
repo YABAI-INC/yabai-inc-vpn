@@ -22,7 +22,7 @@ SETTINGS = {
     "test_on_start": "Test servers automatically when you choose a country",
     "check_after_connect": "Check streaming services after connecting",
     "check_updates": "Look for a new version when the app starts",
-    "keep_in_tray": "While connected, closing the window only hides it",
+    "on_close": "Closing the window: tray, connected (tray only while connected) or quit",
     "start_with_system": "Start together with the computer",
     "connect_at_start": "Connect when the app starts",
     "test_speed": "Measure the real speed",
@@ -46,6 +46,11 @@ SETTINGS = {
     "host_speed": "Hosting: speed for all guests together, in megabits per second",
     "host_port": "Hosting: the port guests come to; 0 to choose one",
     "dns": "DNS servers inside the VPN, one or two addresses; empty for the usual ones",
+}
+# What can be typed for some of them, and what is saved then. The first is the usual one.
+_CHOICES = {
+    "theme": ("appearance", {"computer": "", "light": "light", "dark": "dark"}),
+    "on_close": ("choice", {name: name for name in Settings.ON_CLOSE}),
 }
 _YES, _NO = ("on", "yes", "true", "1"), ("off", "no", "false", "0")
 
@@ -170,9 +175,9 @@ def one_of(text: str, choices: Iterable[str], what: str) -> str:
 def setting_value(name: str, text: str) -> object:
     if name not in SETTINGS:
         raise Refused(f"There is no setting “{name}”. “{terminal.NAME} settings” lists them.")
-    if name == "theme":
-        choice = one_of(text or "computer", ("computer", "light", "dark"), "appearance")
-        return "" if choice == "computer" else choice
+    if name in _CHOICES:
+        what, values = _CHOICES[name]
+        return values[one_of(text or next(iter(values)), values, what)]
     if name == "language":
         if text.lower() in ("", "computer"):
             return ""

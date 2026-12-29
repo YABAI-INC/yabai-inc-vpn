@@ -877,34 +877,11 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
 
     def closeEvent(self, event) -> None:
         settings = self.storage.settings
-        if (
-            (self.process or self.host)
-            and not self._quitting
-            and not self._closing
-            and settings.keep_in_tray
-            and self.tray.usable
-        ):
+        leaving = self._quitting or self._closing
+        if not leaving and self.tray.stays(settings, bool(self.process or self.host)):
             event.ignore()
             self.hide()
-            if self.host:  # Each time, as nobody should share their connection unknowingly.
-                self.tray.say(
-                    tr("You are hosting a server"),
-                    tr(
-                        "Guests can still use your connection. To stop this, right-click the icon "
-                        "beside the clock and choose Quit."
-                    ),
-                )
-            elif not settings.tray_explained:
-                settings.tray_explained = True
-                self.storage.save_settings()
-                self.tray.say(
-                    tr("Still connected"),
-                    tr(
-                        "{app} keeps running here, beside the clock. Click the icon to open it, or "
-                        "right-click it to disconnect or quit.",
-                        app=APP_NAME,
-                    ),
-                )
+            self.tray.explain(self.storage, bool(self.process), bool(self.host))
             return
         if self.cancel:
             self.cancel.set()

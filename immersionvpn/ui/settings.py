@@ -75,7 +75,8 @@ class SettingsDialog(QDialog):
         layout.addLayout(self._build_buttons())
         if page:
             self.tabs.setCurrentIndex(list(self._pages).index(page))
-        self.setMinimumWidth(max(500, self.tabs.tabBar().sizeHint().width() + 40))
+        titles = self.tabs.tabBar().sizeHint().width() + 40
+        self.setMinimumWidth(max(500, titles, layout.minimumSize().width()))
         self.setMinimumHeight(500)
 
     # -- the parts of a page ----------------------------------------------------
@@ -163,16 +164,19 @@ class SettingsDialog(QDialog):
         form = self._tab("general", tr("General"))
         self._row(form, tr("Language"), language)
         self._row(form, tr("Appearance"), self.theme)
+        self.on_close = self._choice(
+            settings.on_close,
+            (
+                (tr("Minimize to the tray, beside the clock"), "tray"),
+                (tr("Minimize to the tray only while connected"), "connected"),
+                (tr("Quit the app"), "quit"),
+            ),
+        )
+        self.on_close.setToolTip(tr("Reopen it with the icon beside the clock"))
+        self._row(form, tr("When I close the window"), self.on_close)
         form.addRow(self._check("test_on_start", tr("Test servers automatically when you choose a country")))
         form.addRow(self._check("check_after_connect", tr("Check streaming services after connecting")))
         form.addRow(self._check("check_updates", tr("Tell me when a new version is available")))
-        form.addRow(
-            self._check(
-                "keep_in_tray",
-                tr("While connected, closing the window only hides it"),
-                tr("Reopen it with the icon beside the clock"),
-            )
-        )
         if system.FROZEN:
             form.addRow(
                 self._check(
@@ -729,6 +733,7 @@ class SettingsDialog(QDialog):
             ),
         ]
         settings.language, settings.theme = self.language.currentData(), self.theme.currentData()
+        settings.on_close = self.on_close.currentData()
         settings.dns = ", ".join(dns)
         self._storage.save_settings()
         self.accept()

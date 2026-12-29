@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
 from .. import APP_NAME
 from ..core import system
 from ..core.i18n import tr
+from ..core.storage import Settings, Storage
 from ..vpn import engine
 from . import theme
 
@@ -70,6 +71,33 @@ class Tray(QObject):
 
     def hide(self) -> None:
         self.icon.hide()
+
+    def stays(self, settings: Settings, active: bool) -> bool:
+        """Whether closing the window leaves the app running here. ``active``: there is a
+        connection, or guests."""
+        return self.usable and (settings.on_close == "tray" or settings.on_close == "connected" and active)
+
+    def explain(self, storage: Storage, connected: bool, hosting: bool) -> None:
+        """The window was closed, but the app goes on."""
+        if hosting:  # Each time, as nobody should share their connection unknowingly.
+            self.say(
+                tr("You are hosting a server"),
+                tr(
+                    "Guests can still use your connection. To stop this, right-click the icon "
+                    "beside the clock and choose Quit."
+                ),
+            )
+        elif not storage.settings.tray_explained:
+            storage.settings.tray_explained = True
+            storage.save_settings()
+            self.say(
+                tr("Still connected") if connected else tr("Still running"),
+                tr(
+                    "{app} keeps running here, beside the clock. Click the icon to open it, or "
+                    "right-click it to disconnect or quit.",
+                    app=APP_NAME,
+                ),
+            )
 
     def _clicked(self, how) -> None:
         if how in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):

@@ -12,7 +12,7 @@ hdiutil attach -quiet -mountpoint /tmp/disk dist/*.dmg
 cp -R "/tmp/disk/YABAI-NET VPN.app" /Applications/
 hdiutil detach -quiet /tmp/disk
 echo '{"notice_accepted": true, "language": "en", "country": "JP", "connect_at_start": true,
-       "keep_in_tray": false, "check_updates": false, "kill_switch": true}' > "$DATA/settings.json"
+       "on_close": "quit", "check_updates": false, "kill_switch": true}' > "$DATA/settings.json"
 touch "$DATA/app.log"
 
 seen() {  # Without showing the address: logs are public.

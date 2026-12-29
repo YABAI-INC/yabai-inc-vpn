@@ -155,7 +155,7 @@ class Settings:
     split_mode: str = ""
     split_apps: list[str] = field(default_factory=list)
     # The window
-    keep_in_tray: bool = True  # Closing the window while connected only hides it.
+    on_close: str = "tray"  # What closing the window does. One of ON_CLOSE.
     tray_explained: bool = False
     start_with_system: bool = False
     skipped_program: str = ""  # The version of OpenVPN the user did not want to update to.
@@ -175,7 +175,8 @@ class Settings:
     column_widths: dict = field(default_factory=dict)  # Only those the user has changed.
     side_width: int = 0  # Of the panel on the right. 0 is as wide as it needs.
 
-    RANGES = {  # Not a field: it has no annotation.
+    ON_CLOSE = ("tray", "connected", "quit")  # The second hides it only while connected.
+    RANGES = {  # Not fields: they have no annotation.
         "speed_test_count": (1, 30),
         "parallel_tests": (4, 128),
         "test_seconds": (4, 30),
@@ -213,6 +214,8 @@ class Settings:
             self.theme = ""
         if self.split_mode not in ("", "skip", "only"):
             self.split_mode = ""
+        if self.on_close not in self.ON_CLOSE:
+            self.on_close = "tray"
 
 
 @dataclass
@@ -268,8 +271,14 @@ def _load(cls, data: object):
 
 
 def modern(settings: dict) -> dict:
-    """Settings saved before the further sources were on at first. That none was on then was not
-    the user's choice, so it does not count as one."""
+    """Settings saved by an earlier version, as this one means them."""
+    if "on_close" not in settings:
+        # Up to version 1.2.2 the app only stayed while connected, or never. Whoever learned of the
+        # icon then has not been told that it now stays each time.
+        settings = {name: value for name, value in settings.items() if name != "tray_explained"}
+        if settings.get("keep_in_tray") is False:
+            settings["on_close"] = "quit"
+    # Before the further sources were on at first, that none was on was not the user's choice.
     if "format" in settings or settings.get("sources"):
         return settings
     return {name: value for name, value in settings.items() if name != "sources"}

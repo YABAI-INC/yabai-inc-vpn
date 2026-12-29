@@ -230,9 +230,52 @@ def test_closing_while_connected_only_hides_the_window(clock):
     until(lambda: clock.quits)
 
 
-def test_closing_without_a_connection_quits(clock):
+@pytest.mark.parametrize(
+    "on_close, connected, stays",
+    [
+        ("tray", False, True),
+        ("tray", True, True),
+        ("connected", False, False),
+        ("connected", True, True),
+        ("quit", False, False),
+        ("quit", True, False),
+    ],
+)
+def test_what_closing_the_window_does(clock, on_close, connected, stays):
+    clock.storage.settings.on_close = on_close
+    if connected:
+        connect(clock).on_state(engine.CONNECTED, "")
     clock.close()
-    assert clock.quits and not clock.said
+    assert not clock.isVisible()
+    if not stays:
+        until(lambda: clock.quits)
+        return
+    assert not clock.quits and clock.said == ["Still connected" if connected else "Still running"]
+    clock.tray.opened.emit()
+    assert clock.isVisible()
+    clock.tray.quit_asked.emit()
+    until(lambda: clock.quits)
+
+
+def test_without_an_icon_closing_quits(clock, monkeypatch):
+    monkeypatch.setattr(tray.Tray, "usable", property(lambda self: False))  # As on some Linux desktops.
+    clock.close()  # Nobody could open the window again.
+    assert clock.quits
+
+
+def test_what_closing_does_is_kept_from_earlier_versions(tmp_path):
+    for before, on_close in ((True, "tray"), (False, "quit")):
+        (tmp_path / "settings.json").write_text(
+            json.dumps({"keep_in_tray": before, "tray_explained": True, "format": 1})
+        )
+        settings = Storage(tmp_path).settings
+        # Whoever did not want the icon gets none, and others hear of the change once.
+        assert settings.on_close == on_close and not settings.tray_explained
+    Storage(tmp_path).save_settings()
+    kept = Storage(tmp_path)
+    kept.settings.on_close, kept.settings.tray_explained = "connected", True
+    kept.save_settings()
+    assert Storage(tmp_path).settings.on_close == "connected" and Storage(tmp_path).settings.tray_explained
 
 
 def test_windows_shutting_down_is_not_held_up(clock):

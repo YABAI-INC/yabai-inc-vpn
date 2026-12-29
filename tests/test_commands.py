@@ -248,6 +248,9 @@ def test_settings_are_shown_changed_and_reset(win, typed):
     typed("settings set theme dark")
     settings = win.storage.settings
     assert settings.kill_switch and settings.dns == "94.140.14.14, 94.140.15.15"
+    assert typed("settings on_close")[1] == "tray" and typed("settings set on_close never")[0]
+    typed("settings set on_close quit")
+    assert settings.on_close == "quit"
     typed("settings reset dns")
     assert not settings.dns and settings.kill_switch and settings.theme == "dark"
     typed("services add unext")
