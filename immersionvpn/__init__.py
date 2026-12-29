@@ -1,6 +1,6 @@
 """YABAI-NET VPN: a simple desktop client for the free VPN Gate servers."""
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 APP_NAME = "YABAI-NET VPN"
 FILE_NAME = "YABAI-NET-VPN"  # The same for files, as GitHub changes spaces in their names.
 # What the files were called up to version 1.2. Those versions look for updates by this name, so
