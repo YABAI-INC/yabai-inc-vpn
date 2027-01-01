@@ -524,13 +524,6 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         elif self.tray.usable:
             self.tray.say(title, text)
 
-    def bring_up(self) -> None:
-        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
-        self.show()
-        self.raise_()
-        self.activateWindow()
-        self.refresh()
-
     def listen_for_others(self) -> None:
         """When the app is started a second time, that copy asks this one to come up."""
         folder = self.storage.folder / "open"

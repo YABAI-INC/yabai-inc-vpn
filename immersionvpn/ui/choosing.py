@@ -6,6 +6,8 @@ import logging
 import threading
 import time
 
+from PyQt6.QtCore import Qt
+
 from ..core.background import Background, ignore
 from ..core.storage import FULL_UP, OK, TestResult
 from ..finding import netcheck, services, sources, tester
@@ -71,7 +73,7 @@ class Choosing:
 
     def start(self, connect: bool = True) -> None:
         """Begin with the remembered list, and fetch a new one meanwhile. Without ``connect``,
-        "Connect when the app starts" does not count."""
+        "Connect when the app starts" does not count, and the chosen country stays."""
 
         def remembered(_):
             tunnel.warm_up()
@@ -91,6 +93,8 @@ class Choosing:
 
         self._at_start = connect and self.storage.settings.connect_at_start
         self.loading = self.started = True
+        if connect and not self._at_start:
+            self.forget_country()
         self.refresh()
         Background(remembered, loaded, lambda error: loaded([]))
 
@@ -162,6 +166,24 @@ class Choosing:
         self.simple.set_countries(counts, self.storage.settings.country)
         self.advanced.set_servers(self.servers)
         self.refresh()
+
+    def bring_up(self) -> None:
+        """Also when the app is opened again while it is only hidden beside the clock."""
+        if self.isHidden():
+            self.forget_country()
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.refresh()
+
+    def forget_country(self) -> None:
+        """Whoever opens the app chooses first. Otherwise the country of the last time would be
+        tested without anybody having asked. What is already running goes on."""
+        idle = not (self.process or self.cancel or self.choosing)
+        if idle and self.storage.settings.country:
+            self.choose_country("")
+            self.fill()
 
     def choose_country(self, code: str) -> None:
         self.storage.settings.country = code

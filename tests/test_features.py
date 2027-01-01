@@ -9,7 +9,7 @@ import time
 
 import pytest
 from conftest import row
-from desk import FakeProcess, app, connect, fake, firewall, seen_in, until, win  # noqa: F401
+from desk import FakeProcess, app, choose, connect, fake, firewall, offered, run_test, seen_in, until, win  # noqa: F401
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
@@ -147,6 +147,47 @@ def test_connecting_at_the_start_waits_for_the_main_list(win, servers, monkeypat
     gate.set()
     until(lambda: win.process)
     assert (win.connected_server.hostname == "paris") != gate_answers
+
+
+@pytest.mark.parametrize("terminal", [False, True])
+def test_the_app_opens_without_a_country(win, servers, fake, monkeypatch, terminal):
+    """The country of the last time would be tested at once, without anybody having asked."""
+    settings = win.storage.settings
+    settings.country = "JP"
+    win.fill()
+    monkeypatch.setattr(sources, "collect", lambda storage, report: report((sources.GATE, servers)))
+    monkeypatch.setattr(win, "_check_at_start", lambda: None)
+    win.start(connect=not terminal)  # The terminal may have chosen the country just before.
+    until(lambda: not win.loading and win.cancel is None)
+    assert (settings.country, win.simple.country_box.currentData()) == (
+        ("JP", "JP") if terminal else ("", "")
+    )
+    assert bool(fake.calls) == terminal
+    assert not win.process
+
+
+def test_coming_back_from_beside_the_clock_is_opening_the_app(win, fake):
+    run_test(win)
+    win.bring_up()  # It was not hidden.
+    assert win.storage.settings.country == "JP"
+    win.hide()
+    win.bring_up()
+    assert win.storage.settings.country == "" == win.simple.country_box.currentData()
+    assert not offered(win) and len(fake.calls) == 1
+
+
+def test_coming_back_disturbs_neither_a_test_nor_a_connection(win, fake):
+    fake.gate.clear()
+    choose(win, "JP")
+    win.hide()
+    win.bring_up()
+    assert win.cancel and win.storage.settings.country == "JP"
+    fake.gate.set()
+    until(lambda: win.cancel is None)
+    connect(win)
+    win.hide()
+    win.bring_up()
+    assert win.process and win.storage.settings.country == "JP"
 
 
 def test_connecting_when_the_app_starts(win, servers, monkeypatch):

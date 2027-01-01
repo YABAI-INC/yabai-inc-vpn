@@ -26,6 +26,7 @@ your phone* panel proposed in PLATFORMS.md would cover.
 | Choose a country, get its three best servers | `country` | Yes | Yes | Yes | Planned | Planned |
 | "Choose for me": connect to the best by itself | | Yes | Yes | Yes | Planned | No |
 | Judge servers only by the ticked services | `services` | Yes | Yes | Yes | Planned | Planned |
+| Open with no country chosen, so that nothing is tested unasked | | Yes | Yes | Yes | Yes | No |
 | Test as soon as a country is chosen | `test_on_start` | Yes | Yes | Yes | Planned | No |
 | Connect again to the last server | `last_server` | Yes | Yes | Yes | Planned | No |
 | Favourites | `favourites` | Yes | Yes | Yes | Planned | No |
