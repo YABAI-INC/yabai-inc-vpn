@@ -104,7 +104,7 @@ The server itself has been tried on Windows and Linux. Hosting with the whole ap
 | Further languages, added from the project's page on GitHub | | Yes | Yes | Yes | Later | Later |
 | Light and dark | `theme` | Yes | Yes | Yes | Planned | Planned |
 | Settings in a file, or synced through the user's own cloud folder | `sync_folder`, `changed` | Yes | Yes | Yes | Later | No |
-| New versions found and installed from inside the app | `check_updates` | Yes | Later | Yes | System | No |
+| New versions found, also when asked to in *About*, and installed from inside the app | `check_updates` | Yes | Later | Yes | System | No |
 | Install and update OpenVPN and WireGuard | `skipped_program` | Yes | No | System | No | No |
 | Control everything from a terminal | | Yes | Yes | Yes | No | No |
 | Report a problem, without addresses and logins | | Yes | Yes | Yes | Planned | No |

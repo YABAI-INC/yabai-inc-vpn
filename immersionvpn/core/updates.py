@@ -33,6 +33,7 @@ URL = "https://api.github.com/repositories/1052338252/releases/latest"
 _PAGE = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/releases/")
 LIMIT = 300_000_000
 
+NOT_CHECKED = N_("The check for updates failed. Check your internet connection and try again.")
 NOT_DOWNLOADED = N_("The update could not be downloaded. Try again later.")
 NOT_STARTED = N_("The update could not be started.")
 
@@ -105,12 +106,23 @@ def newer(body: bytes, current: str = __version__) -> Release | None:
     return Release(".".join(map(str, version)), page, notes, _assets(found, releases[0]))
 
 
-def check() -> Release | None:
+def look() -> Release | None:
+    """A newer version, or None if this is the newest. Raises UpdateError."""
     try:
         page = web.get(URL, {"Accept": "application/vnd.github+json"}, timeout=10, limit=1_000_000)
-    except web.WebError:
+    except web.WebError as error:
+        raise UpdateError(NOT_CHECKED) from error
+    if page.status != 200:
+        raise UpdateError(NOT_CHECKED)
+    return newer(page.body)
+
+
+def check() -> Release | None:
+    """The same when nobody is waiting for the answer."""
+    try:
+        return look()
+    except UpdateError:
         return None
-    return newer(page.body) if page.status == 200 else None
 
 
 def is_portable() -> bool:

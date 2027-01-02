@@ -171,6 +171,7 @@ class Choosing:
         """Also when the app is opened again while it is only hidden beside the clock."""
         if self.isHidden():
             self.forget_country()
+        self.look_for_release()
         self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
         self.show()
         self.raise_()

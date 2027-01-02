@@ -13,10 +13,10 @@ switch in *Settings → Connection*: it then blocks the internet until you conne
 system, and checks that it really blocks; if your firewall is off or run by another program, it says so
 and stays off. Restarting the computer always unblocks the internet.
 
-When it starts, the app asks GitHub whether a newer version exists. If one does, a button at the top
+When it starts, and now and then while it runs, the app asks GitHub whether a newer version exists. If one does, a button at the top
 installs it: the app downloads it, checks it against the SHA-256 that GitHub lists for it, closes,
 updates itself and starts again. On a Mac, and for the Linux package, it opens the download page
-instead. Turn the question off in *Settings → General*.
+instead. Turn the question off in *Settings → General*. To ask at any time, choose *More → About → Check for updates*.
 
 ## Programs that were open before connecting
 

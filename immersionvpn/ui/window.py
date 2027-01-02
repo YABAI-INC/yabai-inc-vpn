@@ -31,7 +31,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME
 from ..core import backup, countries, i18n, problems, system, updates
 from ..core.background import Background, ignore
 from ..core.i18n import tr
@@ -194,7 +194,7 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
         )
         menu.addSeparator()
         menu.addAction(tr("Report a problem…"), self.open_report)
-        menu.addAction(tr("About"), self._about)
+        menu.addAction(tr("About"), self.show_about)
         menu.addAction(tr("Quit"), self.quit)
         more.setMenu(menu)
         header = QFrame(objectName="header")
@@ -844,20 +844,6 @@ class MainWindow(Choosing, Connecting, Hosting, Updating, QMainWindow):
                 return
         ending = "conf" if config.proto == "wireguard" else "ovpn"
         save_text(self, f"{server.hostname}.{ending}", self.config_for(server))
-
-    def _about(self) -> None:
-        QMessageBox.about(
-            self,
-            tr("About"),
-            (
-                f"<b>{APP_NAME} {__version__}</b><p>"
-                + tr(
-                    "A simple way to use the free volunteer servers of the VPN Gate academic project. "
-                    "Not affiliated with VPN Gate, OpenVPN or any streaming service."
-                )
-                + '</p><p><a href="https://www.vpngate.net/">vpngate.net</a></p>'
-            ),
-        )
 
     def show_notice(self) -> bool:
         return show_notice(self.storage, self)

@@ -12,6 +12,8 @@ import pytest
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QScrollArea
 
+from immersionvpn.core import updates
+from immersionvpn.ui.dialogs import AboutDialog
 from immersionvpn.ui.settings import SettingsDialog
 from immersionvpn.vpn import engine
 
@@ -54,6 +56,10 @@ def test_pictures(win, look, language):
     dialog.use_account.setChecked(False)
     take("settings-netflix-off", dialog)
     dialog.close()
+    about = AboutDialog(updates.Release("9.9.9", ""), lambda release: None, win)
+    about.show()
+    take("about", about)
+    about.close()
     win.set_view("simple")
     connect(win).on_state(engine.CONNECTED, "")
     until(lambda: win.state == engine.CONNECTED)

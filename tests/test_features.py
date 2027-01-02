@@ -10,16 +10,18 @@ import time
 import pytest
 from conftest import row
 from desk import FakeProcess, app, choose, connect, fake, firewall, offered, run_test, seen_in, until, win  # noqa: F401
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
 
-from immersionvpn.core import backup, problems, storage, system, web
+from immersionvpn.core import backup, problems, storage, system, updates, web
 from immersionvpn.core.storage import OK, Profile, Storage, TestResult
 from immersionvpn.finding import filters, services, sources, tester
 from immersionvpn.finding.servers import parse_feed
 from immersionvpn.ui import tray
 from immersionvpn.ui.connecting import size
+from immersionvpn.ui.dialogs import AboutDialog
 from immersionvpn.ui.settings import SettingsDialog
 from immersionvpn.vpn import engine, helper, programs, splittunnel
 
@@ -188,6 +190,62 @@ def test_coming_back_disturbs_neither_a_test_nor_a_connection(win, fake):
     win.hide()
     win.bring_up()
     assert win.process and win.storage.settings.country == "JP"
+
+
+def test_a_copy_that_stays_open_hears_of_new_versions(win, monkeypatch):
+    """Closing only hides the window, so the app may run for days without starting again."""
+    asked, answer = [], [None]
+    monkeypatch.setattr(updates, "check", lambda: asked.append(1) or answer[0])
+    monkeypatch.setattr(sources, "collect", lambda storage, report: None)
+    win.start()
+    until(lambda: asked and not win.loading)
+    answer[0] = updates.Release("9.9.9", "https://example.com", "", [])
+    win.hide()
+    win.bring_up()
+    QTest.qWait(50)
+    assert len(asked) == 1  # Not each time the window is opened.
+    win._looked_at -= 3601
+    win.hide()
+    win.bring_up()
+    until(lambda: win.update_button.isVisible())
+    answer[0] = None  # No answer does not mean that there is no new version any more.
+    win._looked_at -= 3601
+    win._look_timer.timeout.emit()  # The window may also stay open.
+    until(lambda: len(asked) == 3)
+    QTest.qWait(50)
+    assert win.update_button.isVisible()
+    win.storage.settings.check_updates = False
+    win._looked_at -= 3601
+    win.bring_up()
+    QTest.qWait(50)
+    assert len(asked) == 3
+
+
+def test_looking_for_a_new_version_by_hand(win, monkeypatch):
+    """Also if the user does not want to be told of them without asking."""
+    win.storage.settings.check_updates = False
+    answer = []
+
+    def look():
+        if not answer:
+            raise updates.UpdateError(updates.NOT_CHECKED)
+        return answer[0]
+
+    monkeypatch.setattr(updates, "look", look)
+    dialog = AboutDialog(None, win.found_release, win)
+    dialog.show()
+    assert not dialog.update_now.isVisible() and not dialog.state.isVisible()
+    assert any(text.textFormat() == Qt.TextFormat.RichText for text in dialog.findChildren(QLabel))
+    for result, text in ((None, "failed"), ([None], "newest"), ([updates.Release("9.9.9", "")], "9.9.9")):
+        answer[:] = result or []
+        dialog.look.click()
+        assert not dialog.look.isEnabled()
+        until(dialog.look.isEnabled)
+        assert text in dialog.state.text()
+        assert dialog.update_now.isVisible() == (text == "9.9.9")
+    assert win.update_button.isVisible()
+    dialog.update_now.click()
+    assert dialog.result() == AboutDialog.DialogCode.Accepted
 
 
 def test_connecting_when_the_app_starts(win, servers, monkeypatch):

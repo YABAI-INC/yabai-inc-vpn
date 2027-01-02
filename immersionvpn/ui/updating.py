@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import tempfile
+import time
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QMessageBox, QProgressDialog, QPushButton, QWidget
 
@@ -15,16 +16,23 @@ from ..core.background import Background, ignore
 from ..core.i18n import tr
 from ..vpn import programs
 from .connecting import told
+from .dialogs import AboutDialog
 from .widgets import label
+
+HOUR = 3600  # Seconds.
 
 
 class Updating:
     """Used only as a part of window.MainWindow, which holds the state."""
 
+    _looked_at = float("-inf")  # When we last asked for a newer version.
+
     def _check_at_start(self) -> None:
         """For newer versions, and for a kill switch that a crash left blocking."""
-        if self.storage.settings.check_updates:
-            Background(lambda _: updates.check(), self.found_release, ignore)
+        self.look_for_release()
+        self._look_timer = QTimer(self, interval=6 * HOUR * 1000)
+        self._look_timer.timeout.connect(self.look_for_release)
+        self._look_timer.start()
         Background(
             lambda _: languages.renew(self.storage),
             lambda changed: self._rebuild() if changed else None,
@@ -36,6 +44,20 @@ class Updating:
                 Background(lambda _: programs.outdated(), self.show_old_program, ignore)
 
     # -- the app itself -----------------------------------------------------
+
+    def look_for_release(self) -> None:
+        """At the start, and now and then after it: closing only hides the window, so the app may
+        run for days."""
+        now = time.monotonic()
+        if not self.started or not self.storage.settings.check_updates or now - self._looked_at < HOUR:
+            return
+        self._looked_at = now
+        # No answer does not mean that what was found before is gone.
+        Background(lambda _: updates.check(), lambda new: self.found_release(new or self.release), ignore)
+
+    def show_about(self) -> None:
+        if AboutDialog(self.release, self.found_release, self).exec():
+            self.install_update()
 
     def found_release(self, release) -> None:
         self.release = release

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -12,7 +13,9 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QInputDialog,
+    QLabel,
     QLineEdit,
     QMessageBox,
     QPlainTextEdit,
@@ -22,8 +25,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME
-from ..core import backup, i18n, languages, system
+from .. import APP_NAME, __version__
+from ..core import backup, i18n, languages, system, updates
 from ..core.background import Background
 from ..core.i18n import tr
 from ..core.storage import ADDED, LANGUAGES, Storage
@@ -208,6 +211,75 @@ class LanguagesDialog(QDialog):
             return  # It is still there, and still listed.
         self.added = "" if self.added == code else self.added
         self._show()
+
+
+class AboutDialog(QDialog):
+    """What this app is, and whether there is a newer version. Accepted if the user wants that one."""
+
+    def __init__(
+        self, release: updates.Release | None, found: Callable[[updates.Release], None], parent: QWidget
+    ):
+        super().__init__(parent)
+        self.setWindowTitle(tr("About"))
+        self._found_one = found
+        icon = QLabel()
+        icon.setPixmap(parent.windowIcon().pixmap(56, 56))
+        text = label(
+            f"<b>{APP_NAME} {__version__}</b><p>"
+            + tr(
+                "A simple way to use the free volunteer servers of the VPN Gate academic project. "
+                "Not affiliated with VPN Gate, OpenVPN or any streaming service."
+            )
+            + '</p><p><a href="https://www.vpngate.net/">vpngate.net</a></p>',
+            wrap=True,
+        )
+        text.setTextFormat(Qt.TextFormat.RichText)  # All of it is our own.
+        text.setOpenExternalLinks(True)
+        text.setMinimumWidth(340)
+        self.state = label(wrap=True)
+        self.look = QPushButton(tr("Check for updates"))
+        self.look.clicked.connect(self._look)
+        self.update_now = QPushButton(tr("Update now"))
+        rename(self.update_now, "primary")
+        self.update_now.clicked.connect(self.accept)
+        close = QPushButton(tr("Close"))
+        close.clicked.connect(self.reject)
+        top = QHBoxLayout()
+        top.setSpacing(16)
+        top.addWidget(icon, 0, Qt.AlignmentFlag.AlignTop)
+        top.addWidget(text, 1)
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.look)
+        buttons.addStretch(1)
+        buttons.addWidget(self.update_now)
+        buttons.addWidget(close)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
+        layout.addLayout(top)
+        layout.addWidget(self.state)
+        layout.addLayout(buttons)
+        self._show(release)
+
+    def _show(self, release: updates.Release | None, text: str = "") -> None:
+        if release:
+            text = tr("Version {version} is available", version=release.version)
+        self.state.setText(text)
+        self.state.setVisible(bool(text))
+        self.update_now.setVisible(bool(release))
+        self.look.setEnabled(True)
+
+    def _look(self) -> None:
+        self._show(None, tr("Checking for updates…"))
+        self.look.setEnabled(False)
+        Background(
+            lambda _: updates.look(), self._looked, lambda _: self._show(None, tr(updates.NOT_CHECKED))
+        )
+
+    def _looked(self, release: updates.Release | None) -> None:
+        if release:
+            self._found_one(release)  # The main window shows it, too.
+        self._show(release, tr("You have the newest version."))
 
 
 class LogDialog(QDialog):
