@@ -88,6 +88,32 @@ jobs:
         continue-on-error: true
         run: sudo -E env "PATH=$PATH" python tools/check_connecting.py
 
+  # A release does not wait for it: Nix builds the app itself, from the source code.
+  nix:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c  # v32.1.1
+      - run: nix flake check --no-build --all-systems
+      - run: nix build --print-build-logs  # Runs the tests, too.
+      - name: The built app starts
+        run: |
+          result/bin/immersion-vpn --version
+          result/bin/yabaivpn countries --yes  # Without any screen, as over SSH.
+          result/bin/yabaivpn quit
+      - name: NixOS lets the app ask for the password
+        run: |
+          nix eval --impure --expr '
+            let flake = builtins.getFlake (toString ./.);
+            in (flake.inputs.nixpkgs.lib.nixosSystem {
+              system = builtins.currentSystem;
+              modules = [ flake.nixosModules.default { programs.yabai-net-vpn.enable = true; } ];
+            }).config.security.wrappers.pkexec.enable' | tee /dev/stderr | grep -qx true
+
   mac:
     strategy:
       fail-fast: false
