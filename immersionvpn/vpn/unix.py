@@ -32,7 +32,7 @@ from ..core import system
 
 log = logging.getLogger(__name__)
 
-_PLACES = ("/usr/sbin", "/usr/bin", "/sbin", "/bin")
+_PLACES = (*system.PLACES, "/usr/sbin", "/usr/bin", "/sbin", "/bin")
 # In a place that only root can change, that anybody can read, and that a restart empties.
 MARK = Path("/var/run/immersionvpn.blocked" if system.MAC else "/run/immersionvpn.blocked")
 _NAMES = Path("/run/immersionvpn.resolv.conf")

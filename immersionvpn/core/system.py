@@ -9,6 +9,14 @@ from pathlib import Path
 
 WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 
+# A package for a system that keeps programs elsewhere, such as Nix, writes a module that says how
+# to start the app, and where to find the programs it runs. Only root can change that; a variable
+# could be set by any program of the user. See packaging/package.nix.
+try:
+    from .._packaged import PLACES, START
+except ImportError:
+    PLACES, START = (), ""
+
 
 class Told(Exception):
     """An error whose message is meant for the user."""
@@ -31,7 +39,7 @@ def override(name: str) -> str | None:
     The released app runs programs as administrator, and any program of the user
     can set an environment variable, so there it never decides what runs.
     """
-    return None if FROZEN else os.environ.get(name)
+    return None if FROZEN or START else os.environ.get(name)
 
 
 def program_folders() -> list[str]:
@@ -106,6 +114,8 @@ def command(*arguments: str) -> tuple[str, list[str], str | None]:
     """How to start another copy of this app: program, arguments and folder."""
     if FROZEN:
         return sys.executable, list(arguments), None
+    if START:
+        return START, list(arguments), None
     windowed = Path(sys.executable).with_name("pythonw.exe")
     return (
         str(windowed if windowed.exists() else sys.executable),

@@ -23,8 +23,9 @@ Claude Code has to know; its hooks are in `.claude/`.
 | Windows | `pyinstaller --noconfirm packaging/immersionvpn.spec`, then `iscc packaging\installer.iss` ([Inno Setup](https://jrsoftware.org/isinfo.php)) |
 | Linux | `pyinstaller --noconfirm packaging/immersionvpn.spec`, then `python packaging/linux.py`. Build on the oldest system it should run on |
 | Mac | `packaging/mac.sh openvpn` once, then `packaging/mac.sh app` |
+| Nix | `nix build`. The package is `packaging/package.nix`, and `packaging/module.nix` sets up NixOS. `nix develop` opens a shell with everything for working on the code |
 
-GitHub builds all of them for every change, and publishes them for a tag such as `v1.0.0`.
+GitHub builds the first three for every change, and publishes them for a tag such as `v1.0.0`.
 
 The program is in `immersionvpn/`, in six folders. None of the first four knows about the window.
 

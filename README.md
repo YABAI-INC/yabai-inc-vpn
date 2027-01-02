@@ -37,6 +37,8 @@ Download a file from the [latest release](https://github.com/YABAI-INC/yabai-inc
 | `YABAI-NET-VPN-…-linux-amd64.deb` | **Ubuntu 22.04, Debian 12, Linux Mint 21** or newer. Brings OpenVPN along |
 | `YABAI-NET-VPN-…-linux-amd64-portable.tar.gz` | **Other Linux systems.** Unpack it and start `YABAI-NET-VPN-Portable`. Keeps its data beside itself |
 
+With **Nix**, run `nix run github:YABAI-INC/yabai-inc-vpn`, or [install it on NixOS](docs/GUIDE.md#install-with-nix).
+
 The files are not signed, so your computer may warn you:
 
 - **Windows:** choose *More info*, then *Run anyway*.

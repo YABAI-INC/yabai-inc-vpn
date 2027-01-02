@@ -30,6 +30,7 @@ import certifi
 from ..core import browser as browsers
 from ..core import system, web
 from ..core.i18n import N_
+from . import unix
 from .engine import _NO_WINDOW, CONNECTED, CONNECTING, DISCONNECTED, FAILED
 
 log = logging.getLogger(__name__)
@@ -338,6 +339,8 @@ class TorWindow:
         self._on_state(*((DISCONNECTED, "") if stopped else (FAILED, reason)))
 
     def _launch(self, program: Path) -> None:
+        if system.PLACES:  # What was downloaded does not run there. Its tables are still used.
+            program = Path(unix.find("tor") or program)
         # Paths are relative, because Tor does not accept every character in a user's name.
         # The country is chosen only once Tor is running: told at the start to leave from a
         # country with few or no exits, it would wait forever without saying why.
@@ -365,7 +368,9 @@ class TorWindow:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 creationflags=_NO_WINDOW,
-                env=None if system.WINDOWS else {**os.environ, "LD_LIBRARY_PATH": str(self._work)},
+                env=None
+                if system.WINDOWS or system.PLACES
+                else {**os.environ, "LD_LIBRARY_PATH": str(self._work)},
             )
         threading.Thread(target=self._read, name="tor-log", daemon=True).start()
 

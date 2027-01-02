@@ -18,6 +18,35 @@ installs it: the app downloads it, checks it against the SHA-256 that GitHub lis
 updates itself and starts again. On a Mac, and for the Linux package, it opens the download page
 instead. Turn the question off in *Settings → General*. To ask at any time, choose *More → About → Check for updates*.
 
+## Install with Nix
+
+To try the app without installing it: `nix run github:YABAI-INC/yabai-inc-vpn`. OpenVPN, WireGuard and Tor come with it.
+
+On NixOS, add it to your flake. The module also sets up polkit, which asks for your password when you connect:
+
+```nix
+{
+  inputs.yabai-net-vpn.url = "github:YABAI-INC/yabai-inc-vpn";
+
+  outputs = { nixpkgs, yabai-net-vpn, ... }: {
+    nixosConfigurations.my-computer = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        yabai-net-vpn.nixosModules.default
+        { programs.yabai-net-vpn.enable = true; }
+      ];
+    };
+  };
+}
+```
+
+On NixOS the app cannot connect without the module, as only the system can give it the rights. Elsewhere, your system needs
+polkit with `pkexec`. Your desktop has to have a window that asks for passwords, as most do; a bare window manager may
+need a polkit agent.
+
+Update it with `nix flake update yabai-net-vpn`. The update button only opens the download page here, and *Start with the
+computer* is not offered.
+
 ## Programs that were open before connecting
 
 Windows only. When OpenVPN connects with leak protection on, the app ends the connections that programs opened earlier.

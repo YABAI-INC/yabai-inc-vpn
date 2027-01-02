@@ -14,6 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..core import system
+from . import unix
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ def find_openvpn() -> str | None:
             else ["/opt/homebrew/sbin/openvpn", "/usr/local/sbin/openvpn"]
         )
     else:
-        candidates += ["/usr/sbin/openvpn", "/usr/bin/openvpn"]
+        candidates.append(unix.find("openvpn"))
     return next((path for path in candidates if path and Path(path).is_file()), None)
 
 

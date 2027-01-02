@@ -6,9 +6,11 @@ import socket
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
+from immersionvpn.core import system
 from immersionvpn.ui import tray
 from immersionvpn.vpn import config, engine, helper, killswitch, programs, rights, unix
 
@@ -65,6 +67,19 @@ def mac(linux, monkeypatch):
     linux.answers["pfctl", "-E"] = "pf enabled\nToken : 1234567\n"
     linux.answers["pfctl", "-s"] = 'Status: Enabled for 0 days\nanchor "com.apple/*" all\n'
     return linux
+
+
+def test_a_package_says_where_programs_are(tmp_path, monkeypatch):
+    """Nix keeps them in folders of their own. No variable may choose what runs as root there."""
+    program = tmp_path / "openvpn"
+    program.touch(mode=0o755)
+    monkeypatch.setattr(system, "MAC", False)
+    monkeypatch.setattr(engine.sys, "platform", "linux")
+    monkeypatch.setattr(unix, "_PLACES", (str(tmp_path),))
+    monkeypatch.setattr(system, "START", "/nix/store/app/bin/immersion-vpn")
+    monkeypatch.setenv("OPENVPN_BIN", __file__)
+    assert Path(engine.find_openvpn()) == program
+    assert system.command("--helper", "x") == (system.START, ["--helper", "x"], None)
 
 
 def test_which_adapter_has_an_address(linux):
